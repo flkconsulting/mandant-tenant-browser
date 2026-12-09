@@ -134,6 +134,22 @@ test('Anwender anlegen mit Start-Adresse öffnet einen aktiven Tab', async () =>
   });
 });
 
+test('Anwender ohne Start-Adresse öffnet eine leere Seite mit leerer Adresszeile', async () => {
+  await mitApp(null, async ({ app, fenster }) => {
+    await fenster.locator('.urow.add').click();
+    const dlg = fenster.locator('#dlg-anwender');
+    await dlg.getByLabel('Name').fill('Testbenutzer Leer');
+    await dlg.getByRole('button', { name: 'Anwender anlegen', exact: true }).click();
+    await expect(fenster.locator('.tab.on')).toHaveCount(1);
+    await expect(fenster.locator('input.url')).toHaveValue('');
+    const urls = await app.evaluate(({ webContents }) =>
+      webContents.getAllWebContents().map((w) => w.getURL()).filter((u) => !u.startsWith('file:')),
+    );
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.every((u) => u === '' || u === 'about:blank')).toBe(true);
+  });
+});
+
 test('Kunde anlegen mit Kürzel-Vorschlag', async () => {
   await mitApp(null, async ({ fenster }) => {
     await fenster.getByRole('button', { name: 'Kunde anlegen' }).click();

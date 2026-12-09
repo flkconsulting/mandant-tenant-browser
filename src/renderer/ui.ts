@@ -279,7 +279,8 @@ function render(s: OberflaechenStand): void {
       omni.appendChild(el('span', `chip u${weg ? ' w' : ''}`, undefined, [b, document.createTextNode(ich) as unknown as HTMLElement]));
       const url = el('input', 'url');
       url.type = 'text';
-      url.value = aktuell.url;
+      url.value = aktuell.url === 'about:blank' ? '' : aktuell.url;
+      url.placeholder = 'Adresse eingeben';
       url.setAttribute('aria-label', 'Adresse');
       url.spellcheck = false;
       url.onkeydown = (ev) => {

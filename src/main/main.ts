@@ -37,7 +37,8 @@ import { safeStorageVerschluesselung, ZustandsSpeicher } from './store';
 import { adresseAus, TabManager, type TabEreignis } from './tabs';
 import { unsichtbarModus } from './unsichtbar';
 
-const STANDARD_START = 'https://admin.microsoft.com';
+/** Anwender ohne Start-Adresse: leere Seite statt einer festen Microsoft-Adresse (Frank 09.12.). */
+const STANDARD_START = 'about:blank';
 const WEGWERF_START = 'https://login.microsoftonline.com';
 
 let zustand: AppZustand = leererZustand();
