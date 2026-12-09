@@ -12,7 +12,7 @@
 
 **Vorprüfung (pre-check, 09.12.2026):** 1 nein, „ordner“ nur als `downloadOrdner`, kein `Menu` in `src/main` · 2 ja, Dialog-Muster `zeigen()` in `src/renderer/dialoge.ts`, Befehl-Union + `befehlPruefen` · 3 ja, Electron 45 `menu.md`: `menu.popup({ window, x, y, callback })`, `menu-item.md`: `enabled: false`, `submenu` · 4 ja, Lesezeichenleisten mit Ordnern in gängigen Browsern · 5 ja, Konzept freigegeben.
 
-**Abweichung vom Konzept (Frank vorlegen):** Native Menüs erkennen keinen Rechtsklick auf einzelne Menüpunkte. Favoriten **in** einem Ordner werden deshalb über das Rechtsklickmenü des Ordners bearbeitet: dort steht je Favorit ein Untermenü mit „Umbenennen …“, „Verschieben nach“, „Entfernen“ (Task 2). Lose Favoriten in der Leiste haben das Rechtsklickmenü direkt.
+**Abweichung vom Konzept (von Frank angenommen, 09.12.: „Untermenü am Ordner-Chip, mit Hilfsagenten umsetzen“):** Native Menüs erkennen keinen Rechtsklick auf einzelne Menüpunkte. Favoriten **in** einem Ordner werden deshalb über das Rechtsklickmenü des Ordners bearbeitet: dort steht je Favorit ein Untermenü mit „Umbenennen …“, „Verschieben nach“, „Entfernen“ (Task 2). Lose Favoriten in der Leiste haben das Rechtsklickmenü direkt.
 
 ## Global Constraints
 
