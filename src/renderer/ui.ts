@@ -1,4 +1,5 @@
 import type { Befehl, KbApi, OberflaechenStand } from '../shared/api';
+import { favoritAdresse } from '../shared/adresse';
 import type { Kunde, Tab } from '../shared/model';
 import { anwenderDialog, kundeDialog, loeschenDialog, ordnerAktualisieren } from './dialoge';
 
@@ -64,16 +65,6 @@ function bereichMelden(): void {
   if (schluessel === letzterBereich) return;
   letzterBereich = schluessel;
   senden({ art: 'seitenBereich', ...r });
-}
-
-/** Wie `favoritAdresse` im Hauptprozess: normalisierte http(s)-Adresse ohne Zugangsdaten, sonst null. */
-function favoritHref(url: string): string | null {
-  try {
-    const u = new URL(url);
-    return url.length <= 2048 && (u.protocol === 'http:' || u.protocol === 'https:') && !u.username && !u.password ? u.href : null;
-  } catch {
-    return null;
-  }
 }
 
 const tabsVon = (s: OberflaechenStand, k: Kunde): Tab[] => s.tabs.filter((t) => k.anwender.some((a) => a.id === t.anwenderId));
@@ -325,7 +316,7 @@ function render(s: OberflaechenStand): void {
       omni.appendChild(el('span', 'url', aktiv.ruhend ? 'Kunde ruht. Zum Laden fortsetzen.' : 'Kein Tab geöffnet'));
     }
     if (!aktiv.ruhend && normal && anw) {
-      const href = favoritHref(normal.url);
+      const href = favoritAdresse(normal.url);
       const ist = href !== null && anw.favoriten.some((f) => f.url === href);
       const label = ist ? 'Favorit entfernen' : 'Favorit setzen';
       omni.appendChild(knopf(`star${ist ? ' on' : ''}`, ist ? '★' : '☆', label, () => senden({ art: 'favoritUmschalten', tabId: normal.id })));

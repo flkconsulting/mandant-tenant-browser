@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Anwender, AppZustand, Favorit, Id, Kunde, Tab } from '../shared/model';
+import { favoritAdresse } from '../shared/adresse';
 import { kuerzelVorschlag } from '../shared/kuerzel';
 import { partitionFuer } from './partition';
 
@@ -224,20 +225,9 @@ export function loeschungenErledigt(z: AppZustand, erledigt: string[]): AppZusta
   return { ...z, ausstehendeLoeschungen: z.ausstehendeLoeschungen.filter((n) => !fertig.has(n)) };
 }
 
+export { favoritAdresse };
 export const MAX_FAVORITEN = 50;
-const MAX_URL = 2048;
 const MAX_TITEL = 200;
-
-/** Prüft eine Favoriten-Adresse: nur http/https, ohne Zugangsdaten, höchstens 2048 Zeichen. Liefert die normalisierte Adresse. */
-export function favoritAdresse(url: unknown): string | null {
-  if (typeof url !== 'string' || url.length > MAX_URL) return null;
-  try {
-    const u = new URL(url);
-    return (u.protocol === 'http:' || u.protocol === 'https:') && u.username === '' && u.password === '' ? u.href : null;
-  } catch {
-    return null;
-  }
-}
 
 function favoritBilden(titel: unknown, url: unknown): Favorit | null {
   const href = favoritAdresse(url);
