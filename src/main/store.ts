@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import type { AppZustand } from '../shared/model';
-import { leererZustand } from './model';
+import { favoritenBereinigen, leererZustand } from './model';
 
 export interface Verschluesselung {
   verfuegbar(): Promise<boolean>;
@@ -45,6 +45,16 @@ function istZustand(x: unknown): x is AppZustand {
   );
 }
 
+/** Reine Normalisierung (Altformat ohne Favoriten, ungültige Einträge); verwirft nie den Zustand. */
+function favoritenNormalisieren(z: AppZustand): void {
+  for (const k of z.kunden) {
+    if (!Array.isArray((k as { anwender: unknown }).anwender)) continue;
+    for (const a of k.anwender) {
+      if (typeof a === 'object' && a !== null) a.favoriten = favoritenBereinigen((a as { favoriten?: unknown }).favoriten);
+    }
+  }
+}
+
 const WIEDERHOLUNGEN = 3;
 const PAUSE_MS = 1000;
 const warte = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -85,6 +95,7 @@ export class ZustandsSpeicher {
         const { text, neuVerschluesseln } = await this.v.entschluesseln(daten);
         const parsed: unknown = JSON.parse(text);
         if (!istZustand(parsed)) return this.nichtLesbar();
+        favoritenNormalisieren(parsed);
         if (neuVerschluesseln) await this.speichern(parsed);
         return { zustand: parsed, hinweis: null };
       } catch (e) {

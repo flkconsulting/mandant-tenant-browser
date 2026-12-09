@@ -1,11 +1,10 @@
-import type { AppZustand } from '../shared/model';
-import { anwenderAnlegen, kundeAnlegen } from './model';
+import type { AppZustand, Favorit } from '../shared/model';
+import { anwenderAnlegen, favoritAdresse, favoritenBereinigen, kundeAnlegen } from './model';
 
 const FORMAT = 'mandant-tenant-browser-liste';
 export const FORMATFEHLER = 'Keine Kundenliste des Mandant-Tenant-Browsers';
 const MAX_NAME = 200;
 const MAX_KUERZEL = 20;
-const MAX_URL = 2048;
 const MAX_KUNDEN = 1000;
 const MAX_ANWENDER = 1000;
 const MAX_ADRESSEN = 20;
@@ -20,7 +19,10 @@ export function exportieren(z: AppZustand): string {
       name: k.name,
       kuerzel: k.kuerzel,
       farbe: k.farbe,
-      anwender: k.anwender.map((a) => ({ name: a.name, kuerzel: a.kuerzel, startAdressen: [...a.startAdressen] })),
+      anwender: k.anwender.map((a) => ({
+        name: a.name, kuerzel: a.kuerzel, startAdressen: [...a.startAdressen],
+        favoriten: a.favoriten.map((f) => ({ titel: f.titel, url: f.url })),
+      })),
     })),
   };
   return JSON.stringify(liste, null, 2);
@@ -30,16 +32,6 @@ function text(v: unknown, max: number): string | null {
   if (typeof v !== 'string') return null;
   const t = v.trim();
   return t.length > 0 && t.length <= max ? t : null;
-}
-
-function adresse(v: unknown): string | null {
-  if (typeof v !== 'string' || v.length > MAX_URL) return null;
-  try {
-    const u = new URL(v);
-    return (u.protocol === 'http:' || u.protocol === 'https:') && u.username === '' && u.password === '' ? u.href : null;
-  } catch {
-    return null;
-  }
 }
 
 const istObjekt = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -76,11 +68,20 @@ export function importieren(z: AppZustand, json: string): { z: AppZustand; neu: 
       const aKuerzel = text(a.kuerzel, MAX_KUERZEL);
       if (!aName || !aKuerzel) continue;
       const adressen = (Array.isArray(a.startAdressen) ? a.startAdressen.slice(0, MAX_ADRESSEN) : [])
-        .map(adresse)
+        .map(favoritAdresse)
         .filter((x): x is string => x !== null);
-      stand = anwenderAnlegen(stand, angelegt.kunde.id, { name: aName, kuerzel: aKuerzel, startAdressen: adressen }).z;
+      const angelegtA = anwenderAnlegen(stand, angelegt.kunde.id, { name: aName, kuerzel: aKuerzel, startAdressen: adressen });
+      const favoriten = favoritenBereinigen(a.favoriten);
+      stand = favoriten.length === 0 ? angelegtA.z : mitFavoriten(angelegtA.z, angelegtA.anwender.id, favoriten);
     }
     neu++;
   }
   return { z: stand, neu, uebersprungen };
+}
+
+function mitFavoriten(z: AppZustand, anwenderId: string, favoriten: Favorit[]): AppZustand {
+  return {
+    ...z,
+    kunden: z.kunden.map((k) => ({ ...k, anwender: k.anwender.map((x) => (x.id === anwenderId ? { ...x, favoriten } : x)) })),
+  };
 }

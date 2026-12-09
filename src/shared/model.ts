@@ -1,11 +1,17 @@
 export type Id = string; // crypto.randomUUID()
 
+export interface Favorit {
+  titel: string;
+  url: string;
+}
+
 export interface Anwender {
   id: Id;
   kundeId: Id;
   name: string;
   kuerzel: string;
   startAdressen: string[];
+  favoriten: Favorit[];
 }
 
 export interface Kunde {

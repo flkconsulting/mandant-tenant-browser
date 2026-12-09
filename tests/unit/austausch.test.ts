@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { anwenderAnlegen, kundeAnlegen, leererZustand } from '../../src/main/model';
+import { anwenderAnlegen, favoritUmschalten, kundeAnlegen, leererZustand } from '../../src/main/model';
 import { exportieren, importieren } from '../../src/main/austausch';
 import { downloadZiel, downloadZielReservieren, ordnerNameBereinigen } from '../../src/main/downloads';
 import type { Kunde } from '../../src/shared/model';
@@ -156,5 +156,53 @@ describe('ordnerNameBereinigen', () => {
       expect(r.length).toBeGreaterThan(0);
       expect(['.', '..']).not.toContain(r);
     }
+  });
+});
+
+describe('Favoriten im Austausch (D-6)', () => {
+  function mitFavoriten() {
+    const k = kundeAnlegen(leererZustand(), { name: 'Alpha GmbH', kuerzel: 'AG', farbe: '#336699', downloadOrdner: '' });
+    const a = anwenderAnlegen(k.z, k.kunde.id, { name: 'Anna', kuerzel: 'AN', startAdressen: [] });
+    const z = favoritUmschalten(favoritUmschalten(a.z, a.anwender.id, { titel: 'Eins', url: 'https://beispiel.test/1' }), a.anwender.id, { titel: 'Zwei', url: 'https://beispiel.test/2' });
+    return z;
+  }
+  const liste = (favoriten: unknown) =>
+    JSON.stringify({ format: 'mandant-tenant-browser-liste', version: 1, kunden: [{ name: 'K', kuerzel: 'K', farbe: '#336699', anwender: [{ name: 'A', kuerzel: 'A', startAdressen: [], favoriten }] }] });
+
+  it('Export enthält die Favoriten; Export -> Import ergibt dieselben', () => {
+    const z = mitFavoriten();
+    const o = JSON.parse(exportieren(z));
+    expect(o.kunden[0].anwender[0].favoriten).toEqual([
+      { titel: 'Eins', url: 'https://beispiel.test/1' },
+      { titel: 'Zwei', url: 'https://beispiel.test/2' },
+    ]);
+    const r = importieren(leererZustand(), exportieren(z));
+    expect(r.z.kunden[0].anwender[0].favoriten).toEqual(z.kunden[0].anwender[0].favoriten);
+  });
+
+  it('Import filtert ungültige, doppelte und überzählige Einträge', () => {
+    const viele = Array.from({ length: 60 }, (_, i) => ({ titel: 't', url: `https://beispiel.test/${i}` }));
+    const r = importieren(
+      leererZustand(),
+      liste([
+        { titel: 'a', url: 'javascript:alert(1)' },
+        { titel: 'b', url: 'file:///x' },
+        { titel: 'c', url: 'https://u:p@beispiel.test/' },
+        { titel: 'd', url: 'https://beispiel.test/dup' },
+        { titel: 'd2', url: 'https://beispiel.test/dup#x' },
+        { titel: 'x'.repeat(300), url: 'https://beispiel.test/lang' },
+        ...viele,
+      ]),
+    );
+    const f = r.z.kunden[0].anwender[0].favoriten;
+    expect(f.length).toBeLessThanOrEqual(50);
+    expect(f.map((x) => x.url).filter((u) => u.endsWith('/dup'))).toHaveLength(1);
+    expect(f.every((x) => /^https:\/\/beispiel\.test\//.test(x.url) && !x.url.includes('@'))).toBe(true);
+    expect(f.find((x) => x.url.endsWith('/lang'))!.titel).toHaveLength(200);
+    expect(new Set(f.map((x) => x.url)).size).toBe(f.length);
+  });
+
+  it('Import ohne favoriten funktioniert wie bisher', () => {
+    expect(importieren(leererZustand(), liste(undefined)).z.kunden[0].anwender[0].favoriten).toEqual([]);
   });
 });

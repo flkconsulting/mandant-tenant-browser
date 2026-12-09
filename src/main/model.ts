@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Anwender, AppZustand, Id, Kunde, Tab } from '../shared/model';
+import type { Anwender, AppZustand, Favorit, Id, Kunde, Tab } from '../shared/model';
 import { kuerzelVorschlag } from '../shared/kuerzel';
 import { partitionFuer } from './partition';
 
@@ -46,6 +46,7 @@ export function anwenderAnlegen(
     name: p.name,
     kuerzel: p.kuerzel,
     startAdressen: [...p.startAdressen],
+    favoriten: [],
   };
   const kunden = z.kunden.map((k) => (k.id === kundeId ? { ...k, anwender: [...k.anwender, anwender] } : k));
   return { z: { ...z, kunden }, anwender };
@@ -221,4 +222,67 @@ export function kundeLoeschen(z: AppZustand, kundeId: Id): AppZustand {
 export function loeschungenErledigt(z: AppZustand, erledigt: string[]): AppZustand {
   const fertig = new Set(erledigt);
   return { ...z, ausstehendeLoeschungen: z.ausstehendeLoeschungen.filter((n) => !fertig.has(n)) };
+}
+
+export const MAX_FAVORITEN = 50;
+const MAX_URL = 2048;
+const MAX_TITEL = 200;
+
+/** Prüft eine Favoriten-Adresse: nur http/https, ohne Zugangsdaten, höchstens 2048 Zeichen. Liefert die normalisierte Adresse. */
+export function favoritAdresse(url: unknown): string | null {
+  if (typeof url !== 'string' || url.length > MAX_URL) return null;
+  try {
+    const u = new URL(url);
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.username === '' && u.password === '' ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Fragment gehört nicht zur Identität eines Favoriten. */
+function ohneFragment(href: string): string {
+  const u = new URL(href);
+  u.hash = '';
+  return u.href;
+}
+
+function favoritBilden(titel: unknown, url: unknown): Favorit | null {
+  const href = favoritAdresse(url);
+  if (!href) return null;
+  const ziel = ohneFragment(href);
+  const t = typeof titel === 'string' ? titel.trim().slice(0, MAX_TITEL) : '';
+  return { titel: t || new URL(ziel).host, url: ziel };
+}
+
+/** Bereinigt eine unbekannte Favoritenliste (Laden, Import): ungültige und doppelte Einträge entfallen, höchstens 50. */
+export function favoritenBereinigen(v: unknown): Favorit[] {
+  if (!Array.isArray(v)) return [];
+  const aus: Favorit[] = [];
+  const gesehen = new Set<string>();
+  for (const e of v) {
+    if (aus.length >= MAX_FAVORITEN) break;
+    if (typeof e !== 'object' || e === null) continue;
+    const f = favoritBilden((e as Record<string, unknown>).titel, (e as Record<string, unknown>).url);
+    if (!f || gesehen.has(f.url)) continue;
+    gesehen.add(f.url);
+    aus.push(f);
+  }
+  return aus;
+}
+
+/** Schaltet einen Favoriten des Anwenders um: vorhanden (gleiche normalisierte URL) wird entfernt, sonst angehängt. */
+export function favoritUmschalten(z: AppZustand, anwenderId: Id, p: { titel: string; url: string }): AppZustand {
+  const f = favoritBilden(p.titel, p.url);
+  if (!f || !kundeVonAnwender(z, anwenderId)) return z;
+  const aktuell = z.kunden.flatMap((k) => k.anwender).find((a) => a.id === anwenderId)!.favoriten;
+  const vorhanden = aktuell.some((x) => x.url === f.url);
+  if (!vorhanden && aktuell.length >= MAX_FAVORITEN) return z;
+  const neu = vorhanden ? aktuell.filter((x) => x.url !== f.url) : [...aktuell, f];
+  return {
+    ...z,
+    kunden: z.kunden.map((k) => ({
+      ...k,
+      anwender: k.anwender.map((a) => (a.id === anwenderId ? { ...a, favoriten: neu } : a)),
+    })),
+  };
 }

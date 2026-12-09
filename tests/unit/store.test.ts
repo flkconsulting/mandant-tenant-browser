@@ -2,7 +2,7 @@ import { chmod, mkdtemp, readdir, readFile, rm, writeFile, stat } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { leererZustand } from '../../src/main/model';
+import { anwenderAnlegen, favoritUmschalten, kundeAnlegen, leererZustand } from '../../src/main/model';
 import { ZustandsSpeicher, type Verschluesselung } from '../../src/main/store';
 
 const PRAEFIX = 'FAKE:';
@@ -236,5 +236,45 @@ describe('ZustandsSpeicher', () => {
     const r = await new ZustandsSpeicher(datei, fake()).laden();
     expect(r.hinweis).not.toContain(ordner);
     expect(r.hinweis).toContain('zustand.bin.defekt-');
+  });
+
+  describe('Favoriten (D-6)', () => {
+    const mitAnwender = (favoriten: unknown) => {
+      const k = kundeAnlegen(leererZustand(), { name: 'Contoso', farbe: '#123456', downloadOrdner: '' });
+      const a = anwenderAnlegen(k.z, k.kunde.id, { name: 'Admin', kuerzel: 'AD', startAdressen: [] });
+      const z = JSON.parse(JSON.stringify(a.z));
+      if (favoriten === undefined) delete z.kunden[0].anwender[0].favoriten;
+      else z.kunden[0].anwender[0].favoriten = favoriten;
+      return z;
+    };
+    const ablegen = (z: unknown) => writeFile(datei, Buffer.from(PRAEFIX + Buffer.from(JSON.stringify(z)).toString('base64')));
+
+    it('altes Format ohne favoriten: wird zu [], kein Hinweis, Datei bleibt', async () => {
+      await ablegen(mitAnwender(undefined));
+      const r = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r.hinweis).toBeNull();
+      expect(r.zustand.kunden[0].anwender[0].favoriten).toEqual([]);
+      expect(await readdir(ordner)).toEqual(['zustand.bin']);
+    });
+
+    it('bereinigt Nicht-Array, Einträge ohne gültige URL und kappt auf 50', async () => {
+      await ablegen(mitAnwender('x'));
+      expect((await new ZustandsSpeicher(datei, fake()).laden()).zustand.kunden[0].anwender[0].favoriten).toEqual([]);
+      const viele = Array.from({ length: 60 }, (_, i) => ({ titel: 't', url: `https://beispiel.test/${i}` }));
+      await ablegen(mitAnwender([{ titel: 'ohne' }, null, 5, { titel: 'b', url: 'javascript:alert(1)' }, { titel: 'g', url: 'https://beispiel.test/ok' }, ...viele]));
+      const f = (await new ZustandsSpeicher(datei, fake()).laden()).zustand.kunden[0].anwender[0].favoriten;
+      expect(f).toHaveLength(50);
+      expect(f[0]).toEqual({ titel: 'g', url: 'https://beispiel.test/ok' });
+    });
+
+    it('speichern, dann laden ergibt dieselben Favoriten', async () => {
+      const k = kundeAnlegen(leererZustand(), { name: 'Contoso', farbe: '#123456', downloadOrdner: '' });
+      const a = anwenderAnlegen(k.z, k.kunde.id, { name: 'Admin', kuerzel: 'AD', startAdressen: [] });
+      const z = favoritUmschalten(a.z, a.anwender.id, { titel: 'Start', url: 'https://beispiel.test/a' });
+      await new ZustandsSpeicher(datei, fake()).speichern(z);
+      const r = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r.zustand).toEqual(z);
+      expect(r.zustand.kunden[0].anwender[0].favoriten).toHaveLength(1);
+    });
   });
 });
