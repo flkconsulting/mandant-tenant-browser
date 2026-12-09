@@ -68,7 +68,7 @@ export function tabHinzufuegen(
   z.tabs.forEach((t, i) => {
     if (t.anwenderId === anwenderId) letzter = i;
   });
-  const tabs = [...z.tabs];
+  const tabs = [...verlassenMarkieren(z.tabs, z.aktiverTabId, tab.id)];
   // Hat der Anwender noch keinen Tab: ans Ende.
   if (letzter < 0) tabs.push(tab);
   else tabs.splice(letzter + 1, 0, tab);
@@ -98,10 +98,18 @@ function neuAktiv(z: AppZustand, tab: Tab | null): AppZustand {
   return { ...z, aktiverTabId: tab.id, aktiverKundeId: kunde ? kunde.id : z.aktiverKundeId };
 }
 
+/** Zeitstempel des Tabs, den man gerade verlässt: er war eben noch zu sehen (Tab-Schlaf). */
+function verlassenMarkieren(tabs: Tab[], verlassenId: Id | null, neuId: Id): Tab[] {
+  if (!verlassenId || verlassenId === neuId) return tabs;
+  return tabs.map((t) => (t.id === verlassenId ? { ...t, zuletztAngesehen: Date.now() } : t));
+}
+
 export function tabWaehlen(z: AppZustand, tabId: Id): AppZustand {
   const tab = z.tabs.find((t) => t.id === tabId);
   if (!tab) return z;
-  const tabs = z.tabs.map((t) => (t.id === tabId ? { ...t, zuletztAngesehen: Date.now() } : t));
+  const tabs = verlassenMarkieren(z.tabs, z.aktiverTabId, tabId).map((t) =>
+    t.id === tabId ? { ...t, zuletztAngesehen: Date.now() } : t,
+  );
   return neuAktiv({ ...z, tabs }, tab);
 }
 

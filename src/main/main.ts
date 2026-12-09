@@ -220,6 +220,11 @@ function kundeRuhen(kundeId: Id): void {
 function schlafPruefen(): void {
   const tm = tabManager;
   if (!tm) return;
+  // Der aktive Tab ist in Sicht: Zeitstempel mitführen, damit er nach dem Wegwechseln nicht sofort schläft.
+  const aktiv = zustand.aktiverTabId;
+  if (aktiv && tm.istGeladen(aktiv)) {
+    zustand = { ...zustand, tabs: zustand.tabs.map((t) => (t.id === aktiv ? { ...t, zuletztAngesehen: Date.now() } : t)) };
+  }
   const ruhende = new Set(zustand.kunden.filter((k) => k.ruhend).flatMap((k) => k.anwender.map((a) => a.id)));
   const schwelleMs = zustand.einstellungen.tabSchlafMinuten * 60_000;
   const ids = zuSchlafen(zustand.tabs, zustand.aktiverTabId, Date.now(), schwelleMs, ruhende).filter((id) => tm.istGeladen(id));
@@ -297,7 +302,15 @@ function befehlAusfuehren(b: Befehl): void {
       aktiverWegwerfId = null;
       const letzter = letzterTab(b.kundeId);
       if (letzter) tabAktivieren(letzter);
-      else zustand = { ...zustand, aktiverTabId: null };
+      else {
+        // Kein Tab im neuen Kunden: der bisher aktive Tab wird verlassen, Zeitstempel auffrischen.
+        const alt = zustand.aktiverTabId;
+        zustand = {
+          ...zustand,
+          tabs: zustand.tabs.map((t) => (t.id === alt ? { ...t, zuletztAngesehen: Date.now() } : t)),
+          aktiverTabId: null,
+        };
+      }
       aenderung();
       return;
     }

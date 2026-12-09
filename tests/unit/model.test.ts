@@ -59,6 +59,29 @@ describe('tabHinzufuegen', () => {
   });
 });
 
+describe('tabWaehlen', () => {
+  it('stempelt den verlassenen und den gewählten Tab neu', () => {
+    const { z, a1, a2 } = basis();
+    const t1 = tabHinzufuegen(z, a1.id, 'https://a/1', 'A1');
+    const t2 = tabHinzufuegen(t1.z, a2.id, 'https://b/1', 'B1');
+    const alt = { ...t2.z, tabs: t2.z.tabs.map((t) => ({ ...t, zuletztAngesehen: 1 })) };
+    // t2 ist aktiv; Wechsel auf t1 stempelt beide.
+    const vorher = Date.now();
+    const r = tabWaehlen(alt, t1.tab.id);
+    expect(r.aktiverTabId).toBe(t1.tab.id);
+    for (const t of r.tabs) expect(t.zuletztAngesehen).toBeGreaterThanOrEqual(vorher);
+  });
+  it('lässt unbeteiligte Tabs unverändert', () => {
+    const { z, a1, a2 } = basis();
+    const t1 = tabHinzufuegen(z, a1.id, 'https://a/1', 'A1');
+    const t2 = tabHinzufuegen(t1.z, a2.id, 'https://b/1', 'B1');
+    const t3 = tabHinzufuegen(t2.z, a1.id, 'https://a/2', 'A2');
+    const alt = { ...t3.z, tabs: t3.z.tabs.map((t) => ({ ...t, zuletztAngesehen: 1 })) };
+    const r = tabWaehlen(alt, t1.tab.id); // aktiv war t3
+    expect(r.tabs.find((t) => t.id === t2.tab.id)?.zuletztAngesehen).toBe(1);
+  });
+});
+
 describe('unbekannte Eltern-IDs', () => {
   it('tabHinzufuegen und anwenderAnlegen werfen ohne die ID zu nennen', () => {
     const { z } = basis();
