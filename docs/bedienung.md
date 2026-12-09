@@ -1,0 +1,158 @@
+# Mandant-Tenant-Browser (MTB): Bedienung
+
+Diese Anleitung beschreibt die Bedienung für Anwender. Installation und Paketierung: `docs/installation.md`. Hintergründe und Entscheidungen: `docs/superpowers/specs/2026-12-09-kunden-browser-design.md` und `planning/DECISIONS.md`.
+
+Der MTB ist ein Chromium-basierter Browser für die Arbeit in mehreren Kunden-Tenants. Jeder Kunde hat einen streng getrennten Bereich, und auch innerhalb eines Kunden sind die Anwender voneinander getrennt. So lässt sich derselbe Tenant mit mehreren Konten gleichzeitig nutzen.
+
+## 1. Begriffe und Trennung
+
+| Begriff | Bedeutung |
+| --- | --- |
+| Kunde | Oberster Bereich, z. B. „Kunde Beispiel GmbH“. Hat einen Namen, ein Kürzel (höchstens 3 Zeichen), eine Farbe und optional einen eigenen Download-Ordner. |
+| Anwender | Ein Konto innerhalb eines Kunden, z. B. „Testbenutzer Weber“. Hat einen Namen, ein Kürzel und optional eine Start-Adresse. Jeder Anwender hat eine eigene Anmeldung, eigene Cookies und einen eigenen Cache. |
+| Tab | Eine geöffnete Seite. Gehört zu genau einem Anwender und teilt dessen Anmeldung. |
+| Wegwerf-Tab | Tab ohne Anwender, nur für einen Kunden. Beginnt jedes Mal ohne Anmeldung und ohne gespeicherte Daten. Beim Schließen ist alles weg. Er wird beim Neustart nicht wiederhergestellt. |
+
+Trennung:
+- Anwender desselben Kunden sehen weder Anmeldung noch Daten voneinander.
+- Kunden sehen nichts voneinander.
+- Alle Tabs eines Anwenders teilen dessen Anmeldung; einmal anmelden genügt.
+- Nach einem Neustart sind Kunden, Anwender, Tabs und Anmeldungen wieder da. Ausnahme: Wegwerf-Tabs.
+- Ob eine Anmeldung noch gültig ist, entscheidet der jeweilige Dienst (z. B. Microsoft über die Token-Laufzeit).
+
+Verwechslungsschutz: Die Farbe gehört zum Kunden, das Kürzel zum Anwender. Beides erscheint in Seitenleiste, Tab-Leiste und Adresszeile. Der Wegwerf-Tab trägt das Kürzel „W“.
+
+## 2. Aufbau des Fensters
+
+- Links die Seitenleiste mit allen Kunden und deren Anwendern.
+- Oben die Tab-Leiste des gewählten Kunden. Jeder Tab zeigt das Kürzel des Anwenders, den Seitentitel und ein „×“ zum Schließen.
+- Darunter die Adresszeile mit Zurück, Vor, Neu laden. Davor stehen Kunde und Anwender des aktiven Tabs als Markierungen.
+- Unter der Adresszeile, falls der Anwender Favoriten hat: die Favoriten-Leiste.
+- Darunter die Seite.
+- Hinweise (z. B. „Keine Adresse“) erscheinen als Zeile über der Seite und lassen sich mit „×“ schließen.
+
+### Seitenleiste ein- und ausklappen
+
+Der Schalter „«“ oben in der Leiste klappt sie ein, „»“ klappt sie aus. Eingeklappt bleibt eine schmale Leiste mit dem Kürzel jedes Kunden in dessen Farbe. Ruhende Kunden stehen unter einem Trennstrich. Ein Klick auf ein Kürzel wechselt den Kunden. Ein „+“ legt einen Kunden an. Anwender anlegen, ändern, löschen und Ruhen gibt es nur in der ausgeklappten Leiste; neue Tabs eingeklappt über das „+“ der Tab-Leiste. Der Zustand bleibt über den Neustart erhalten.
+
+## 3. Kunden
+
+Kunde anlegen: Seitenleiste, unten „Kunde anlegen“ (eingeklappt: „+“). Im Dialog Name, Kürzel und Farbe festlegen. Das Kürzel wird aus dem Namen vorgeschlagen und lässt sich überschreiben.
+
+Kunde ändern: In der Zeile des Kunden „✎“. Es öffnet sich derselbe Dialog mit „Kunde ändern“. Änderbar sind Name, Kürzel, Farbe und Download-Ordner (siehe Abschnitt 7).
+
+Kunde wählen: Klick auf die Zeile des Kunden (eingeklappt: auf das Kürzel).
+
+Kunde löschen: In der Zeile des Kunden „×“. Der Bestätigungsdialog nennt, was verloren geht: Anmeldung, Cookies und Tabs aller Anwender. Löschen ist nicht umkehrbar. Der Download-Ordner des Kunden bleibt erhalten.
+
+### Ruhen und Fortsetzen
+
+Kunde ruhen lassen: In der Zeile des Kunden „Ruhen“. Alle Tabs des Kunden werden entladen und belegen keinen Speicher. Anmeldungen und Tab-Liste bleiben erhalten. Ruhende Kunden stehen in der Gruppe „Ruhende Kunden“ und zeigen, wie viele Tabs entladen sind.
+
+Fortsetzen: „Fortsetzen“ in der Zeile oder im Hauptbereich des ruhenden Kunden. Die Tabs werden aus der Liste neu geladen.
+
+### Tab-Schlaf
+
+Auch bei aktiven Kunden werden Tabs entladen, die länger als 30 Minuten nicht angesehen wurden (außer dem aktiven Tab). Beim Anwählen laden sie wieder. Die Schwelle ist derzeit nicht in der Oberfläche einstellbar.
+
+## 4. Anwender
+
+Anwender anlegen: In der Seitenleiste beim gewählten Kunden „Anwender anlegen“. Im Dialog Name, Kürzel und optional eine Start-Adresse eingeben (z. B. `admin.microsoft.com`). Eine ungültige Start-Adresse wird beim Anlegen verworfen (Anwender wird ohne Start-Adresse angelegt); beim Ändern bricht sie mit dem Hinweis „Keine Adresse“ ab.
+
+Anwender ändern (D-5): In der Zeile des Anwenders „✎“. Änderbar sind Name, Kürzel und Start-Adresse. Eine leere Start-Adresse entfernt sie.
+
+Anwender löschen: In der Zeile des Anwenders „×“. Der Dialog nennt, dass Anmeldung, Cookies und Tabs verloren gehen. Das Löschen ist nicht umkehrbar.
+
+Start-Adresse: Wird beim Öffnen eines neuen Tabs für den Anwender geladen. Ohne Start-Adresse öffnet der Tab eine leere Seite (`about:blank`).
+
+## 5. Tabs und Adresszeile
+
+Neuen Tab öffnen:
+- In der Zeile des Anwenders „+“.
+- Oder in der Tab-Leiste „+“ und im Menü „Neuer Tab für <Anwender>“ wählen.
+- Wegwerf-Tab: in der Seitenleiste „Wegwerf-Tab öffnen“ oder im „+“-Menü der Tab-Leiste. Er startet auf `https://login.microsoftonline.com`.
+
+Zum Anwender wechseln: Klick auf die Zeile des Anwenders. Es wird dessen zuletzt angesehener Tab gezeigt; hat er keinen, öffnet sich ein neuer.
+
+Tab wechseln: Klick auf den Tab in der Tab-Leiste.
+
+Tab schließen: „×“ am Tab.
+
+Adresse eingeben: In die Adresszeile tippen, Eingabetaste. Regeln:
+- Mit `http://` oder `https://` wird die Adresse unverändert verwendet.
+- Ohne Schema muss die Eingabe einen Punkt enthalten und darf kein Leerzeichen haben; dann wird `https://` ergänzt.
+- Andere Schemata (z. B. `file:`) und Eingaben ohne Punkt (z. B. Suchbegriffe) werden abgelehnt: Hinweis „Keine Adresse“. Es gibt keine Suche über die Adresszeile.
+
+Links, die eine Seite in einem neuen Tab öffnen, erscheinen als neuer Tab desselben Anwenders (bei Wegwerf-Tabs: desselben Wegwerf-Bereichs). Pop-ups, die für die Anmeldung nötig sind (z. B. MFA), öffnen sich in einem eigenen Fenster mit derselben Anmeldung; im Fenstertitel steht Kunde und Anwender-Kürzel.
+
+Der MTB wird nicht als Standardbrowser registriert; Links aus anderen Programmen kommen hier nicht an.
+
+## 6. Favoriten
+
+Favoriten gehören zum Anwender (D-6), nicht zum Kunden. Sie erscheinen als Leiste unter der Adresszeile, sobald der aktive Anwender mindestens einen hat. Im Wegwerf-Tab gibt es keine Favoriten-Leiste.
+
+- Favorit setzen oder entfernen: Stern „☆“/„★“ am Ende der Adresszeile. Gespeichert werden Titel und Adresse der aktuellen Seite.
+- Favorit öffnen: Klick auf den Eintrag; die Seite lädt im aktiven Tab.
+- Favorit entfernen: „×“ am Eintrag.
+- Höchstens 50 Favoriten je Anwender; darüber erscheint der Hinweis „Höchstens 50 Favoriten“.
+- Leere Seiten (`about:blank`) lassen sich nicht als Favorit speichern.
+
+Adressen mit Token-Parametern (D-8): Eine Adresse wird als Favorit abgelehnt (Hinweis „Diese Seite lässt sich nicht als Favorit speichern“), wenn in der Query oder im `#`-Teil Parameter wie `access_token`, `id_token`, `refresh_token`, `code`, `token`, `client_secret` oder `SAMLResponse` stehen. Dasselbe gilt für Adressen mit Zugangsdaten (`https://name:kennwort@…`), für andere Schemata als http/https und für Adressen über 2048 Zeichen. Die Prüfung greift auch beim Laden und beim Import gespeicherter Listen. Der übrige `#`-Teil bleibt erhalten.
+
+## 7. Downloads
+
+Downloads starten ohne Rückfrage und landen im Ordner des Kunden, aus dessen Anwender- oder Wegwerf-Tab sie stammen:
+- Standard: `<Downloads-Ordner des Systems>/Mandant-Tenant-Browser/<Kundenname>`. Sonderzeichen im Namen werden durch `_` ersetzt. Haben zwei Kunden denselben Ordnernamen (ohne Beachtung der Groß-/Kleinschreibung), wird den Namen ein Teil der Kunden-ID angehängt.
+- Eigener Ordner: Im Dialog „Kunde ändern“ bei „Download-Ordner“ „Wählen …“ klicken. „Standard“ stellt den Standardordner wieder her.
+- Gleicher Dateiname: Es wird nummeriert (`name (2).ext`), nie überschrieben.
+- Kann der Ordner nicht angelegt werden, wird der Download abgebrochen.
+- Beim Löschen eines Kunden bleibt der Download-Ordner stehen.
+
+## 8. Kundenliste exportieren und importieren
+
+Die Programmlogik für Export und Import ist vorhanden. **Stand der Oberfläche:** Im Code gibt es derzeit weder eine Schaltfläche noch einen Menüeintrag, der Export oder Import auslöst.
+
+Das Format ist eine JSON-Datei (`mandant-tenant-browser-liste`, Version 1). Sie enthält je Kunde Name, Kürzel und Farbe; je Anwender Name, Kürzel, Start-Adressen und Favoriten (Titel, Adresse).
+
+Nicht enthalten: Anmeldedaten, Cookies, Tab-Listen, Download-Ordner, Ruhe-Zustand, Einstellungen. Auf einem anderen Rechner meldet sich jeder Anwender neu an.
+
+Beim Import:
+- Alle Kunden und Anwender erhalten neue IDs.
+- Kunden, deren Name (ohne Beachtung der Groß-/Kleinschreibung) schon existiert, werden übersprungen.
+- Ungültige Farben werden durch einen Standardton ersetzt; ungültige Adressen und Favoriten mit Token-Parametern werden verworfen.
+- Dateien über 5 MB und Dateien in anderem Format werden abgelehnt („Keine Kundenliste des Mandant-Tenant-Browsers“).
+- Die Rückmeldung lautet „Import: N neu, M übersprungen.“
+
+## 9. Rechte und externe Programme
+
+Rechte (D-4): Seiten dürfen nur in den Vollbildmodus wechseln und in die Zwischenablage schreiben. Alles andere wird ohne Rückfrage abgelehnt, darunter Kamera, Mikrofon, Benachrichtigungen, Standort und Client-Zertifikate. Eine Freigabe je Anwender ist nicht vorgesehen und wird nur bei konkretem Bedarf einzeln entschieden.
+
+Externe Programme: Öffnet eine Seite ein Programm über ein eigenes Link-Schema (z. B. `mailto:`, `msteams:`), fragt ein Dialog nach: „Eine Seite von „<Kunde>“ möchte ein externes Programm öffnen.“ mit dem Schema. Vorgabe ist „Ablehnen“; „Öffnen“ startet das Programm. Die Adresse selbst wird nicht angezeigt. Die Schemata `file`, `smb`, `search-ms` und `ms-msdt` werden nie geöffnet, auch nicht nach Rückfrage.
+
+Weitere Voreinstellungen: Der Browser gibt sich als aktuelles Chrome aus; Rechtschreibprüfung und Wörterbuch-Download sind aus; es gibt kein Google-Konto, keinen Sync und keine Erweiterungen.
+
+## 10. Entwicklerwerkzeuge (DevTools)
+
+D-7: Die DevTools zeigen die Seite des aktiven Tabs in einem eigenen Fenster. Sie sind auch im Paket verfügbar. Für die Oberfläche des MTB selbst gibt es keine DevTools.
+
+Öffnen mit F12, auf dem Mac auch Cmd+Opt+I, unter Windows auch Ctrl+Shift+I (siehe Abschnitt 11). Erneut dasselbe Kürzel schließt die DevTools wieder. Es greift auch, wenn die Seite den Tastaturfokus hat.
+
+## 11. Tastenkürzel
+
+| Aktion | macOS | Windows |
+| --- | --- | --- |
+| DevTools des aktiven Tabs öffnen/schließen | F12 oder Cmd+Opt+I | F12 oder Ctrl+Shift+I |
+| Seitenleiste ein-/ausklappen | Cmd+Shift+S | Ctrl+Shift+S |
+| Adresse bestätigen | Eingabetaste in der Adresszeile | Eingabetaste in der Adresszeile |
+
+Weitere eigene Kürzel (z. B. für Tabwechsel) gibt es nicht.
+
+## 12. Bekannte Grenzen
+
+- **Passkey, Touch ID, Windows Hello (D-1):** Der MTB lehnt WebAuthn sofort ab, damit die Seite nicht hängt. Microsoft weicht dann auf den Authenticator oder Kennwort mit MFA aus. Tenants, die ausschließlich Passkey/FIDO2 zulassen, sind nicht bedienbar.
+- **Keine Erweiterungen (D-2):** Erweiterungen sind in der ersten Fassung nicht vorgesehen.
+- **Bedingter Zugriff:** Kunden, die ein konformes Gerät oder einen bekannten Browser verlangen, lehnen den MTB womöglich ab. Gerätebasiertes SSO ist bewusst aus.
+- **Kein Sync, keine Verteilung:** Die Kundenliste wandert nur per Export/Import (Abschnitt 8).
+- **Verlorene Schlüsselbund-Daten:** Nach einem Wechsel des Rechners oder des Signatur-Zertifikats sind gespeicherte Anmeldungen unlesbar. Neu anmelden.
+- **Updates:** Sicherheitsupdates für Chromium kommen nur mit einer neuen Fassung des MTB; es gibt keine automatische Aktualisierung.
+- **Speicher:** Viele gleichzeitige Tabs brauchen viel Arbeitsspeicher. Ruhen und Tab-Schlaf helfen.

@@ -16,4 +16,6 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] D-8 Favoriten ohne Token-Parameter: Plan `docs/superpowers/plans/2026-12-09-mtb-token-devtools.md` umgesetzt 09.12.
 - [x] D-7 DevTools im aktiven Tab (F12, Cmd+Opt+I / Ctrl+Shift+I): umgesetzt 09.12., gleicher Plan
 - [ ] Lokal (Frank): beim Netzmitschnitt (Task 11 Step 5) einmal DevTools öffnen und auf Google-Hosts prüfen (D-7, `docs/google-frei.md`)
+- [x] Bedienungsanleitung `docs/bedienung.md` (09.12.)
+- [ ] Q-8 / F-3: Export und Import der Kundenliste in die Oberfläche bringen (nach Franks Antwort)
 - [ ] Nach der ersten Fassung: Erweiterungen je Anwender prüfen (D-2)
