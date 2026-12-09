@@ -9,12 +9,15 @@ import {
   anwenderAendern,
   anwenderAnlegen,
   anwenderLoeschen,
+  favoritAdresse,
+  favoritUmschalten,
   kundeAendern,
   kundeAnlegen,
   kundeLoeschen,
   kundeWaehlen,
   leererZustand,
   loeschungenErledigt,
+  MAX_FAVORITEN,
   ruhenUmschalten,
   seitenleisteUmschalten,
   tabHinzufuegen,
@@ -449,6 +452,31 @@ function befehlAusfuehren(b: Befehl): void {
     case 'seitenBereich':
       tm.seitenBereich({ x: b.x, y: b.y, width: b.width, height: b.height });
       return;
+    case 'favoritUmschalten': {
+      // Titel und Adresse stammen aus dem eigenen Tab-Zustand, nicht aus dem Befehl.
+      const t = zustand.tabs.find((x) => x.id === b.tabId);
+      const anwender = t ? zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === t.anwenderId) : null;
+      if (!t || !anwender || t.url === 'about:blank') return;
+      const href = favoritAdresse(t.url);
+      if (!href) {
+        hinweisZeigen('Diese Seite lässt sich nicht als Favorit speichern');
+        return;
+      }
+      const vorher = anwender.favoriten;
+      zustand = favoritUmschalten(zustand, anwender.id, { titel: t.titel, url: t.url });
+      if (!vorher.some((f) => f.url === href) && vorher.length >= MAX_FAVORITEN) hinweisZeigen(`Höchstens ${MAX_FAVORITEN} Favoriten`);
+      aenderung();
+      return;
+    }
+    case 'favoritEntfernen': {
+      const anwender = zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === b.anwenderId);
+      const href = favoritAdresse(b.url);
+      // Entfernen fügt nie hinzu: nur wenn die Adresse schon Favorit ist.
+      if (!anwender || !href || !anwender.favoriten.some((f) => f.url === href)) return;
+      zustand = favoritUmschalten(zustand, anwender.id, { titel: '', url: href });
+      aenderung();
+      return;
+    }
     case 'anwenderLoeschen': {
       // Tabs zuerst schließen, dann Sitzungsdaten sofort leeren; der Ordner folgt beim nächsten Start.
       for (const t of zustand.tabs.filter((x) => x.anwenderId === b.anwenderId)) tm.schliessen(t.id);
@@ -660,6 +688,13 @@ function testhakenInstallieren(tm: TabManager): void {
     exportNach: async (pfad: string): Promise<string | null> => exportSchreiben(pfad),
     importVon: async (pfad: string): Promise<string> => importLesen(pfad),
     downloadOrdnerVon: (kundeId: string): string | null => zustand.kunden.find((k) => k.id === kundeId)?.downloadOrdner ?? null,
+    favoritenAnzahl: (anwenderId: string): number =>
+      zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === anwenderId)?.favoriten.length ?? 0,
+    /** Legt n synthetische Favoriten an (über das Modell). */
+    favoritenFuellen(anwenderId: string, n: number): void {
+      for (let i = 0; i < n; i++) zustand = favoritUmschalten(zustand, anwenderId, { titel: `F${i}`, url: `https://f${i}.example.test/` });
+    },
+    ansichtLage: (tabId: string) => tm.lage(tabId),
     kundenNamen: (): string[] => zustand.kunden.map((k) => k.name),
     hinweis: (): string | null => meldung,
     popupAnzahl: (): number => tm.popups().length,

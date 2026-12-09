@@ -23,6 +23,8 @@ export type Befehl =
   | { art: 'anwenderAendern'; anwenderId: string; name: string; kuerzel: string; startAdresse: string }
   | { art: 'kundeAendern'; kundeId: string; name: string; kuerzel: string; farbe: string; downloadOrdner?: '' }
   | { art: 'downloadOrdnerWaehlen'; kundeId: string }
+  | { art: 'favoritUmschalten'; tabId: string }
+  | { art: 'favoritEntfernen'; anwenderId: string; url: string }
   | { art: 'anwenderLoeschen'; anwenderId: string }
   | { art: 'kundeLoeschen'; kundeId: string }
   | { art: 'exportieren' }

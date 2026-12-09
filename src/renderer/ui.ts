@@ -66,6 +66,16 @@ function bereichMelden(): void {
   senden({ art: 'seitenBereich', ...r });
 }
 
+/** Wie `favoritAdresse` im Hauptprozess: normalisierte http(s)-Adresse ohne Zugangsdaten, sonst null. */
+function favoritHref(url: string): string | null {
+  try {
+    const u = new URL(url);
+    return url.length <= 2048 && (u.protocol === 'http:' || u.protocol === 'https:') && !u.username && !u.password ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
 const tabsVon = (s: OberflaechenStand, k: Kunde): Tab[] => s.tabs.filter((t) => k.anwender.some((a) => a.id === t.anwenderId));
 const wegwerfVon = (s: OberflaechenStand, k: Kunde) => s.wegwerfTabs.filter((t) => t.kundeId === k.id);
 
@@ -314,8 +324,26 @@ function render(s: OberflaechenStand): void {
     } else {
       omni.appendChild(el('span', 'url', aktiv.ruhend ? 'Kunde ruht. Zum Laden fortsetzen.' : 'Kein Tab geöffnet'));
     }
+    if (!aktiv.ruhend && normal && anw) {
+      const href = favoritHref(normal.url);
+      const ist = href !== null && anw.favoriten.some((f) => f.url === href);
+      const label = ist ? 'Favorit entfernen' : 'Favorit setzen';
+      omni.appendChild(knopf(`star${ist ? ' on' : ''}`, ist ? '★' : '☆', label, () => senden({ art: 'favoritUmschalten', tabId: normal.id })));
+    }
     const werkzeug = el('div', 'toolbar', undefined, [nav, omni]);
     main.append(leiste, werkzeug);
+
+    if (!aktiv.ruhend && anw && anw.favoriten.length > 0 && !weg) {
+      const fl = el('div', 'favleiste');
+      fl.setAttribute('aria-label', 'Favoriten');
+      for (const f of anw.favoriten) {
+        const fav = knopf('fav', f.titel || f.url, f.url, () => normal && senden({ art: 'navigieren', tabId: normal.id, eingabe: f.url }));
+        fav.setAttribute('aria-label', f.titel || f.url);
+        const entf = knopf('mini', '×', `${f.titel || f.url} entfernen`, () => senden({ art: 'favoritEntfernen', anwenderId: anw.id, url: f.url }));
+        fl.appendChild(el('span', 'favz', undefined, [fav, entf]));
+      }
+      main.appendChild(fl);
+    }
 
     const text = s.hinweis && s.hinweis !== hinweisWeg ? s.hinweis : null;
     if (text) {

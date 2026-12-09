@@ -117,3 +117,12 @@ dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 dialog .btns button{padding:8px 14px;border-radius:6px;border:1px solid #bfc4cc}
 dialog .btns button.pri{background:var(--c);border-color:var(--c);color:#fff;font-weight:600}
 .A .addk .ab{background:#fff;color:#444;border:1px solid #bbb}
+.A .star{width:24px;height:24px;border-radius:12px;font-size:15px;line-height:1;color:#4b5260;flex:none}
+.A .star:hover{background:#dde0e6}
+.A .star.on{color:var(--c)}
+.A .favleiste{display:flex;align-items:center;gap:4px;height:30px;flex:none;padding:0 12px;overflow-x:auto;overflow-y:hidden;background:#fff;border-bottom:1px solid #dcdfe4;border-left:3px solid var(--c);color:#4b5260;font-size:12px}
+.A .favz{display:inline-flex;align-items:center;flex:none;border-radius:6px}
+.A .favz:hover{background:#eef0f3}
+.A .fav{max-width:180px;padding:3px 6px;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
+.A .favz .mini{width:16px;height:16px;font-size:13px}
+.A .favz:hover .mini,.A .favz .mini:focus-visible{opacity:1}

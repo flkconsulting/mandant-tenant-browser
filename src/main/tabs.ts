@@ -139,6 +139,12 @@ export class TabManager {
     return this.tabs.get(tabId)?.view?.webContents ?? null;
   }
 
+  /** Lage der Seitenansicht (für Tests). */
+  lage(tabId: string): Rectangle | null {
+    const v = this.tabs.get(tabId)?.view;
+    return v && !v.webContents.isDestroyed() ? v.getBounds() : null;
+  }
+
   popups(): WebContents[] {
     return this.popupFenster.filter((f) => !f.isDestroyed()).map((f) => f.webContents);
   }

@@ -60,6 +60,12 @@ export function befehlPruefen(roh: unknown): Befehl | null {
       };
     case 'downloadOrdnerWaehlen':
       return id('kundeId') ? { art: 'downloadOrdnerWaehlen', kundeId: o.kundeId as string } : null;
+    case 'favoritUmschalten':
+      return id('tabId') ? { art: 'favoritUmschalten', tabId: o.tabId as string } : null;
+    case 'favoritEntfernen':
+      return id('anwenderId') && istText(o.url, 2048)
+        ? { art: 'favoritEntfernen', anwenderId: o.anwenderId as string, url: o.url as string }
+        : null;
     case 'anwenderLoeschen':
       return id('anwenderId') ? { art: 'anwenderLoeschen', anwenderId: o.anwenderId as string } : null;
     case 'seitenleisteUmschalten':

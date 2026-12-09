@@ -19,7 +19,12 @@ export async function starteTestserver(): Promise<{ basis: string; stop: () => P
       return;
     }
     if (url.pathname === '/zeige') {
-      res.end(`<html><body>cookie:${req.headers.cookie ?? ''}</body></html>`);
+      res.end(`<html><head><title>Zeigeseite</title></head><body>cookie:${req.headers.cookie ?? ''}</body></html>`);
+      return;
+    }
+    if (url.pathname === '/titel') {
+      const t = (url.searchParams.get('t') ?? '').replace(/[<>&]/g, '');
+      res.end(`<html><head><title>${t}</title></head><body>${t}</body></html>`);
       return;
     }
     if (url.pathname === '/datei.txt') {

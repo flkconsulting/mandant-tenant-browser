@@ -48,4 +48,20 @@ describe('befehlPruefen', () => {
     expect(befehlPruefen({ ...a, pfad: '/etc' })).toEqual(a);
     expect(befehlPruefen({ ...k, pfad: '/etc' })).toEqual(k);
   });
+
+  it('prüft die Befehle zu Favoriten', () => {
+    expect(befehlPruefen({ art: 'favoritUmschalten', tabId: 't' })).toEqual({ art: 'favoritUmschalten', tabId: 't' });
+    for (const x of [{ tabId: undefined }, { tabId: 5 }, { tabId: 'x'.repeat(101) }, { tabId: '' }]) {
+      expect(befehlPruefen({ art: 'favoritUmschalten', ...x })).toBeNull();
+    }
+    // Titel und Adresse stammen aus dem Hauptprozess, nicht aus dem Befehl.
+    expect(befehlPruefen({ art: 'favoritUmschalten', tabId: 't', titel: 'x', url: 'https://a.example/' })).toEqual({ art: 'favoritUmschalten', tabId: 't' });
+    const e = { art: 'favoritEntfernen', anwenderId: 'a', url: 'https://a.example/' };
+    expect(befehlPruefen(e)).toEqual(e);
+    expect(befehlPruefen({ ...e, url: 'x'.repeat(2048) })).not.toBeNull();
+    for (const x of [{ url: 'x'.repeat(2049) }, { url: '' }, { url: 5 }, { anwenderId: '' }, { anwenderId: 'x'.repeat(101) }, { anwenderId: undefined }]) {
+      expect(befehlPruefen({ ...e, ...x })).toBeNull();
+    }
+    expect(befehlPruefen({ ...e, titel: 'x' })).toEqual(e);
+  });
 });
