@@ -2,7 +2,6 @@
 
 ## Present to user
 <!-- Open Q-entries the user must see first; keep the list short. -->
-- Q-9: Schlüsselbund-Abfrage nach jeder neuen Mac-Fassung (F-5)
 
 ## All questions
 Format: `Q-<n>` | question | recommendation with reason | state (`open` / `answered -> D-x` / `obsolete`)
@@ -15,4 +14,4 @@ Q-5 | Favoriten gibt es nicht (F-2); das Konzept sagt „kein Ersatz für den Al
 Q-6 | DevTools gibt es im MTB nicht (kein Menü, kein Kürzel). Für welche Seiten und ab wann? | Empfehlung: DevTools der Seite im aktiven Tab per F12 bzw. Cmd+Opt+I (Windows Ctrl+Shift+I), in eigenem Fenster, auch im installierten Paket; sie laufen in der Sitzung des Tabs, die Trennung der Kunden bleibt. | answered -> D-7
 Q-7 | Favoriten-Adressen behalten den #-Teil (D-6); darin können Anmelde-Tokens stehen, die dann im Export der Kundenliste landen. Wie damit umgehen? | Empfehlung: Adressen mit offensichtlichen Token-Parametern (z. B. access_token=, id_token=, code=) im #-Teil oder in der Query beim Speichern ablehnen (Umschalten, Laden, Import), den übrigen #-Teil behalten; so gelangen keine Tokens in Datei oder Export. | answered -> D-8
 Q-8 | Export und Import der Kundenliste sind umgesetzt, aber ohne Schaltfläche oder Menü (F-3). Wo sollen sie ausgelöst werden? | Empfehlung: zwei Einträge „Kundenliste exportieren …“ / „Kundenliste importieren …“ unten in der Seitenleiste neben „Kunde anlegen“ (eingeklappt nicht sichtbar), weil dort schon alle Verwaltungsaktionen liegen und kein Anwendungsmenü nötig ist. | answered -> D-9
-Q-9 | Nach jeder neuen Mac-Fassung fragt macOS einmal nach dem Schlüsselbund-Zugriff, weil das selbstsignierte Zertifikat keine Team-ID hat (F-5). Hinnehmen oder vermeiden? | Empfehlung: hinnehmen und „Immer erlauben“ wählen (in `docs/installation.md` beschrieben), weil es nur bei Updates auftritt, die Anmeldungen erhalten bleiben und die Alternative ein kostenpflichtiges Apple-Entwicklerkonto (Developer ID mit Team-ID) wäre, das D-1 bisher bewusst vermeidet. | open
+Q-9 | Nach jeder neuen Mac-Fassung fragt macOS einmal nach dem Schlüsselbund-Zugriff, weil das selbstsignierte Zertifikat keine Team-ID hat (F-5). Hinnehmen oder vermeiden? | Empfehlung: hinnehmen und „Immer erlauben“ wählen (in `docs/installation.md` beschrieben), weil es nur bei Updates auftritt, die Anmeldungen erhalten bleiben und die Alternative ein kostenpflichtiges Apple-Entwicklerkonto (Developer ID mit Team-ID) wäre, das D-1 bisher bewusst vermeidet. | answered -> D-10
