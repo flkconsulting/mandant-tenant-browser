@@ -709,6 +709,15 @@ function testhakenInstallieren(tm: TabManager): void {
     wegwerfAktiv: (): string | null => aktiverWegwerfId,
     devtoolsOffen: (tabId: string): boolean => tm.contents(tabId)?.isDevToolsOpened() ?? false,
     uiDevtoolsOffen: (): boolean => ui?.webContents.isDevToolsOpened() ?? false,
+    /** Versuch, die DevTools der Oberfläche zu öffnen (Menü-Weg); muss wirkungslos bleiben. */
+    uiDevtoolsVersuch(): void {
+      ui?.webContents.openDevTools();
+    },
+    /** Ist die Ansicht dieses Tabs als Quelle der DevTools-Taste gültig (nur der sichtbare Tab)? */
+    devtoolsQuelleGueltig: (tabId: string): boolean => {
+      const wc = tm.contents(tabId);
+      return !!wc && tm.devtoolsZiel(wc, null) !== null;
+    },
     /** Löst das Kürzel in der Oberfläche ('ui') oder in der Ansicht eines Tabs aus; Taste 'F12' oder 'I' mit Plattform-Modifikatoren. */
     kuerzelAusloesen(quelle: string, taste: 'F12' | 'I'): void {
       const wc = quelle === 'ui' ? ui?.webContents : tm.contents(quelle);
@@ -743,6 +752,7 @@ function fensterOeffnen(): void {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      devTools: false,
       backgroundThrottling: !unsichtbar,
     },
   });

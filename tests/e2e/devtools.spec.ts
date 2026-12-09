@@ -69,3 +69,21 @@ test('bei zwei Tabs öffnen die DevTools des aktiven', async () => {
     expect(await call<boolean>(app, 'devtoolsOffen', t1)).toBe(false);
   });
 });
+
+test('DevTools der Oberfläche lassen sich auch per openDevTools (Menüweg) nicht öffnen', async () => {
+  await mitApp(async (app) => {
+    await call(app, 'uiDevtoolsVersuch');
+    await new Promise((r) => setTimeout(r, 500));
+    expect(await call<boolean>(app, 'uiDevtoolsOffen')).toBe(false);
+  });
+});
+
+test('ein nicht sichtbarer Tab ist keine gültige Quelle der DevTools-Taste', async () => {
+  await mitApp(async (app, basis) => {
+    const t1 = await call<string>(app, 'oeffneTab', K1_A1, `${basis}/zeige`);
+    const t2 = await call<string>(app, 'oeffneTab', K1_A2, `${basis}/zeige`);
+    await call(app, 'tabWaehlen', t2);
+    expect(await call<boolean>(app, 'devtoolsQuelleGueltig', t2)).toBe(true);
+    expect(await call<boolean>(app, 'devtoolsQuelleGueltig', t1)).toBe(false);
+  });
+});
