@@ -32,4 +32,4 @@ Nach jeder neuen Fassung fragt macOS einmal, ob der MTB auf den Schlüssel „Ma
 1. Mac-Paket bauen und installieren, Anwender anmelden, App beenden und neu starten: weiterhin angemeldet.
 2. Zweite Fassung mit demselben Zertifikat bauen und darüber installieren: weiterhin angemeldet; eine Schlüsselbund-Abfrage pro neuer Fassung ist erwartet (F-5), danach mit „Immer erlauben“ keine weitere.
 3. Windows-Paket auf dem Windows-Rechner bauen und genauso prüfen.
-4. Windows-Paket startet (Asar-Integrität): installierte App starten; sie muss ohne Fehlermeldung öffnen. Auf Windows am 09.12. gebaut und gestartet, die App funktioniert. Schlägt der Start fehl, Fuse und Paketierung prüfen, bevor das Paket ausgeliefert wird.
+4. Windows-Paket startet (Asar-Integrität): installierte App starten; sie muss ohne Fehlermeldung öffnen. Auf Windows am 09.12. gebaut und gestartet, die App funktioniert, die Anmeldung bleibt nach Neustart erhalten. Schlägt der Start fehl, Fuse und Paketierung prüfen, bevor das Paket ausgeliefert wird.

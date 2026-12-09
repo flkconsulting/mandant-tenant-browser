@@ -8,7 +8,7 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] Name der Anwendung: Mandant-Tenant-Browser, kurz MTB (Frank 09.12.); umbenannt in Paket-Kennung, Fenstertitel, Download-Ordner, Exportformat. D-3.
 - [x] Lokal (Frank): Plan Task 11 Step 5 – Netzmitschnitt (Start + Anmeldung an Test-Tenant), Befehl in `docs/google-frei.md`
 - [x] Lokal (Frank): Plan Task 12 Step 6, Mac – signiert gebaut, installiert, Neustart und zweite Fassung angemeldet; eine Schlüsselbund-Abfrage je Fassung (F-5, Q-9)
-- [x] Lokal (Frank): Plan Task 12 Step 6, Windows – Paket gebaut und geprüft (Frank 09.12.: „browser auf Windows konnte gebaut werden und funktioniert“)
+- [x] Lokal (Frank): Plan Task 12 Step 6, Windows – Paket gebaut und geprüft (Frank 09.12.: „browser auf Windows konnte gebaut werden und funktioniert“); Anmeldung bleibt nach Neustart erhalten (Frank 09.12.)
 - [ ] PR #1 erst nach der Windows-Abnahme mergen (Frank 09.12.: „A, erst nach der Windows-Abnahme mergen“)
 - [ ] Lokal (Frank): Zertifikat „MTB Code Signing“ als `.p12` sichern (nicht ins Repo), siehe `docs/installation.md` Abschnitt Mac
 - [x] Q-9: Schlüsselbund-Abfrage je Mac-Fassung wird hingenommen, D-10
