@@ -24,6 +24,7 @@ import { ausstehendeEntfernen, sofortLeeren } from './loeschen';
 import { partitionFuer, wegwerfPartition } from './partition';
 import { zuSchlafen } from './schlaf';
 import { googleFreiNachStart } from './googlefrei';
+import { nacheinander } from './nacheinander';
 import { downloadAufloeserSetzen, externFragerSetzen, sitzungenSpuelen, sitzungFuer, sitzungLeeren } from './sitzung';
 import {
   partitionenEntfernen as cookiesEntfernen,
@@ -50,6 +51,8 @@ let tabManager: TabManager | null = null;
 const wegwerfTabs = new Map<string, { kundeId: Id; partition: string; titel: string; url: string }>();
 let aktiverWegwerfId: string | null = null;
 let beendet = false;
+// Erst nach dem Laden des Zustands und dem ersten Fenster: vorher öffnet eine zweite Instanz kein eigenes Fenster.
+let bereit = false;
 let schlafTimer: ReturnType<typeof setInterval> | null = null;
 const SCHLAF_PRUEFUNG_MS = 60_000;
 const SICHERUNG_ALLE_TICKS = 5; // 5 Takte des Schlaf-Timers = 5 Minuten
@@ -318,7 +321,9 @@ function leeren(partitionen: string[]): void {
   if (partitionen.length === 0) return;
   loeschLauf = loeschLauf.then(async () => {
     for (const p of partitionen) await sofortLeeren(p);
-    await cookiesEntfernen(safeStorageVerschluesselung(), cookieDatei(), partitionen);
+    await cookieDateiAufgabe(() => cookiesEntfernen(safeStorageVerschluesselung(), cookieDatei(), partitionen)).catch(() =>
+      console.error('Sitzungs-Cookies gelöschter Anwender konnten nicht entfernt werden.'),
+    );
     await speicher?.speichern(zustand).catch(() => console.error('Zustand konnte nach dem Löschen nicht gespeichert werden.'));
   });
 }
@@ -685,15 +690,14 @@ function anwenderPartitionen(): string[] {
   return zustand.kunden.flatMap((k) => k.anwender.map((a) => partitionFuer(k.id, a.id))).filter((p) => !weg.has(p));
 }
 
-/** Cookie-Sicherungen laufen nacheinander, nie gleichzeitig (gleiche Datei). Wirft nie. */
-let cookieLauf: Promise<void> = Promise.resolve();
+/** Alles, was die Cookie-Datei schreibt (Sichern, Entfernen), läuft nacheinander: gleiche Datei, gleiche .tmp-Datei. */
+const cookieDateiAufgabe = nacheinander();
+
+/** Sitzungs-Cookies sichern, eingereiht hinter jede andere Arbeit an der Cookie-Datei. Wirft nie. */
 function cookiesJetztSichern(): Promise<void> {
-  cookieLauf = cookieLauf.then(() =>
-    cookiesSichern(anwenderPartitionen(), safeStorageVerschluesselung(), cookieDatei(), undefined, cookieSchonung).catch(() =>
-      console.error('Sitzungs-Cookies konnten nicht gesichert werden.'),
-    ),
-  );
-  return cookieLauf;
+  return cookieDateiAufgabe(() =>
+    cookiesSichern(anwenderPartitionen(), safeStorageVerschluesselung(), cookieDatei(), undefined, cookieSchonung),
+  ).catch(() => console.error('Sitzungs-Cookies konnten nicht gesichert werden.'));
 }
 
 /** Zustand sichern und Sitzungsdaten auf die Platte schreiben, bevor die App endet. */
@@ -717,11 +721,11 @@ async function abschliessen(): Promise<void> {
 }
 
 downloadAufloeserSetzen(kundeFuerPartition, () => zustand.kunden);
-externFragerSetzen(async (schema) => {
-  // Nur das Schema, nie die Adresse (Query kann Daten enthalten); Vorgabe ist Ablehnen.
+externFragerSetzen(async (schema, kunde) => {
+  // Nur Schema und Kunde, nie die Adresse (Query kann Daten enthalten); Vorgabe ist Ablehnen.
   const opt = {
     type: 'question' as const,
-    message: 'Eine Seite möchte ein externes Programm öffnen.',
+    message: kunde ? `Eine Seite von „${kunde.name}“ möchte ein externes Programm öffnen.` : 'Eine Seite möchte ein externes Programm öffnen.',
     detail: `Schema: ${schema}`,
     buttons: ['Ablehnen', 'Öffnen'],
     defaultId: 0,
@@ -738,8 +742,10 @@ app.on('select-client-certificate', (e, _wc, _url, _liste, callback) => {
 });
 
 app.on('second-instance', () => {
+  // Während des Starts öffnet whenReady das Fenster selbst; ein zweites wäre doppelt.
+  if (!bereit) return;
   if (!ui || ui.isDestroyed()) {
-    if (speicher) fensterOeffnen();
+    fensterOeffnen();
     return;
   }
   if (unsichtbarModus()) return;
@@ -798,6 +804,7 @@ app.whenReady().then(async () => {
   );
   ipcRegistrieren(() => ui?.webContents ?? null, befehlAusfuehren);
   fensterOeffnen();
+  bereit = true;
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) fensterOeffnen();
   });

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { session, type Session } from 'electron';
 import type { Kunde } from '../shared/model';
-import { berechtigungEntscheiden, externesSchema } from './berechtigung';
+import { berechtigungEntscheiden, externesSchema, externesSchemaGesperrt } from './berechtigung';
 import { downloadZielReservieren } from './downloads';
 
 /** Loopback ohne Dienst: selbst wenn eine Prüfung aktiviert würde, geht kein Download ins Netz. */
@@ -27,10 +27,10 @@ export function downloadAufloeserSetzen(f: KundeFuerPartition, alle: () => reado
   alleKundenListe = alle;
 }
 
-type ExternFrager = (schema: string) => Promise<boolean>;
+type ExternFrager = (schema: string, kunde: Kunde | null) => Promise<boolean>;
 let externFrager: ExternFrager = async () => false;
 
-/** Main legt fest, wie der Anwender gefragt wird, ob ein externes Programm geöffnet werden darf (nur das Schema wird übergeben). */
+/** Main legt fest, wie der Anwender gefragt wird, ob ein externes Programm geöffnet werden darf (nur Schema und Kunde der Sitzung werden übergeben). */
 export function externFragerSetzen(f: ExternFrager): void {
   externFrager = f;
 }
@@ -47,7 +47,7 @@ export async function sitzungLeeren(partition: string): Promise<void> {
 }
 
 /** Berechtigungen: Standard ist Ablehnen (Kamera, Mikrofon, Benachrichtigungen, Standort usw.). */
-function berechtigungenEinrichten(s: Session): void {
+function berechtigungenEinrichten(s: Session, partition: string): void {
   s.setPermissionCheckHandler((_wc, permission) => berechtigungEntscheiden(permission) === 'erlauben');
   s.setPermissionRequestHandler((_wc, permission, callback, details) => {
     const e = berechtigungEntscheiden(permission);
@@ -56,11 +56,11 @@ function berechtigungenEinrichten(s: Session): void {
       return;
     }
     const schema = externesSchema((details as { externalURL?: string }).externalURL);
-    if (!schema) {
+    if (!schema || externesSchemaGesperrt(schema)) {
       callback(false);
       return;
     }
-    externFrager(schema).then(callback, () => callback(false));
+    externFrager(schema, kundeAufloeser(partition)).then(callback, () => callback(false));
   });
 }
 
@@ -70,7 +70,7 @@ export function sitzungFuer(partition: string): Session {
   if (!eingerichtet.has(s)) {
     eingerichtet.add(s);
     s.setUserAgent(bereinigterUserAgent(s.getUserAgent()));
-    berechtigungenEinrichten(s);
+    berechtigungenEinrichten(s, partition);
     // Keine Rechtschreibprüfung und kein Wörterbuch-Download (Standard wäre das Chromium-CDN); auf macOS ohnehin wirkungslos.
     s.setSpellCheckerEnabled(false);
     s.setSpellCheckerLanguages([]);
