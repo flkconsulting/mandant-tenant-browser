@@ -1,5 +1,5 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { basename, dirname } from 'node:path';
 import type { AppZustand } from '../shared/model';
 import { leererZustand } from './model';
 
@@ -45,34 +45,66 @@ function istZustand(x: unknown): x is AppZustand {
   );
 }
 
+const WIEDERHOLUNGEN = 3;
+const PAUSE_MS = 1000;
+const warte = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+function istVorlaeufig(e: unknown): boolean {
+  return e instanceof Error && e.message.includes('temporarily unavailable');
+}
+
 export class ZustandsSpeicher {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private ausstehend: AppZustand | null = null;
   private kette: Promise<void> = Promise.resolve();
+  /** Schreibsperre: die vorhandene Datei bleibt unverändert (vorläufig nicht lesbar oder nicht beiseitegelegt). */
+  private gesperrt = false;
+  private sperreProtokolliert = false;
 
   constructor(
     private readonly datei: string,
     private readonly v: Verschluesselung,
+    private readonly pause: (ms: number) => Promise<void> = warte,
   ) {}
 
   async laden(): Promise<{ zustand: AppZustand; hinweis: string | null }> {
     await rm(`${this.datei}.tmp`, { force: true });
-    let daten: Buffer;
-    try {
-      daten = await readFile(this.datei);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { zustand: leererZustand(), hinweis: null };
-      return this.nichtLesbar();
+    for (let versuch = 1; ; versuch++) {
+      let daten: Buffer;
+      try {
+        daten = await readFile(this.datei);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { zustand: leererZustand(), hinweis: null };
+        if (versuch < WIEDERHOLUNGEN) {
+          await this.pause(PAUSE_MS);
+          continue;
+        }
+        return this.vorlaeufigNichtLesbar();
+      }
+      try {
+        const { text, neuVerschluesseln } = await this.v.entschluesseln(daten);
+        const parsed: unknown = JSON.parse(text);
+        if (!istZustand(parsed)) return this.nichtLesbar();
+        if (neuVerschluesseln) await this.speichern(parsed);
+        return { zustand: parsed, hinweis: null };
+      } catch (e) {
+        if (!istVorlaeufig(e)) return this.nichtLesbar();
+        if (versuch < WIEDERHOLUNGEN) {
+          await this.pause(PAUSE_MS);
+          continue;
+        }
+        return this.vorlaeufigNichtLesbar();
+      }
     }
-    try {
-      const { text, neuVerschluesseln } = await this.v.entschluesseln(daten);
-      const parsed: unknown = JSON.parse(text);
-      if (!istZustand(parsed)) return this.nichtLesbar();
-      if (neuVerschluesseln) await this.speichern(parsed);
-      return { zustand: parsed, hinweis: null };
-    } catch {
-      return this.nichtLesbar();
-    }
+  }
+
+  private vorlaeufigNichtLesbar(): { zustand: AppZustand; hinweis: string } {
+    this.gesperrt = true;
+    return {
+      zustand: leererZustand(),
+      hinweis:
+        'Der gespeicherte Zustand ist vorübergehend nicht lesbar (z. B. gesperrter Schlüsselbund). Änderungen werden in dieser Sitzung nicht gespeichert; die vorhandene Datei bleibt unverändert.',
+    };
   }
 
   private async nichtLesbar(): Promise<{ zustand: AppZustand; hinweis: string }> {
@@ -81,15 +113,45 @@ export class ZustandsSpeicher {
     try {
       await rename(this.datei, ziel);
     } catch {
-      // Datei nicht verschiebbar: trotzdem mit leerem Zustand weiter.
+      // Original bleibt liegen: nicht überschreiben.
+      this.gesperrt = true;
+      return {
+        zustand: leererZustand(),
+        hinweis:
+          'Der gespeicherte Zustand konnte nicht gelesen werden und die Datei konnte nicht beiseitegelegt werden. Änderungen werden in dieser Sitzung nicht gespeichert; die vorhandene Datei bleibt unverändert.',
+      };
     }
     return {
       zustand: leererZustand(),
-      hinweis: `Der gespeicherte Zustand konnte nicht gelesen werden. Die Datei wurde als „${ziel}“ beiseitegelegt; die App startet mit leerem Zustand.`,
+      hinweis: `Der gespeicherte Zustand konnte nicht gelesen werden. Die Datei wurde als „${basename(ziel)}“ beiseitegelegt; die App startet mit leerem Zustand.`,
     };
   }
 
+  private sperreMelden(): void {
+    if (this.sperreProtokolliert) return;
+    this.sperreProtokolliert = true;
+    console.error('Speichern übersprungen: Schreibsperre, vorhandene Datei bleibt unverändert.');
+  }
+
+  private timerLoeschen(): void {
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+  }
+
   speichern(z: AppZustand): Promise<void> {
+    // Ein direktes Speichern ersetzt jede ausstehende, ältere Speicherung.
+    this.timerLoeschen();
+    this.ausstehend = null;
+    return this.einreihen(z);
+  }
+
+  private einreihen(z: AppZustand): Promise<void> {
+    if (this.gesperrt) {
+      this.sperreMelden();
+      return Promise.resolve();
+    }
     const lauf = this.kette.then(() => this.schreiben(z));
     this.kette = lauf.catch(() => undefined);
     return lauf;
@@ -107,8 +169,12 @@ export class ZustandsSpeicher {
   }
 
   speichernVerzoegert(z: AppZustand): void {
+    if (this.gesperrt) {
+      this.sperreMelden();
+      return;
+    }
     this.ausstehend = z;
-    if (this.timer) clearTimeout(this.timer);
+    this.timerLoeschen();
     this.timer = setTimeout(() => {
       this.timer = null;
       void this.ausstehendSchreiben().catch(() => {
@@ -120,13 +186,14 @@ export class ZustandsSpeicher {
   private ausstehendSchreiben(): Promise<void> {
     const z = this.ausstehend;
     this.ausstehend = null;
-    return z ? this.speichern(z) : Promise.resolve();
+    return z ? this.einreihen(z) : Promise.resolve();
   }
 
   async leeren(): Promise<void> {
-    if (this.timer) {
-      clearTimeout(this.timer);
-      this.timer = null;
+    this.timerLoeschen();
+    if (this.gesperrt) {
+      this.sperreMelden();
+      return;
     }
     await this.ausstehendSchreiben();
     await this.kette;

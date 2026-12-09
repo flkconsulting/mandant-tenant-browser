@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm, writeFile, stat } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, readFile, rm, writeFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -132,7 +132,9 @@ describe('ZustandsSpeicher', () => {
     await vi.advanceTimersByTimeAsync(300);
     await expect(stat(datei)).rejects.toThrow();
     await vi.advanceTimersByTimeAsync(300);
-    await s.leeren();
+    await vi.waitFor(async () => {
+      await stat(datei);
+    });
     const r = await new ZustandsSpeicher(datei, fake()).laden();
     expect(r.zustand.einstellungen.tabSchlafMinuten).toBe(99);
   });
@@ -144,5 +146,95 @@ describe('ZustandsSpeicher', () => {
     await s.leeren();
     const r = await new ZustandsSpeicher(datei, fake()).laden();
     expect(r.zustand).toEqual(beispiel());
+  });
+
+  it('direktes speichern verwirft eine ältere verzögerte Speicherung (Timer)', async () => {
+    vi.useFakeTimers();
+    const s = new ZustandsSpeicher(datei, fake());
+    const alt = beispiel();
+    alt.einstellungen.tabSchlafMinuten = 1;
+    const neu = beispiel();
+    neu.einstellungen.tabSchlafMinuten = 2;
+    s.speichernVerzoegert(alt);
+    await s.speichern(neu);
+    await vi.advanceTimersByTimeAsync(1000);
+    await s.leeren();
+    const r = await new ZustandsSpeicher(datei, fake()).laden();
+    expect(r.zustand.einstellungen.tabSchlafMinuten).toBe(2);
+  });
+
+  it('leeren nach direktem speichern schreibt nicht den älteren Stand', async () => {
+    const s = new ZustandsSpeicher(datei, fake());
+    const alt = beispiel();
+    alt.einstellungen.tabSchlafMinuten = 1;
+    const neu = beispiel();
+    neu.einstellungen.tabSchlafMinuten = 2;
+    s.speichernVerzoegert(alt);
+    await s.speichern(neu);
+    await s.leeren();
+    const r = await new ZustandsSpeicher(datei, fake()).laden();
+    expect(r.zustand.einstellungen.tabSchlafMinuten).toBe(2);
+  });
+
+  it('gesperrter Schlüsselbund: Wiederholungen, Datei unangetastet, Schreibsperre', async () => {
+    const orig = fake();
+    await new ZustandsSpeicher(datei, orig).speichern(beispiel());
+    const vorher = await readFile(datei);
+    const v = fake();
+    let n = 0;
+    v.entschluesseln = async () => {
+      n++;
+      throw new Error('Decryption failed: temporarily unavailable. Please try again.');
+    };
+    const pausen: number[] = [];
+    const s = new ZustandsSpeicher(datei, v, async (ms) => void pausen.push(ms));
+    const r = await s.laden();
+    expect(n).toBe(3);
+    expect(pausen).toEqual([1000, 1000]);
+    expect(r.zustand).toEqual(leererZustand());
+    expect(r.hinweis).toContain('vorübergehend nicht lesbar');
+    await s.speichern(beispiel());
+    s.speichernVerzoegert(beispiel());
+    await s.leeren();
+    expect((await readFile(datei)).equals(vorher)).toBe(true);
+    expect(await readdir(ordner)).toEqual(['zustand.bin']);
+  });
+
+  it('vorübergehender Fehler, der sich löst, lädt normal', async () => {
+    await new ZustandsSpeicher(datei, fake()).speichern(beispiel());
+    const v = fake();
+    const echt = v.entschluesseln;
+    let n = 0;
+    v.entschluesseln = async (b) => {
+      if (n++ === 0) throw new Error('temporarily unavailable');
+      return echt(b);
+    };
+    const r = await new ZustandsSpeicher(datei, v, async () => undefined).laden();
+    expect(r.zustand).toEqual(beispiel());
+    expect(r.hinweis).toBeNull();
+  });
+
+  it('Rename nach .defekt scheitert: Schreibsperre, Original unverändert', async () => {
+    await writeFile(datei, 'müll');
+    await chmod(ordner, 0o500);
+    try {
+      const s = new ZustandsSpeicher(datei, fake());
+      const r = await s.laden();
+      expect(r.zustand).toEqual(leererZustand());
+      expect(r.hinweis).toContain('nicht beiseitegelegt');
+      await s.speichern(beispiel());
+      await s.leeren();
+      expect((await readFile(datei)).toString()).toBe('müll');
+    } finally {
+      await chmod(ordner, 0o700);
+    }
+    expect(await readdir(ordner)).toEqual(['zustand.bin']);
+  });
+
+  it('Hinweis nennt nur den Dateinamen der .defekt-Datei', async () => {
+    await writeFile(datei, 'müll');
+    const r = await new ZustandsSpeicher(datei, fake()).laden();
+    expect(r.hinweis).not.toContain(ordner);
+    expect(r.hinweis).toContain('zustand.bin.defekt-');
   });
 });
