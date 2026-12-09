@@ -212,6 +212,38 @@ test('Stern auf derselben Seite zeigt Name und Ordner; Entfernen lässt den leer
   });
 });
 
+test('Unverändert speichern lässt einen Favoriten in Ordner und Reihenfolge stehen', async () => {
+  await mitApp(null, async ({ app, fenster, basis }) => {
+    await senden(fenster, { art: 'ordnerAnlegen', anwenderId: K1_A1, name: 'Test' });
+    const eins = await aufrufen<string>(app, 'oeffneTab', K1_A1, `${basis}/titel?t=Eins`);
+    await expect(fenster.locator('.tab.on .tt')).toHaveText('Eins');
+    await expect(fenster.locator('.favleiste button.ordner')).toHaveCount(1);
+    for (const t of ['Eins', 'Zwei']) {
+      if (t === 'Zwei') {
+        await aufrufen(app, 'oeffneTab', K1_A1, `${basis}/titel?t=Zwei`);
+        await expect(fenster.locator('.tab.on .tt')).toHaveText('Zwei');
+      }
+      await stern(fenster).click();
+      await dialog(fenster).locator('[name=ordner]').selectOption('Test');
+      await dialog(fenster).getByRole('button', { name: 'Speichern' }).click();
+      await expect(dialog(fenster)).toBeHidden();
+      await expect.poll(() => aufrufen<string[]>(app, 'favoritenTitel', K1_A1)).toHaveLength(t === 'Eins' ? 1 : 2);
+    }
+    const vorher = await aufrufen<string[]>(app, 'favoritenTitel', K1_A1);
+    expect(vorher).toEqual(['Test/Eins', 'Test/Zwei']);
+    await aufrufen(app, 'tabWaehlen', eins);
+    await expect(fenster.locator('.tab.on .tt')).toHaveText('Eins');
+    await stern(fenster).click();
+    await expect(dialog(fenster).locator('[name=ordner]')).toHaveValue('Test');
+    await dialog(fenster).getByRole('button', { name: 'Speichern' }).click();
+    await expect(dialog(fenster)).toBeHidden();
+    // Gespeicherter Stand ist ohne Rückmeldung nicht sichtbar: kurz warten, dann vergleichen.
+    await fenster.waitForTimeout(500);
+    expect(await aufrufen<string[]>(app, 'favoritenTitel', K1_A1)).toEqual(vorher);
+    await expect(fenster.locator('.favleiste button.ordner')).toHaveText(['Test ▾']);
+  });
+});
+
 test('Ordnername wird als Text gezeigt', async () => {
   await mitApp(null, async ({ app, fenster, basis }) => {
     await aufrufen(app, 'oeffneTab', K1_A1, `${basis}/zeige`);

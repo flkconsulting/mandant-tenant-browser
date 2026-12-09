@@ -748,6 +748,8 @@ function testhakenInstallieren(tm: TabManager): void {
     favoritenFuellen(anwenderId: string, n: number): void {
       for (let i = 0; i < n; i++) zustand = favoritSetzen(zustand, anwenderId, { titel: `F${i}`, url: `https://f${i}.example.test/`, ordner: null }).z;
     },
+    favoritenTitel: (anwenderId: string): string[] =>
+      zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === anwenderId)?.favoriten.map((f) => `${f.ordner ?? ''}/${f.titel}`) ?? [],
     letztesMenue: (): Befehl | null => letztesMenueBefehl,
     auffordern: (a: Aufforderung): void => aufforderungSenden(a),
     ansichtLage: (tabId: string) => tm.lage(tabId),
