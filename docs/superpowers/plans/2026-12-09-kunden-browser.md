@@ -23,7 +23,7 @@
 - Kein Google-Konto, kein Sync, keine Erweiterungen, Rechtschreibprüfung aus, keine Sperrliste (§10).
 - Nicht als Standardbrowser registrieren (§6).
 - User-Agent wie Chrome derselben Chromium-Version, ohne `Electron/…` und ohne App-Namen (§12a).
-- Renderer der Oberfläche: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`. Tab-Ansichten zusätzlich ohne Preload.
+- Renderer der Oberfläche: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`. Tab-Ansichten haben nur den WebAuthn-Ablehn-Preload aus Task 4 (F-1), sonst nichts; kein `contextBridge`-API für Webseiten.
 - Texte aus Webseiten (Titel, URL) in der Oberfläche nur über `textContent`, nie über `innerHTML`.
 - Oberflächentexte auf Deutsch, Wortlaut wie im Entwurf (Ruhen, Fortsetzen, Wegwerf-Tab, Anwender anlegen …).
 
@@ -39,20 +39,20 @@
 
 ### Task 0: Anmelde-Probe (lokal, mit Frank)
 
-Wegwerfbar, nicht Teil der App. Klärt das größte Risiko (§12a) und entscheidet, ob Task 9 gebaut wird.
+**Erledigt 09.12.2026: Ergebnis B, Sicherung wirkt (F-1).** Wegwerfbar, nicht Teil der App. Klärt das größte Risiko (§12a) und entscheidet, ob Task 9 gebaut wird.
 
 **Files:**
 - Create: `probe/anmeldung/main.js`, `probe/anmeldung/package.json` (Ordner wird nach der Probe gelöscht)
 - Modify: `planning/FINDINGS.md` (Ergebnis als F-1)
 
-- [ ] **Step 1:** Minimale Electron-45-App: ein Fenster, zwei `WebContentsView` nebeneinander, Partitionen `persist:probe-a` und `persist:probe-b`, beide laden `https://portal.office.com`. `setWindowOpenHandler` gibt `{action:'allow'}` zurück. `app.userAgentFallback` ohne `Electron/…` und App-Namen. Fuse `EnableCookieEncryption` an, Mac-Fassung mit dem selbst erstellten Zertifikat signiert.
-- [ ] **Step 2 (Frank, lokal):** In Franks eigenem Tenant oder einem Entwickler-Tenant zwei Anwender anmelden, inklusive MFA-Pop-up, mit „Angemeldet bleiben“ = Ja.
+- [x] **Step 1:** Minimale Electron-45-App: ein Fenster, zwei `WebContentsView` nebeneinander, Partitionen `persist:probe-a` und `persist:probe-b`, beide laden `https://portal.office.com`. `setWindowOpenHandler` gibt `{action:'allow'}` zurück. `app.userAgentFallback` ohne `Electron/…` und App-Namen. Fuse `EnableCookieEncryption` an, Mac-Fassung mit dem selbst erstellten Zertifikat signiert.
+- [x] **Step 2 (Frank, lokal):** In Franks eigenem Tenant oder einem Entwickler-Tenant zwei Anwender anmelden, inklusive MFA-Pop-up, mit „Angemeldet bleiben“ = Ja.
   Expected: Beide sind gleichzeitig angemeldet, jede Ansicht zeigt ihren Anwender.
-- [ ] **Step 3 (Frank, lokal):** App beenden und neu starten.
+- [x] **Step 3 (Frank, lokal):** App beenden und neu starten.
   Ergebnis A: Beide sind noch angemeldet, Task 9 entfällt. Ergebnis B: Mindestens einer ist abgemeldet, Task 9 wird gebaut.
-- [ ] **Step 4:** Bei Ergebnis B die Sitzungs-Cookies vor dem Beenden mit `session.cookies.get({})` sichern und beim Start mit `cookies.set` zurückschreiben. Neustart wiederholen und notieren, ob das hilft.
-- [ ] **Step 5:** F-1 in `planning/FINDINGS.md`: Ergebnis A oder B, ob die Sicherung hilft, beobachtete Weiterleitungen und Pop-ups. Keine Anwendernamen, keine Tenant-Namen, keine Cookie-Werte.
-- [ ] **Step 6:** `probe/` löschen, F-1 committen.
+- [x] **Step 4:** Bei Ergebnis B die Sitzungs-Cookies vor dem Beenden mit `session.cookies.get({})` sichern und beim Start mit `cookies.set` zurückschreiben. Neustart wiederholen und notieren, ob das hilft.
+- [x] **Step 5:** F-1 in `planning/FINDINGS.md`: Ergebnis A oder B, ob die Sicherung hilft, beobachtete Weiterleitungen und Pop-ups. Keine Anwendernamen, keine Tenant-Namen, keine Cookie-Werte.
+- [x] **Step 6:** `probe/` löschen, F-1 committen.
 
 ---
 
@@ -181,6 +181,8 @@ Wegwerfbar, nicht Teil der App. Klärt das größte Risiko (§12a) und entscheid
     - Aufruf mit Fenster-Features (Pop-up, z. B. MFA): `action:'allow'` als eigenes Fenster in **derselben** Partition.
     - Links mit `target=_blank` ohne Features: `action:'deny'` und Ereignis `neuerTab`; `main.ts` legt dafür einen Tab desselben Anwenders an.
 
+- WebAuthn (F-1): `src/preload/tab-preload.ts` wird als `preload` jeder Tab-Ansicht und jedes Pop-ups gesetzt. Er ruft nur `contextBridge.executeInMainWorld` auf und ersetzt dort `navigator.credentials.get` und `create` durch eine sofortige Ablehnung mit `DOMException('…', 'NotAllowedError')`. `PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable` und `isConditionalMediationAvailable` liefern `false`.
+
 - [ ] **Step 1: Failing E2E** `trennung.spec.ts` mit `testserver.ts`, einem lokalen HTTP-Server auf 127.0.0.1: `/setze?w=X` setzt das Cookie `t=X` mit `Max-Age`, `/zeige` gibt das Cookie aus. Für die Tests legt `main.ts` bei `KB_TESTSEED=1` zwei Kunden mit je zwei Anwendern an.
   - Tab Anwender 1 (Kunde 1) ruft `/setze?w=eins` → Tab Anwender 2 (Kunde 1) `/zeige` enthält nicht `eins`.
   - Ein Tab von Kunde 2 enthält nicht `eins`.
@@ -188,6 +190,7 @@ Wegwerfbar, nicht Teil der App. Klärt das größte Risiko (§12a) und entscheid
   - `window.open('/zeige','p','width=400,height=500')` aus Tab Anwender 1 → das neue Fenster zeigt `eins`, und `window.opener` ist im Pop-up nicht `null`.
   - App beenden und mit demselben `userDataDir` neu starten → Tab Anwender 1 `/zeige` enthält `eins`.
   - `navigator.userAgent` im Tab enthält nicht `Electron` und nicht `Kunden-Browser`.
+  - `await navigator.credentials.get({publicKey:{challenge:new Uint8Array(32)}}).catch(e=>e.name)` im Tab und im Pop-up ergibt innerhalb einer Sekunde `NotAllowedError`.
 - [ ] **Step 2:** `npm run e2e -- trennung` → FAIL.
 - [ ] **Step 3:** Implementieren. `KB_TESTSEED` wird nur ausgewertet, wenn `app.isPackaged === false`.
 - [ ] **Step 4:** → PASS.
@@ -298,9 +301,9 @@ Wegwerfbar, nicht Teil der App. Klärt das größte Risiko (§12a) und entscheid
 
 ---
 
-### Task 9: Sitzungs-Cookies sichern (nur bei Ergebnis B aus Task 0)
+### Task 9: Sitzungs-Cookies sichern
 
-Entfällt bei Ergebnis A. Dann diese Aufgabe als „entfällt laut F-1“ abhaken.
+Wird gebaut: F-1 ergab Ergebnis B, und die Sicherung hat in der Probe gewirkt. Wiederherstellen muss vor dem ersten `loadURL` einer Partition fertig sein.
 
 **Files:**
 - Create: `src/main/sitzungscookies.ts`, `tests/unit/sitzungscookies.test.ts`

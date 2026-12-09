@@ -159,6 +159,8 @@ Von Frank angenommene Vorgaben für die Oberfläche:
 - **Electron-Abhängigkeit:** Chromium-Sicherheitsupdates kommen nur mit neuen Electron-Fassungen. Ohne Update-Server muss Frank selbst aktualisieren (Annahme Claude).
 - **Verlust der Schlüsselbund-Daten** (z. B. neuer Rechner, neues Zertifikat) macht gespeicherte Anmeldungen unlesbar; neue Anmeldung nötig (Annahme Claude).
 - **Speicher:** Viele gleichzeitige Tabs verbrauchen viel RAM; Ruhen und Tab-Schlaf mildern das.
+- **Passkey / Touch ID / Windows Hello (Befund F-1, 09.12.2026):** Ohne Apple-Entwicklerkonto kann Electron diese Anmeldung nicht bedienen; die Anfrage hängt sonst und sperrt die Seite. Der Browser lehnt WebAuthn deshalb sofort ab, und Microsoft weicht auf den Authenticator oder Kennwort + MFA aus. Tenants, die nur phishing-resistente Anmeldung (Passkey, FIDO2) zulassen, sind damit nicht bedienbar. Siehe Q-1.
+- **„Angemeldet bleiben“ (Befund F-1):** Viele Tenants blenden die Frage aus. Ohne Sicherung der Sitzungs-Cookies (Abschnitt 7) wäre der Anwender dann nach jedem Neustart abgemeldet; deshalb wird gesichert.
 
 ## 12a. Reihenfolge: zuerst die Anmelde-Probe
 
