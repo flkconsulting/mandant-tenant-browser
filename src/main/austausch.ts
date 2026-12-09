@@ -1,5 +1,5 @@
 import type { AppZustand, Favorit } from '../shared/model';
-import { anwenderAnlegen, favoritAdresse, favoritenBereinigen, kundeAnlegen } from './model';
+import { anwenderAnlegen, favoritAdresse, favoritenBereinigen, kundeAnlegen, ordnerBereinigen } from './model';
 
 const FORMAT = 'mandant-tenant-browser-liste';
 export const FORMATFEHLER = 'Keine Kundenliste des Mandant-Tenant-Browsers';
@@ -21,7 +21,8 @@ export function exportieren(z: AppZustand): string {
       farbe: k.farbe,
       anwender: k.anwender.map((a) => ({
         name: a.name, kuerzel: a.kuerzel, startAdressen: [...a.startAdressen],
-        favoriten: a.favoriten.map((f) => ({ titel: f.titel, url: f.url })),
+        favoritenOrdner: [...a.favoritenOrdner],
+        favoriten: a.favoriten.map((f) => (f.ordner ? { titel: f.titel, url: f.url, ordner: f.ordner } : { titel: f.titel, url: f.url })),
       })),
     })),
   };
@@ -71,17 +72,18 @@ export function importieren(z: AppZustand, json: string): { z: AppZustand; neu: 
         .map(favoritAdresse)
         .filter((x): x is string => x !== null);
       const angelegtA = anwenderAnlegen(stand, angelegt.kunde.id, { name: aName, kuerzel: aKuerzel, startAdressen: adressen });
-      const favoriten = favoritenBereinigen(a.favoriten);
-      stand = favoriten.length === 0 ? angelegtA.z : mitFavoriten(angelegtA.z, angelegtA.anwender.id, favoriten);
+      const ordner = ordnerBereinigen(a.favoritenOrdner);
+      const favoriten = favoritenBereinigen(a.favoriten, ordner);
+      stand = favoriten.length === 0 && ordner.length === 0 ? angelegtA.z : mitFavoriten(angelegtA.z, angelegtA.anwender.id, favoriten, ordner);
     }
     neu++;
   }
   return { z: stand, neu, uebersprungen };
 }
 
-function mitFavoriten(z: AppZustand, anwenderId: string, favoriten: Favorit[]): AppZustand {
+function mitFavoriten(z: AppZustand, anwenderId: string, favoriten: Favorit[], favoritenOrdner: string[]): AppZustand {
   return {
     ...z,
-    kunden: z.kunden.map((k) => ({ ...k, anwender: k.anwender.map((x) => (x.id === anwenderId ? { ...x, favoriten } : x)) })),
+    kunden: z.kunden.map((k) => ({ ...k, anwender: k.anwender.map((x) => (x.id === anwenderId ? { ...x, favoriten, favoritenOrdner } : x)) })),
   };
 }

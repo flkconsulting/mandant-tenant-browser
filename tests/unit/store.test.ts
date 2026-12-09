@@ -257,6 +257,21 @@ describe('ZustandsSpeicher', () => {
       expect(await readdir(ordner)).toEqual(['zustand.bin']);
     });
 
+    it('Ordner: fehlendes Feld wird [], ungültige/doppelte entfallen, unbekannter Ordner am Favorit entfällt', async () => {
+      const alt = mitAnwender([{ titel: 'a', url: 'https://beispiel.test/1' }]);
+      delete alt.kunden[0].anwender[0].favoritenOrdner;
+      await ablegen(alt);
+      const r = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r.zustand.kunden[0].anwender[0].favoritenOrdner).toEqual([]);
+      expect(r.zustand.kunden[0].anwender[0].favoriten).toEqual([{ titel: 'a', url: 'https://beispiel.test/1' }]);
+      const z = mitAnwender([{ titel: 'a', url: 'https://beispiel.test/1', ordner: 'Weg' }]);
+      z.kunden[0].anwender[0].favoritenOrdner = ['Test', 'test', 5];
+      await ablegen(z);
+      const r2 = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r2.zustand.kunden[0].anwender[0].favoritenOrdner).toEqual(['Test']);
+      expect(r2.zustand.kunden[0].anwender[0].favoriten).toEqual([{ titel: 'a', url: 'https://beispiel.test/1' }]);
+    });
+
     it('bereinigt Nicht-Array, Einträge ohne gültige URL und kappt auf 50', async () => {
       await ablegen(mitAnwender('x'));
       expect((await new ZustandsSpeicher(datei, fake()).laden()).zustand.kunden[0].anwender[0].favoriten).toEqual([]);

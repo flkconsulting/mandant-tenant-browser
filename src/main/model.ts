@@ -48,6 +48,7 @@ export function anwenderAnlegen(
     kuerzel: p.kuerzel,
     startAdressen: [...p.startAdressen],
     favoriten: [],
+    favoritenOrdner: [],
   };
   const kunden = z.kunden.map((k) => (k.id === kundeId ? { ...k, anwender: [...k.anwender, anwender] } : k));
   return { z: { ...z, kunden }, anwender };
@@ -234,6 +235,15 @@ export { favoritAdresse };
 export const MAX_FAVORITEN = 50;
 const MAX_TITEL = 200;
 
+export const MAX_ORDNER = 20;
+export const MAX_ORDNERNAME = 40;
+export type FavoritErgebnis = { z: AppZustand; hinweis: string | null };
+
+const HINWEIS_FAVORITEN = 'Höchstens 50 Favoriten';
+const HINWEIS_ORDNER = 'Höchstens 20 Ordner';
+const HINWEIS_DOPPELT = 'Diesen Ordner gibt es schon';
+const HINWEIS_ADRESSE = 'Diese Seite lässt sich nicht als Favorit speichern';
+
 function favoritBilden(titel: unknown, url: unknown): Favorit | null {
   const href = favoritAdresse(url);
   if (!href) return null;
@@ -242,20 +252,149 @@ function favoritBilden(titel: unknown, url: unknown): Favorit | null {
   return { titel: t || new URL(ziel).host, url: ziel };
 }
 
-/** Bereinigt eine unbekannte Favoritenliste (Laden, Import): ungültige und doppelte Einträge entfallen, höchstens 50. */
-export function favoritenBereinigen(v: unknown): Favorit[] {
+/** Gültiger Ordnername (1-40 Zeichen, getrimmt) oder null. */
+export function ordnerName(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const t = v.trim();
+  return t.length > 0 && t.length <= MAX_ORDNERNAME ? t : null;
+}
+
+/** Bereinigt eine unbekannte Ordnerliste: ungültige und (ohne Groß-/Kleinschreibung) doppelte entfallen, höchstens 20. */
+export function ordnerBereinigen(v: unknown): string[] {
+  if (!Array.isArray(v)) return [];
+  const aus: string[] = [];
+  const gesehen = new Set<string>();
+  for (const e of v) {
+    if (aus.length >= MAX_ORDNER) break;
+    const n = ordnerName(e);
+    if (!n || gesehen.has(n.toLowerCase())) continue;
+    gesehen.add(n.toLowerCase());
+    aus.push(n);
+  }
+  return aus;
+}
+
+const ordnerFinden = (ordner: string[], name: string) => ordner.find((o) => o.toLowerCase() === name.toLowerCase());
+
+/** Bereinigt eine unbekannte Favoritenliste (Laden, Import): ungültige und doppelte Einträge entfallen, höchstens 50; unbekannte Ordner entfallen am Favoriten. */
+export function favoritenBereinigen(v: unknown, ordner: string[]): Favorit[] {
   if (!Array.isArray(v)) return [];
   const aus: Favorit[] = [];
   const gesehen = new Set<string>();
   for (const e of v) {
     if (aus.length >= MAX_FAVORITEN) break;
     if (typeof e !== 'object' || e === null) continue;
-    const f = favoritBilden((e as Record<string, unknown>).titel, (e as Record<string, unknown>).url);
+    const r = e as Record<string, unknown>;
+    const f = favoritBilden(r.titel, r.url);
     if (!f || gesehen.has(f.url)) continue;
     gesehen.add(f.url);
-    aus.push(f);
+    const o = typeof r.ordner === 'string' ? ordnerFinden(ordner, r.ordner.trim()) : undefined;
+    aus.push(o ? { ...f, ordner: o } : f);
   }
   return aus;
+}
+
+function anwenderVon(z: AppZustand, anwenderId: Id): Anwender | undefined {
+  return z.kunden.flatMap((k) => k.anwender).find((a) => a.id === anwenderId);
+}
+
+function anwenderErsetzen(z: AppZustand, anwenderId: Id, f: (a: Anwender) => Anwender): AppZustand {
+  return { ...z, kunden: z.kunden.map((k) => ({ ...k, anwender: k.anwender.map((a) => (a.id === anwenderId ? f(a) : a)) })) };
+}
+
+const ohneOrdner = ({ ordner: _o, ...rest }: Favorit): Favorit => rest;
+
+/** Legt einen Ordner an (am Ende der Ordnerliste). */
+export function ordnerAnlegen(z: AppZustand, anwenderId: Id, name: string): FavoritErgebnis {
+  const a = anwenderVon(z, anwenderId);
+  const n = ordnerName(name);
+  if (!a || !n) return { z, hinweis: null };
+  if (ordnerFinden(a.favoritenOrdner, n)) return { z, hinweis: HINWEIS_DOPPELT };
+  if (a.favoritenOrdner.length >= MAX_ORDNER) return { z, hinweis: HINWEIS_ORDNER };
+  return { z: anwenderErsetzen(z, anwenderId, (x) => ({ ...x, favoritenOrdner: [...x.favoritenOrdner, n] })), hinweis: null };
+}
+
+/** Speichert einen Favoriten (neu oder vorhandene Adresse); fehlender Ordner wird angelegt. Ordnerwechsel hängt ans Ende. */
+export function favoritSetzen(z: AppZustand, anwenderId: Id, p: { titel: string; url: string; ordner: string | null }): FavoritErgebnis {
+  const a = anwenderVon(z, anwenderId);
+  if (!a) return { z, hinweis: null };
+  const f = favoritBilden(p.titel, p.url);
+  if (!f) return { z, hinweis: HINWEIS_ADRESSE };
+  const bisher = a.favoriten.find((x) => x.url === f.url);
+  if (!bisher && a.favoriten.length >= MAX_FAVORITEN) return { z, hinweis: HINWEIS_FAVORITEN };
+  let ordner = a.favoritenOrdner;
+  let ziel: string | undefined;
+  if (p.ordner !== null) {
+    const n = ordnerName(p.ordner);
+    if (!n) return { z, hinweis: null };
+    ziel = ordnerFinden(ordner, n);
+    if (!ziel) {
+      if (ordner.length >= MAX_ORDNER) return { z, hinweis: HINWEIS_ORDNER };
+      ziel = n;
+      ordner = [...ordner, n];
+    }
+  }
+  const eintrag: Favorit = ziel ? { ...f, ordner: ziel } : f;
+  const favoriten =
+    bisher && bisher.ordner === ziel
+      ? a.favoriten.map((x) => (x.url === f.url ? eintrag : x))
+      : [...a.favoriten.filter((x) => x.url !== f.url), eintrag];
+  return { z: anwenderErsetzen(z, anwenderId, (x) => ({ ...x, favoritenOrdner: ordner, favoriten })), hinweis: null };
+}
+
+/** Ändert nur den Titel (leer = Host). */
+export function favoritUmbenennen(z: AppZustand, anwenderId: Id, url: string, titel: string): AppZustand {
+  const a = anwenderVon(z, anwenderId);
+  if (!a || !a.favoriten.some((x) => x.url === url)) return z;
+  const t = titel.trim().slice(0, MAX_TITEL) || new URL(url).host;
+  return anwenderErsetzen(z, anwenderId, (x) => ({ ...x, favoriten: x.favoriten.map((f) => (f.url === url ? { ...f, titel: t } : f)) }));
+}
+
+/** Verschiebt in einen vorhandenen Ordner oder (null) in die Leiste; steht danach am Ende. */
+export function favoritVerschieben(z: AppZustand, anwenderId: Id, url: string, ordner: string | null): AppZustand {
+  const a = anwenderVon(z, anwenderId);
+  const f = a?.favoriten.find((x) => x.url === url);
+  if (!a || !f) return z;
+  const ziel = ordner === null ? undefined : ordnerFinden(a.favoritenOrdner, ordner.trim());
+  if (ordner !== null && !ziel) return z;
+  const eintrag = ziel ? { ...f, ordner: ziel } : ohneOrdner(f);
+  return anwenderErsetzen(z, anwenderId, (x) => ({ ...x, favoriten: [...x.favoriten.filter((y) => y.url !== url), eintrag] }));
+}
+
+export function favoritEntfernen(z: AppZustand, anwenderId: Id, url: string): AppZustand {
+  const a = anwenderVon(z, anwenderId);
+  if (!a || !a.favoriten.some((x) => x.url === url)) return z;
+  return anwenderErsetzen(z, anwenderId, (x) => ({ ...x, favoriten: x.favoriten.filter((f) => f.url !== url) }));
+}
+
+/** Benennt einen Ordner um; nur Groß-/Kleinschreibung ändern ist erlaubt, ein anderer vorhandener Name nicht. */
+export function ordnerUmbenennen(z: AppZustand, anwenderId: Id, alt: string, neu: string): FavoritErgebnis {
+  const a = anwenderVon(z, anwenderId);
+  const n = ordnerName(neu);
+  const bisher = a ? ordnerFinden(a.favoritenOrdner, alt) : undefined;
+  if (!a || !n || !bisher) return { z, hinweis: null };
+  const anderer = ordnerFinden(a.favoritenOrdner, n);
+  if (anderer && anderer !== bisher) return { z, hinweis: HINWEIS_DOPPELT };
+  return {
+    z: anwenderErsetzen(z, anwenderId, (x) => ({
+      ...x,
+      favoritenOrdner: x.favoritenOrdner.map((o) => (o === bisher ? n : o)),
+      favoriten: x.favoriten.map((f) => (f.ordner === bisher ? { ...f, ordner: n } : f)),
+    })),
+    hinweis: null,
+  };
+}
+
+/** Entfernt den Ordner; seine Favoriten wandern in alter Reihenfolge ans Ende der Leiste. */
+export function ordnerEntfernen(z: AppZustand, anwenderId: Id, name: string): AppZustand {
+  const a = anwenderVon(z, anwenderId);
+  const o = a ? ordnerFinden(a.favoritenOrdner, name) : undefined;
+  if (!a || !o) return z;
+  return anwenderErsetzen(z, anwenderId, (x) => ({
+    ...x,
+    favoritenOrdner: x.favoritenOrdner.filter((n) => n !== o),
+    favoriten: [...x.favoriten.filter((f) => f.ordner !== o), ...x.favoriten.filter((f) => f.ordner === o).map(ohneOrdner)],
+  }));
 }
 
 /** Schaltet einen Favoriten des Anwenders um: vorhanden (gleiche normalisierte URL) wird entfernt, sonst angehängt. */
