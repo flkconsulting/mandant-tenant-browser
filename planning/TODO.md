@@ -3,7 +3,11 @@
 Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 
 - [x] Plan Task 0 Anmelde-Probe: erledigt 09.12., Ergebnis B (F-1), Task 9 wird gebaut
-- [ ] Plan `docs/superpowers/plans/2026-12-09-kunden-browser.md` (Tasks 1–10 erledigt 09.12., weiter ab Task 11; Ledger `.superpowers/sdd/2026-12-09-kunden-browser/progress.md`, nur lokal) ab Task 1 mit Hilfsagenten umsetzen (Frank 09.12.: „Mit Hilfsagenten“), Skill superpowers:subagent-driven-development
+- [x] Plan `docs/superpowers/plans/2026-12-09-kunden-browser.md`: Tasks 1–12 und Schlussprüfung erledigt 09.12. (Zweig feature/konzept-kunden-browser)
+- [ ] Nacharbeit aus der Schlussprüfung: (a) Cookie-Sicherung alle 5 min nicht mit dem Entfernen beim Löschen verkettet (gleiche .tmp-Datei, Sicherung kann unlesbar werden) – vor echter Nutzung beheben; (b) Doppelklick während des Starts öffnet zweites Fenster (Bereit-Merker); (c) externe Programme: file/smb/search-ms/ms-msdt hart ablehnen, Kunde im Dialog nennen
+- [ ] Name der Anwendung festlegen, vor der ersten echten Installation (App-Name bestimmt Datenordner und Schlüsselbund-Eintrag)
+- [ ] Lokal (Frank): Plan Task 11 Step 5 – Netzmitschnitt (Start + Anmeldung an Test-Tenant), Befehl in `docs/google-frei.md`
+- [ ] Lokal (Frank): Plan Task 12 Step 6 – Mac-Paket signiert bauen, installieren, anmelden, Neustart, zweite Fassung mit demselben Zertifikat; Windows-Paket bauen und prüfen (inkl. Start mit Asar-Integrität), siehe `docs/installation.md`
 - [ ] Lokal (Frank): Plan Task 9 Step 5 – echte Microsoft-Anmeldung und vm-test (direkt + Entra-SSO), Neustart, beide bleiben angemeldet
 - [x] Q-1 (Passkey-only-Tenants): akzeptiert, D-1
 - [ ] Nach der ersten Fassung: Erweiterungen je Anwender prüfen (D-2)

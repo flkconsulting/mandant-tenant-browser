@@ -2,7 +2,7 @@
 
 ## Present to user
 <!-- Open Q-entries the user must see first; keep the list short. -->
-<!-- none -->
+- Q-3 (Rechte für Kamera, Mikrofon, Zertifikate)
 
 ## All questions
 Format: `Q-<n>` | question | recommendation with reason | state (`open` / `answered -> D-x` / `obsolete`)
