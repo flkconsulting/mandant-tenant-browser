@@ -4,4 +4,4 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 
 - [x] Plan Task 0 Anmelde-Probe: erledigt 09.12., Ergebnis B (F-1), Task 9 wird gebaut
 - [ ] Plan `docs/superpowers/plans/2026-12-09-kunden-browser.md` ab Task 1 mit Hilfsagenten umsetzen (Frank 09.12.: „Mit Hilfsagenten“), Skill superpowers:subagent-driven-development
-- [ ] Q-1 (Passkey-only-Tenants) mit Frank klären
+- [x] Q-1 (Passkey-only-Tenants): akzeptiert, D-1
