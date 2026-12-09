@@ -11,15 +11,17 @@ import {
   kundeLoeschen,
   kundeWaehlen,
   leererZustand,
+  loeschungenErledigt,
   ruhenUmschalten,
   seitenleisteUmschalten,
   tabHinzufuegen,
   tabSchliessen,
   tabWaehlen,
 } from './model';
+import { ausstehendeEntfernen, sofortLeeren } from './loeschen';
 import { partitionFuer, wegwerfPartition } from './partition';
 import { zuSchlafen } from './schlaf';
-import { sitzungenSpuelen } from './sitzung';
+import { sitzungenSpuelen, sitzungFuer } from './sitzung';
 import { safeStorageVerschluesselung, ZustandsSpeicher } from './store';
 import { adresseAus, TabManager, type TabEreignis } from './tabs';
 import { unsichtbarModus } from './unsichtbar';
@@ -272,6 +274,16 @@ function ereignisBehandeln(e: TabEreignis): void {
 
 // ---------- Befehle der Oberfläche ----------
 
+/** Leert die Sitzungen gelöschter Anwender und speichert danach; läuft hinter einer Warteschlange. */
+let loeschLauf: Promise<void> = Promise.resolve();
+function leeren(partitionen: string[]): void {
+  if (partitionen.length === 0) return;
+  loeschLauf = loeschLauf.then(async () => {
+    for (const p of partitionen) await sofortLeeren(p);
+    await speicher?.speichern(zustand).catch(() => console.error('Zustand konnte nach dem Löschen nicht gespeichert werden.'));
+  });
+}
+
 function befehlAusfuehren(b: Befehl): void {
   const tm = tabManager;
   if (!tm) return;
@@ -363,9 +375,11 @@ function befehlAusfuehren(b: Befehl): void {
       tm.seitenBereich({ x: b.x, y: b.y, width: b.width, height: b.height });
       return;
     case 'anwenderLoeschen': {
-      // Tabs zuerst schließen; das Löschen der Sitzungsdaten folgt in Task 7 (ausstehendeLoeschungen).
+      // Tabs zuerst schließen, dann Sitzungsdaten sofort leeren; der Ordner folgt beim nächsten Start.
       for (const t of zustand.tabs.filter((x) => x.anwenderId === b.anwenderId)) tm.schliessen(t.id);
+      const vorher = zustand.ausstehendeLoeschungen.length;
       zustand = anwenderLoeschen(zustand, b.anwenderId);
+      leeren(zustand.ausstehendeLoeschungen.slice(vorher));
       if (!aktiverWegwerfId && !zustand.aktiverTabId && zustand.aktiverKundeId) {
         const letzter = letzterTab(zustand.aktiverKundeId);
         if (letzter) tabAktivieren(letzter);
@@ -379,7 +393,9 @@ function befehlAusfuehren(b: Befehl): void {
       wegwerfTabsSchliessen(kunde.id);
       const ids = new Set(kunde.anwender.map((a) => a.id));
       for (const t of zustand.tabs.filter((x) => ids.has(x.anwenderId))) tm.schliessen(t.id);
+      const vorher = zustand.ausstehendeLoeschungen.length;
       zustand = kundeLoeschen(zustand, b.kundeId);
+      leeren(zustand.ausstehendeLoeschungen.slice(vorher));
       if (!zustand.aktiverKundeId && zustand.kunden.length > 0) {
         zustand = { ...zustand, aktiverKundeId: zustand.kunden[0].id };
         const letzter = letzterTab(zustand.kunden[0].id);
@@ -441,6 +457,18 @@ function testhakenInstallieren(tm: TabManager): void {
     schliessen(tabId: string): void {
       befehlAusfuehren({ art: 'tabSchliessen', tabId });
     },
+    /** Wie der Befehl der Oberfläche; wartet, bis Sitzungsdaten geleert und der Zustand gespeichert sind. */
+    async loeschen(art: 'anwender' | 'kunde', id: string): Promise<void> {
+      befehlAusfuehren(art === 'anwender' ? { art: 'anwenderLoeschen', anwenderId: id } : { art: 'kundeLoeschen', kundeId: id });
+      await loeschLauf;
+    },
+    ausstehend: (): string[] => zustand.ausstehendeLoeschungen,
+    async cookieAnzahl(kundeId: string, anwenderId: string): Promise<number> {
+      return (await sitzungFuer(partitionFuer(kundeId, anwenderId)).cookies.get({})).length;
+    },
+    downloadOrdnerSetzen(kundeId: string, ordner: string): void {
+      zustand = { ...zustand, kunden: zustand.kunden.map((k) => (k.id === kundeId ? { ...k, downloadOrdner: ordner } : k)) };
+    },
     popupAnzahl: (): number => tm.popups().length,
     popupAuswerten(index: number, code: string): Promise<unknown> {
       const wc = tm.popups()[index];
@@ -496,7 +524,7 @@ function fensterOeffnen(): void {
 /** Zustand sichern und Sitzungsdaten auf die Platte schreiben, bevor die App endet. */
 async function abschliessen(): Promise<void> {
   try {
-    await Promise.race([speicher?.leeren(), new Promise<void>((r) => setTimeout(r, 4000))]);
+    await Promise.race([loeschLauf.then(() => speicher?.leeren()), new Promise<void>((r) => setTimeout(r, 4000))]);
   } catch {
     console.error('Zustand konnte beim Beenden nicht gespeichert werden.');
   }
@@ -532,6 +560,12 @@ app.whenReady().then(async () => {
   const geladen = await speicher.laden();
   zustand = geladen.zustand;
   ladeHinweis = geladen.hinweis;
+  // Vor jeder Sitzung: Ordner gelöschter Anwender entfernen (sonst hielte Chromium sie offen).
+  const erledigt = await ausstehendeEntfernen(app.getPath('userData'), zustand.ausstehendeLoeschungen);
+  if (erledigt.length > 0) {
+    zustand = loeschungenErledigt(zustand, erledigt);
+    await speicher.speichern(zustand).catch(() => console.error('Zustand konnte nach dem Löschen nicht gespeichert werden.'));
+  }
   ipcRegistrieren(() => ui?.webContents ?? null, befehlAusfuehren);
   fensterOeffnen();
   app.on('activate', () => {

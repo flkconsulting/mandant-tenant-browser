@@ -20,3 +20,12 @@ export function partitionFuer(kundeId: Id, anwenderId: Id): string {
 export function wegwerfPartition(): string {
   return `wegwerf-${randomUUID()}`;
 }
+
+const PERSISTENT = /^persist:k-[0-9a-f-]{36}-a-[0-9a-f-]{36}$/;
+
+/** Strenge Prüfung eines Anwender-Partitionsnamens (Schutz vor Pfadtricks beim Löschen auf der Platte). */
+export function istAnwenderPartition(name: unknown): name is string {
+  if (typeof name !== 'string' || !PERSISTENT.test(name)) return false;
+  const [, k, a] = /^persist:k-(.{36})-a-(.{36})$/.exec(name) ?? [];
+  return ERLAUBT.test(k ?? '') && ERLAUBT.test(a ?? '');
+}

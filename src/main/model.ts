@@ -182,3 +182,9 @@ export function kundeLoeschen(z: AppZustand, kundeId: Id): AppZustand {
     ],
   });
 }
+
+/** Entfernt erledigte Partitionsnamen aus den ausstehenden Löschungen; nicht erledigte bleiben für den nächsten Start. */
+export function loeschungenErledigt(z: AppZustand, erledigt: string[]): AppZustand {
+  const fertig = new Set(erledigt);
+  return { ...z, ausstehendeLoeschungen: z.ausstehendeLoeschungen.filter((n) => !fertig.has(n)) };
+}

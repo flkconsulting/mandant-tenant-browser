@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   anwenderAnlegen, anwenderLoeschen, kundeAnlegen, kundeLoeschen, kundeWaehlen, kuerzelVorschlag,
-  leererZustand, ruhenUmschalten, seitenleisteUmschalten, tabHinzufuegen, tabSchliessen, tabWaehlen,
+  leererZustand, loeschungenErledigt, ruhenUmschalten, seitenleisteUmschalten, tabHinzufuegen, tabSchliessen, tabWaehlen,
 } from '../../src/main/model';
 import { partitionFuer } from '../../src/main/partition';
 import type { AppZustand } from '../../src/shared/model';
@@ -173,5 +173,17 @@ describe('löschen', () => {
     expect(r.ausstehendeLoeschungen.sort()).toEqual(
       [partitionFuer(kunde.id, a1.id), partitionFuer(kunde.id, a2.id)].sort(),
     );
+  });
+});
+
+describe('loeschungenErledigt', () => {
+  it('entfernt nur erledigte Namen und lässt den Rest ausstehen', () => {
+    const { z, kunde, a1, a2 } = basis();
+    const r = kundeLoeschen(z, kunde.id);
+    const erledigt = partitionFuer(kunde.id, a1.id);
+    const danach = loeschungenErledigt(r, [erledigt, 'persist:unbekannt']);
+    expect(danach.ausstehendeLoeschungen).toEqual([partitionFuer(kunde.id, a2.id)]);
+    expect(loeschungenErledigt(r, []).ausstehendeLoeschungen).toEqual(r.ausstehendeLoeschungen);
+    expect(r.ausstehendeLoeschungen).toHaveLength(2);
   });
 });
