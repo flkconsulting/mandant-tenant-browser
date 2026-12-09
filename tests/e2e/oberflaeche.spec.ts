@@ -191,3 +191,128 @@ test('target=_blank aus einem Wegwerf-Tab öffnet einen Wegwerf-Tab derselben Pa
     expect(await app.evaluate(() => (globalThis as unknown as { __kbTest: WHook }).__kbTest.wegwerfTabIds().length)).toBe(0);
   });
 });
+
+const K1 = '00000000-0000-4000-8000-000000000001';
+const anwenderListe = (fenster: Page) => fenster.locator('.crow.on + .ulist');
+
+test('Anwender ändern: Name, Kürzel, Start-Adresse; Tabs und Sitzung bleiben; Neustart', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-e2e-'));
+  const server = await starteTestserver();
+  let { app, fenster } = await starteApp(dir, umgebung);
+  try {
+    await fenster.waitForSelector('.A');
+    await oeffneTab(app, K1_A1, `${server.basis}/setze?w=eins`);
+    await expect(fenster.locator('.tab')).toHaveCount(1);
+    await anwenderListe(fenster).getByRole('button', { name: 'Anwender 1 ändern' }).click();
+    const dlg = fenster.locator('#dlg-anwender');
+    await expect(dlg.locator('h3')).toHaveText('Anwender ändern');
+    await expect(dlg.getByLabel('Name')).toHaveValue('Anwender 1');
+    await dlg.getByLabel('Name').fill('Neuer Name');
+    await dlg.getByLabel('Kürzel').fill('nn');
+    await dlg.getByLabel('Start-Adresse (optional)').fill(`${server.basis}/zeige`);
+    await dlg.getByRole('button', { name: 'Speichern', exact: true }).click();
+    const zeile = anwenderListe(fenster).locator('.urow').first();
+    await expect(zeile.locator('.un')).toHaveText('Neuer Name');
+    await expect(zeile.locator('.ab')).toHaveText('NN');
+    await expect(fenster.locator('.tab')).toHaveCount(1);
+    // Neuer Tab desselben Anwenders: dieselbe Partition, also derselbe Cookie.
+    const t = await oeffneTab(app, K1_A1, `${server.basis}/zeige`);
+    expect(t).toBeTruthy();
+    await expect(fenster.locator('.tab.on .tt')).toBeVisible();
+    await expect
+      .poll(() =>
+        app.evaluate((_e, id) => (globalThis as unknown as { __kbTest: { auswerten(t: string, c: string): Promise<unknown> } }).__kbTest.auswerten(id, 'document.body.innerText').catch(() => ''), t),
+      )
+      .toContain('t=eins');
+
+    await app.close();
+    ({ app, fenster } = await starteApp(dir, umgebung));
+    await fenster.waitForSelector('.A');
+    await expect(anwenderListe(fenster).locator('.urow').first().locator('.un')).toHaveText('Neuer Name');
+  } finally {
+    await app.close().catch(() => undefined);
+    await server.stop();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('Anwender ändern mit ungültiger Start-Adresse: Hinweis, nichts geändert; Abbrechen ändert nichts', async () => {
+  await mitApp(null, async ({ fenster }) => {
+    const liste = anwenderListe(fenster);
+    await liste.getByRole('button', { name: 'Anwender 1 ändern' }).click();
+    const dlg = fenster.locator('#dlg-anwender');
+    await dlg.getByLabel('Name').fill('Soll nicht bleiben');
+    await dlg.getByLabel('Start-Adresse (optional)').fill('zwei Wörter');
+    await dlg.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(fenster.locator('.hinweis')).toContainText('Keine Adresse');
+    await expect(liste.locator('.urow').first().locator('.un')).toHaveText('Anwender 1');
+
+    await liste.getByRole('button', { name: 'Anwender 1 ändern' }).click();
+    await dlg.getByLabel('Name').fill('Abgebrochen');
+    await dlg.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    await expect(liste.locator('.urow').first().locator('.un')).toHaveText('Anwender 1');
+
+    // Der Änderungsmodus bleibt nicht hängen.
+    await fenster.locator('.urow.add').click();
+    await expect(dlg.locator('h3')).toHaveText('Anwender für Testkunde Eins anlegen');
+    await expect(dlg.getByLabel('Name')).toHaveValue('');
+    await expect(dlg.getByLabel('Start-Adresse (optional)')).toHaveValue('');
+    await expect(dlg.getByRole('button', { name: 'Anwender anlegen', exact: true })).toBeVisible();
+  });
+});
+
+test('Kunde ändern: Name und Farbe; Download-Ordner wählen, abbrechen, Standard', async () => {
+  await mitApp(null, async ({ app, fenster }) => {
+    const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-ordner-'));
+    const lesen = () =>
+      app.evaluate((_e, k) => (globalThis as unknown as { __kbTest: { downloadOrdnerVon(k: string): string | null } }).__kbTest.downloadOrdnerVon(k), K1);
+    const stub = (r: { canceled: boolean; filePaths: string[] }) =>
+      app.evaluate(({ dialog }, x) => {
+        dialog.showOpenDialog = (async () => x) as unknown as typeof dialog.showOpenDialog;
+      }, r);
+    try {
+      await fenster.locator('.crow.on').getByRole('button', { name: 'Testkunde Eins ändern' }).click();
+      const dlg = fenster.locator('#dlg-kunde');
+      await expect(dlg.locator('h3')).toHaveText('Kunde ändern');
+      await expect(dlg.getByLabel('Name')).toHaveValue('Testkunde Eins');
+      await expect(dlg.locator('[data-pfad]')).toHaveText('Standard');
+
+      // Abbruch im Systemdialog: Ordner bleibt.
+      await stub({ canceled: true, filePaths: [] });
+      await dlg.getByRole('button', { name: 'Wählen …' }).click();
+      await expect(dlg.locator('[data-pfad]')).toHaveText('Standard');
+      expect(await lesen()).toBe('');
+
+      // Wählen setzt den Ordner sofort; der Dialog zeigt ihn.
+      await stub({ canceled: false, filePaths: [ordner] });
+      await dlg.getByRole('button', { name: 'Wählen …' }).click();
+      await expect(dlg.locator('[data-pfad]')).toHaveText(ordner);
+      expect(await lesen()).toBe(ordner);
+
+      await dlg.getByLabel('Name').fill('Kunde Neu');
+      await dlg.getByLabel('Farbe').fill('#c4461a');
+      await dlg.getByRole('button', { name: 'Speichern', exact: true }).click();
+      await expect(fenster.locator('.crow.on .cn')).toHaveText('Kunde Neu');
+      await expect(fenster.locator('.chip.k')).toHaveText('Kunde Neu');
+      await expect(fenster.locator('.crow.on')).toHaveCSS('--c', '#c4461a');
+      expect(await fenster.locator('.A').evaluate((e) => e.style.getPropertyValue('--c'))).toBe('#c4461a');
+      expect(await lesen()).toBe(ordner);
+
+      // Standard wirkt beim Speichern.
+      await fenster.locator('.crow.on').getByRole('button', { name: 'Kunde Neu ändern' }).click();
+      await expect(dlg.locator('[data-pfad]')).toHaveText(ordner);
+      await dlg.getByRole('button', { name: 'Standard', exact: true }).click();
+      await expect(dlg.locator('[data-pfad]')).toHaveText('Standard');
+      expect(await lesen()).toBe(ordner);
+      await dlg.getByRole('button', { name: 'Speichern', exact: true }).click();
+      await expect.poll(lesen).toBe('');
+
+      // Beim Anlegen ist die Ordnerzeile ausgeblendet.
+      await fenster.getByRole('button', { name: 'Kunde anlegen' }).click();
+      await expect(dlg.locator('h3')).toHaveText('Kunde anlegen');
+      await expect(dlg.locator('.ordner')).toBeHidden();
+    } finally {
+      fs.rmSync(ordner, { recursive: true, force: true });
+    }
+  });
+});

@@ -1,6 +1,6 @@
 import type { Befehl, KbApi, OberflaechenStand } from '../shared/api';
 import type { Kunde, Tab } from '../shared/model';
-import { anwenderDialog, kundeDialog, loeschenDialog } from './dialoge';
+import { anwenderDialog, kundeDialog, loeschenDialog, ordnerAktualisieren } from './dialoge';
 
 declare global {
   interface Window {
@@ -11,6 +11,7 @@ declare global {
 const FARBEN = ['#1b64d1', '#c4461a', '#17855a', '#7e3fc6', '#b8860b', '#0e7c86'];
 
 let stand: OberflaechenStand | null = null;
+let aenderKundeId: string | null = null;
 let ueberlagert = 0;
 let hinweisWeg: string | null = null;
 let letzterBereich = '';
@@ -122,11 +123,33 @@ function anwenderAnlegen(k: Kunde): void {
   });
 }
 
+function kundeAendernDialog(k: Kunde): void {
+  void kundeDialog(
+    ueberlagerung,
+    k.farbe,
+    { name: k.name, kuerzel: k.kuerzel, farbe: k.farbe, downloadOrdner: k.downloadOrdner },
+    () => senden({ art: 'downloadOrdnerWaehlen', kundeId: k.id }),
+  ).then((r) => {
+    aenderKundeId = null;
+    if (r) {
+      senden({ art: 'kundeAendern', kundeId: k.id, name: r.name, kuerzel: r.kuerzel, farbe: r.farbe, ...(r.ordnerStandard ? { downloadOrdner: '' as const } : {}) });
+    }
+  });
+  aenderKundeId = k.id;
+}
+
+function anwenderAendernDialog(k: Kunde, a: Kunde['anwender'][number]): void {
+  void anwenderDialog(ueberlagerung, k, { name: a.name, kuerzel: a.kuerzel, startAdresse: a.startAdressen[0] ?? '' }).then((r) => {
+    if (r) senden({ art: 'anwenderAendern', anwenderId: a.id, name: r.name, kuerzel: r.kuerzel, startAdresse: r.startAdresse ?? '' });
+  });
+}
+
 function kundenZeile(s: OberflaechenStand, k: Kunde, aktiv: Kunde | null, tab: { anwenderId: string | 'wegwerf' } | null): HTMLElement {
   const zeile = el('div', `crow${k.id === aktiv?.id ? ' on' : ''}${k.ruhend ? ' rest' : ''}`, undefined, [
     el('span', 'sw'),
     el('span', 'cn', k.name),
     knopf('rb', k.ruhend ? 'Fortsetzen' : 'Ruhen', k.ruhend ? 'Fortsetzen' : 'Ruhen', () => senden({ art: 'ruhenUmschalten', kundeId: k.id })),
+    knopf('mini', '✎', `${k.name} ändern`, () => kundeAendernDialog(k)),
     knopf('mini', '×', `${k.name} löschen`, () =>
       loeschen(k.name, tabsVon(s, k).length + wegwerfVon(s, k).length, k.farbe, { art: 'kundeLoeschen', kundeId: k.id }),
     ),
@@ -147,6 +170,7 @@ function kundenZeile(s: OberflaechenStand, k: Kunde, aktiv: Kunde | null, tab: {
       el('span', 'un', a.name),
       el('span', 'cnt', String(meine.length)),
       knopf('mini', '+', `Neuer Tab für ${a.name}`, () => senden({ art: 'tabOeffnen', anwenderId: a.id, kundeId: k.id })),
+      knopf('mini', '✎', `${a.name} ändern`, () => anwenderAendernDialog(k, a)),
       knopf('mini', '×', `${a.name} löschen`, () => loeschen(a.name, meine.length, k.farbe, { art: 'anwenderLoeschen', anwenderId: a.id })),
     ]);
     u.onclick = () => {
@@ -345,6 +369,8 @@ export function starten(): void {
   beobachter = new ResizeObserver(() => bereichMelden());
   window.kb.beiStand((s) => {
     stand = s;
+    const ak = aenderKundeId ? s.kunden.find((k) => k.id === aenderKundeId) : null;
+    if (ak) ordnerAktualisieren(ak.downloadOrdner);
     if (!s.hinweis) hinweisWeg = null;
     render(s);
   });

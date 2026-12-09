@@ -6,8 +6,10 @@ import { KANAL_STAND, type Befehl, type OberflaechenStand } from '../shared/api'
 import type { AppZustand, Id } from '../shared/model';
 import { ipcRegistrieren } from './ipc';
 import {
+  anwenderAendern,
   anwenderAnlegen,
   anwenderLoeschen,
+  kundeAendern,
   kundeAnlegen,
   kundeLoeschen,
   kundeWaehlen,
@@ -353,6 +355,34 @@ function befehlAusfuehren(b: Befehl): void {
       tabOeffnen(anwender.id, adresse ?? STANDARD_START);
       return;
     }
+    case 'anwenderAendern': {
+      let adresse: string | null = null;
+      if (b.startAdresse.trim()) {
+        adresse = adresseAus(b.startAdresse);
+        if (!adresse) {
+          hinweisZeigen('Keine Adresse');
+          return;
+        }
+      }
+      zustand = anwenderAendern(zustand, b.anwenderId, { name: b.name, kuerzel: b.kuerzel, startAdressen: adresse ? [adresse] : [] });
+      aenderung();
+      return;
+    }
+    case 'kundeAendern': {
+      const k = zustand.kunden.find((x) => x.id === b.kundeId);
+      if (!k) return;
+      zustand = kundeAendern(zustand, b.kundeId, {
+        name: b.name,
+        kuerzel: b.kuerzel,
+        farbe: b.farbe,
+        downloadOrdner: b.downloadOrdner === '' ? '' : k.downloadOrdner,
+      });
+      aenderung();
+      return;
+    }
+    case 'downloadOrdnerWaehlen':
+      void downloadOrdnerDialog(b.kundeId);
+      return;
     case 'kundeWaehlen': {
       if (!zustand.kunden.some((k) => k.id === b.kundeId)) return;
       zustand = kundeWaehlen(zustand, b.kundeId);
@@ -513,6 +543,21 @@ async function exportDialog(): Promise<void> {
   }
 }
 
+async function downloadOrdnerDialog(kundeId: Id): Promise<void> {
+  try {
+    const opt = { title: 'Download-Ordner wählen', properties: ['openDirectory' as const, 'createDirectory' as const] };
+    const r = ui ? await dialog.showOpenDialog(ui, opt) : await dialog.showOpenDialog(opt);
+    if (r.canceled || r.filePaths.length === 0) return;
+    const k = zustand.kunden.find((x) => x.id === kundeId);
+    if (!k) return;
+    zustand = kundeAendern(zustand, kundeId, { name: k.name, kuerzel: k.kuerzel, farbe: k.farbe, downloadOrdner: r.filePaths[0] });
+    aenderung();
+  } catch (e) {
+    console.error('Download-Ordner-Dialog fehlgeschlagen:', e instanceof Error ? e.name : 'Fehler');
+    hinweisZeigen('Der Dialog zum Wählen des Ordners konnte nicht geöffnet werden.');
+  }
+}
+
 async function importDialog(): Promise<void> {
   try {
     const opt = { title: 'Kundenliste importieren', filters: JSON_FILTER, properties: ['openFile' as const] };
@@ -614,6 +659,7 @@ function testhakenInstallieren(tm: TabManager): void {
     /** Wie der Befehl, aber mit festem Pfad statt Dialog. */
     exportNach: async (pfad: string): Promise<string | null> => exportSchreiben(pfad),
     importVon: async (pfad: string): Promise<string> => importLesen(pfad),
+    downloadOrdnerVon: (kundeId: string): string | null => zustand.kunden.find((k) => k.id === kundeId)?.downloadOrdner ?? null,
     kundenNamen: (): string[] => zustand.kunden.map((k) => k.name),
     hinweis: (): string | null => meldung,
     popupAnzahl: (): number => tm.popups().length,

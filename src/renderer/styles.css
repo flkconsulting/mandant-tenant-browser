@@ -106,6 +106,12 @@ dialog .row label:last-child{width:90px}
 dialog .btns button.gef{background:#b3261e;border-color:#b3261e;color:#fff;font-weight:600}
 dialog .txt{margin-bottom:14px;line-height:1.45}
 dialog input[type=color]{height:34px;padding:2px}
+dialog .ordner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:12px}
+dialog .ordner[hidden]{display:none}
+dialog .ordner .lbl{font-weight:600;width:100%}
+dialog .ordner .pfad{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#3b424d}
+dialog .ordner .obtn{display:flex;gap:6px}
+dialog .ordner button{padding:5px 10px;border-radius:6px;border:1px solid #bfc4cc;background:#fff}
 dialog .hint{font-size:12px;color:#5d6572;margin:-4px 0 14px}
 dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
 dialog .btns button{padding:8px 14px;border-radius:6px;border:1px solid #bfc4cc}

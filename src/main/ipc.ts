@@ -44,6 +44,22 @@ export function befehlPruefen(roh: unknown): Befehl | null {
       return id('tabId') && istText(o.eingabe, 2000, true)
         ? { art: 'navigieren', tabId: o.tabId as string, eingabe: o.eingabe as string }
         : null;
+    case 'anwenderAendern':
+      if (!id('anwenderId') || !istText(o.name, 100) || !istText(o.kuerzel, 3) || !istText(o.startAdresse, 2000, true)) return null;
+      return { art: 'anwenderAendern', anwenderId: o.anwenderId as string, name: o.name, kuerzel: o.kuerzel, startAdresse: o.startAdresse };
+    case 'kundeAendern':
+      if (!id('kundeId') || !istText(o.name, 100) || !istText(o.kuerzel, 3) || !istFarbe(o.farbe)) return null;
+      if (o.downloadOrdner !== undefined && o.downloadOrdner !== '') return null;
+      return {
+        art: 'kundeAendern',
+        kundeId: o.kundeId as string,
+        name: o.name,
+        kuerzel: o.kuerzel,
+        farbe: o.farbe,
+        ...(o.downloadOrdner === '' ? { downloadOrdner: '' as const } : {}),
+      };
+    case 'downloadOrdnerWaehlen':
+      return id('kundeId') ? { art: 'downloadOrdnerWaehlen', kundeId: o.kundeId as string } : null;
     case 'anwenderLoeschen':
       return id('anwenderId') ? { art: 'anwenderLoeschen', anwenderId: o.anwenderId as string } : null;
     case 'seitenleisteUmschalten':

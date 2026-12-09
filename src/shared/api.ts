@@ -20,6 +20,9 @@ export type Befehl =
   | { art: 'ruhenUmschalten'; kundeId: string }
   | { art: 'seitenleisteUmschalten' }
   | { art: 'seitenBereich'; x: number; y: number; width: number; height: number }
+  | { art: 'anwenderAendern'; anwenderId: string; name: string; kuerzel: string; startAdresse: string }
+  | { art: 'kundeAendern'; kundeId: string; name: string; kuerzel: string; farbe: string; downloadOrdner?: '' }
+  | { art: 'downloadOrdnerWaehlen'; kundeId: string }
   | { art: 'anwenderLoeschen'; anwenderId: string }
   | { art: 'kundeLoeschen'; kundeId: string }
   | { art: 'exportieren' }
