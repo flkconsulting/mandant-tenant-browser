@@ -23,11 +23,13 @@ Auf dem Windows-Rechner: `npm ci`, `npm run paket:win`. Ergebnis: `out/Mandant-T
 
 ## Wichtig: Zertifikat nicht wechseln
 
-Die gespeicherten Anmeldungen sind mit einem Schlüssel aus dem Schlüsselbund verschlüsselt, der an die Signatur der App gebunden ist. Ein neues Zertifikat macht bereits gespeicherte Anmeldungen unlesbar (Anwender müssen sich neu anmelden). Immer dasselbe Zertifikat verwenden, es sichern und nicht ablaufen lassen.
+Die gespeicherten Anmeldungen sind mit einem Schlüssel aus dem Schlüsselbund verschlüsselt, der an die Signatur der App gebunden ist. Ein neues Zertifikat macht bereits gespeicherte Anmeldungen unlesbar (Anwender müssen sich neu anmelden). Immer dasselbe Zertifikat verwenden, es sichern (Schlüsselbundverwaltung → Zertifikat → „Exportieren …“ als `.p12`, nicht ins Repo) und nicht ablaufen lassen.
+
+Nach jeder neuen Fassung fragt macOS einmal, ob der MTB auf den Schlüssel „Mandant-Tenant-Browser Safe Storage“ zugreifen darf: „Immer erlauben“ wählen (Anmeldepasswort des Macs). Grund: Ein selbstsigniertes Zertifikat hat keine Team-ID, deshalb bindet der Schlüsselbund den Zugriff an den Code-Hash der jeweiligen Fassung (F-5). Die Anmeldungen bleiben erhalten. „Verweigern“ macht sie für diesen Start unlesbar.
 
 ## Abnahme (lokal, Frank)
 
 1. Mac-Paket bauen und installieren, Anwender anmelden, App beenden und neu starten: weiterhin angemeldet.
-2. Zweite Fassung mit demselben Zertifikat bauen und darüber installieren: weiterhin angemeldet, keine Schlüsselbund-Abfrage.
+2. Zweite Fassung mit demselben Zertifikat bauen und darüber installieren: weiterhin angemeldet; eine Schlüsselbund-Abfrage pro neuer Fassung ist erwartet (F-5), danach mit „Immer erlauben“ keine weitere.
 3. Windows-Paket auf dem Windows-Rechner bauen und genauso prüfen.
 4. Windows-Paket startet (Asar-Integrität): installierte App starten; sie muss ohne Fehlermeldung öffnen. Die Asar-Integritätsprüfung ist auf Windows bisher nicht geprüft; schlägt der Start fehl, Fuse und Paketierung prüfen, bevor das Paket ausgeliefert wird.

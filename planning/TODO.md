@@ -7,7 +7,9 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] Nacharbeit aus der Schlussprüfung (erledigt 09.12.): (a) Cookie-Sicherung alle 5 min nicht mit dem Entfernen beim Löschen verkettet (gleiche .tmp-Datei, Sicherung kann unlesbar werden) – vor echter Nutzung beheben; (b) Doppelklick während des Starts öffnet zweites Fenster (Bereit-Merker); (c) externe Programme: file/smb/search-ms/ms-msdt hart ablehnen, Kunde im Dialog nennen
 - [x] Name der Anwendung: Mandant-Tenant-Browser, kurz MTB (Frank 09.12.); umbenannt in Paket-Kennung, Fenstertitel, Download-Ordner, Exportformat. D-3.
 - [x] Lokal (Frank): Plan Task 11 Step 5 – Netzmitschnitt (Start + Anmeldung an Test-Tenant), Befehl in `docs/google-frei.md`
-- [ ] Lokal (Frank): Plan Task 12 Step 6 – Mac-Paket signiert bauen, installieren, anmelden, Neustart, zweite Fassung mit demselben Zertifikat; Windows-Paket bauen und prüfen (inkl. Start mit Asar-Integrität), siehe `docs/installation.md`
+- [x] Lokal (Frank): Plan Task 12 Step 6, Mac – signiert gebaut, installiert, Neustart und zweite Fassung angemeldet; eine Schlüsselbund-Abfrage je Fassung (F-5, Q-9)
+- [ ] Lokal (Frank): Plan Task 12 Step 6, Windows – Paket auf dem Windows-Rechner bauen und prüfen (inkl. Start mit Asar-Integrität), siehe `docs/installation.md`
+- [ ] Q-9: Schlüsselbund-Abfrage je Mac-Fassung hinnehmen oder Apple-Entwicklerkonto (F-5)
 - [x] Lokal (Frank): Plan Task 9 Step 5 – echte Microsoft-Anmeldung und vm-test (direkt + Entra-SSO), Neustart, beide bleiben angemeldet
 - [x] Q-1 (Passkey-only-Tenants): akzeptiert, D-1
 - [x] Q-3 (Rechte): v1 bleibt so, Freigabe je Recht bei Bedarf, D-4
