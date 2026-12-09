@@ -1,0 +1,24 @@
+appId: de.flk.mandant-tenant-browser
+productName: Mandant-Tenant-Browser
+# Nur das Gebaute und package.json; kein Quellcode, keine Tests, keine Planung.
+files:
+  - package.json
+  - dist/**/*
+  - '!dist/**/*.map'
+directories:
+  output: out
+asar: true
+# Kein Auto-Update: keine app-update.yml im Paket.
+publish: null
+# Fuses setzen (Cookie-Verschlüsselung u. a.), bevor signiert wird.
+afterPack: scripts/fuses.mjs
+# Kein Auto-Update, keine protocols, kein Standardbrowser-Eintrag.
+# Signatur-Name kommt aus KB_MAC_IDENTITY (scripts/paket.mjs), nie aus dem Repo.
+mac:
+  target: zip
+  category: public.app-category.productivity
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

@@ -1,0 +1,944 @@
+import { app, BrowserWindow, dialog } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { KANAL_STAND, type Befehl, type OberflaechenStand } from '../shared/api';
+import type { AppZustand, Id } from '../shared/model';
+import { ipcRegistrieren } from './ipc';
+import {
+  anwenderAendern,
+  startAdressenAendern,
+  anwenderAnlegen,
+  anwenderLoeschen,
+  favoritAdresse,
+  favoritUmschalten,
+  kundeAendern,
+  kundeAnlegen,
+  kundeLoeschen,
+  kundeWaehlen,
+  leererZustand,
+  loeschungenErledigt,
+  MAX_FAVORITEN,
+  ruhenUmschalten,
+  seitenleisteUmschalten,
+  tabHinzufuegen,
+  tabSchliessen,
+  tabWaehlen,
+} from './model';
+import { exportieren, importieren } from './austausch';
+import { ausstehendeEntfernen, sofortLeeren } from './loeschen';
+import { partitionFuer, wegwerfPartition } from './partition';
+import { zuSchlafen } from './schlaf';
+import { googleFreiNachStart } from './googlefrei';
+import { nacheinander } from './nacheinander';
+import { downloadAufloeserSetzen, externFragerSetzen, sitzungenSpuelen, sitzungFuer, sitzungLeeren } from './sitzung';
+import {
+  partitionenEntfernen as cookiesEntfernen,
+  schonungNachStart,
+  sichern as cookiesSichern,
+  wiederherstellen as cookiesWiederherstellen,
+  type Schonung,
+} from './sitzungscookies';
+import { safeStorageVerschluesselung, ZustandsSpeicher } from './store';
+import { adresseAus, TabManager, type TabEreignis } from './tabs';
+import { unsichtbarModus } from './unsichtbar';
+
+/** Anwender ohne Start-Adresse: leere Seite statt einer festen Microsoft-Adresse (Frank 09.12.). */
+const STANDARD_START = 'about:blank';
+const WEGWERF_START = 'https://login.microsoftonline.com';
+
+let zustand: AppZustand = leererZustand();
+let speicher: ZustandsSpeicher | null = null;
+let ladeHinweis: string | null = null;
+let meldung: string | null = null;
+let meldungTimer: ReturnType<typeof setTimeout> | null = null;
+let ui: BrowserWindow | null = null;
+let tabManager: TabManager | null = null;
+// Wegwerf-Tabs nur im Hauptprozess; nie im AppZustand, nie auf der Platte.
+const wegwerfTabs = new Map<string, { kundeId: Id; partition: string; titel: string; url: string }>();
+let aktiverWegwerfId: string | null = null;
+let beendet = false;
+// Erst nach dem Laden des Zustands und dem ersten Fenster: vorher öffnet eine zweite Instanz kein eigenes Fenster.
+let bereit = false;
+let schlafTimer: ReturnType<typeof setInterval> | null = null;
+const SCHLAF_PRUEFUNG_MS = 60_000;
+const SICHERUNG_ALLE_TICKS = 5; // 5 Takte des Schlaf-Timers = 5 Minuten
+let schlafTakte = 0;
+
+// Nur eine Instanz je Datenordner: Partitionen, Zustand und Cookie-Sicherung gehören dem ersten Prozess.
+// Vor allem anderen anfordern, was den Datenordner berührt.
+const einzigeInstanz = app.requestSingleInstanceLock();
+if (!einzigeInstanz) app.quit();
+
+// Feste IDs des Testsaatguts (gültige UUIDs, damit Partitionen Neustarts überleben).
+const SAAT = {
+  k1: '00000000-0000-4000-8000-000000000001',
+  k1a1: '00000000-0000-4000-8000-000000000011',
+  k1a2: '00000000-0000-4000-8000-000000000012',
+  k2: '00000000-0000-4000-8000-000000000002',
+  k2a1: '00000000-0000-4000-8000-000000000021',
+  k2a2: '00000000-0000-4000-8000-000000000022',
+};
+
+function testsaatLegen(): void {
+  let z = leererZustand();
+  const neu = [
+    { k: SAAT.k1, name: 'Testkunde Eins', kuerzel: 'K1', anwender: [SAAT.k1a1, SAAT.k1a2] },
+    { k: SAAT.k2, name: 'Testkunde Zwei', kuerzel: 'K2', anwender: [SAAT.k2a1, SAAT.k2a2] },
+  ];
+  for (const n of neu) {
+    const { z: z1, kunde } = kundeAnlegen(z, { name: n.name, kuerzel: n.kuerzel, farbe: '#336699', downloadOrdner: '' });
+    z = z1;
+    const index = z.kunden.findIndex((k) => k.id === kunde.id);
+    z.kunden[index] = { ...kunde, id: n.k };
+    n.anwender.forEach((id, i) => {
+      const { z: z2, anwender } = anwenderAnlegen(z, n.k, { name: `Anwender ${i + 1}`, kuerzel: `A${i + 1}`, startAdressen: [] });
+      z = z2;
+      const k = z.kunden.find((x) => x.id === n.k);
+      if (k) k.anwender = k.anwender.map((a) => (a.id === anwender.id ? { ...a, id } : a));
+    });
+  }
+  zustand = { ...z, aktiverKundeId: SAAT.k1 };
+}
+
+// ---------- Stand und Anzeige ----------
+
+function stand(): OberflaechenStand {
+  return {
+    kunden: zustand.kunden,
+    tabs: zustand.tabs,
+    wegwerfTabs: [...wegwerfTabs].map(([id, w]) => ({ id, kundeId: w.kundeId, titel: w.titel, url: w.url })),
+    aktiverKundeId: zustand.aktiverKundeId,
+    aktiverTabId: aktiverWegwerfId ?? zustand.aktiverTabId,
+    seitenleisteEingeklappt: zustand.seitenleisteEingeklappt,
+    hinweis: meldung ?? ladeHinweis,
+  };
+}
+
+function senden(): void {
+  if (ui && !ui.isDestroyed() && !ui.webContents.isDestroyed()) ui.webContents.send(KANAL_STAND, stand());
+}
+
+function hinweisZeigen(text: string): void {
+  meldung = text;
+  if (meldungTimer) clearTimeout(meldungTimer);
+  meldungTimer = setTimeout(() => {
+    meldung = null;
+    senden();
+  }, 4000);
+  senden();
+}
+
+/** Aktiven Tab laden (falls nötig) und zeigen; bei ruhendem Kunden nichts zeigen. */
+function sichtbarMachen(): void {
+  const tm = tabManager;
+  if (!tm) return;
+  const kunde = zustand.kunden.find((k) => k.id === zustand.aktiverKundeId);
+  const id = aktiverWegwerfId ?? zustand.aktiverTabId;
+  if (!kunde || kunde.ruhend || !id) {
+    tm.zeigen(null);
+    return;
+  }
+  if (!tm.istGeladen(id)) {
+    const tab = zustand.tabs.find((t) => t.id === id);
+    const besitzer = tab ? zustand.kunden.find((k) => k.anwender.some((a) => a.id === tab.anwenderId)) : null;
+    if (!tab || !besitzer) {
+      tm.zeigen(null);
+      return;
+    }
+    tm.oeffnen(tab.id, partitionFuer(besitzer.id, tab.anwenderId), tab.url);
+    if (tab.geschlafen) zustand = { ...zustand, tabs: zustand.tabs.map((t) => (t.id === id ? { ...t, geschlafen: false } : t)) };
+  }
+  tm.zeigen(id);
+}
+
+function aenderung(speichern = true): void {
+  sichtbarMachen();
+  if (speichern) speicher?.speichernVerzoegert(zustand);
+  senden();
+}
+
+// ---------- Tabs ----------
+
+function tabOeffnen(anwenderId: Id, url: string, aktivieren = true): string | null {
+  const tm = tabManager;
+  if (!tm) return null;
+  try {
+    const kunde = zustand.kunden.find((k) => k.anwender.some((a) => a.id === anwenderId));
+    if (!kunde) return null;
+    const partition = partitionFuer(kunde.id, anwenderId);
+    const { z, tab } = tabHinzufuegen(zustand, anwenderId, url, url);
+    if (aktivieren) {
+      zustand = z;
+      aktiverWegwerfId = null;
+    } else {
+      // Im Hintergrund: die Ansicht (Kunde, Tab) bleibt, wie sie ist.
+      const sichtbar = zustand.aktiverTabId;
+      const alt = zustand.tabs.find((t) => t.id === sichtbar);
+      zustand = {
+        ...z,
+        aktiverTabId: sichtbar,
+        aktiverKundeId: zustand.aktiverKundeId,
+        tabs: z.tabs.map((t) => (alt && t.id === alt.id ? alt : t)),
+      };
+    }
+    tm.oeffnen(tab.id, partition, url);
+    aenderung();
+    return tab.id;
+  } catch {
+    // Unbekannte oder ungültige ID: Tab nicht öffnen; keine Inhalte loggen.
+    return null;
+  }
+}
+
+function wegwerfTabOeffnen(kundeId: Id, url: string, partition: string = wegwerfPartition(), aktivieren = true): string | null {
+  const tm = tabManager;
+  if (!tm || !zustand.kunden.some((k) => k.id === kundeId)) return null;
+  const tabId = randomUUID();
+  wegwerfTabs.set(tabId, { kundeId, partition, titel: url, url });
+  tm.oeffnen(tabId, partition, url);
+  if (aktivieren) {
+    aktiverWegwerfId = tabId;
+    zustand = { ...zustand, aktiverKundeId: kundeId };
+  }
+  aenderung(true);
+  return tabId;
+}
+
+/** Letzter angesehener Tab eines Kunden (normale zuerst, sonst Wegwerf). */
+function letzterTab(kundeId: Id): string | null {
+  const kunde = zustand.kunden.find((k) => k.id === kundeId);
+  if (!kunde) return null;
+  const ids = new Set(kunde.anwender.map((a) => a.id));
+  const normal = zustand.tabs.filter((t) => ids.has(t.anwenderId)).sort((a, b) => b.zuletztAngesehen - a.zuletztAngesehen)[0];
+  if (normal) return normal.id;
+  const w = [...wegwerfTabs].filter(([, e]) => e.kundeId === kundeId).map(([id]) => id);
+  return w[w.length - 1] ?? null;
+}
+
+function tabAktivieren(tabId: string): void {
+  const w = wegwerfTabs.get(tabId);
+  if (w) {
+    aktiverWegwerfId = tabId;
+    zustand = { ...zustand, aktiverKundeId: w.kundeId };
+  } else if (zustand.tabs.some((t) => t.id === tabId)) {
+    zustand = tabWaehlen(zustand, tabId);
+    aktiverWegwerfId = null;
+  }
+}
+
+/** Einziger Weg, einen Wegwerf-Tab zu schließen: Ansicht zerstören, Eintrag entfernen, Ersatz wählen. */
+function wegwerfTabSchliessen(tabId: string): void {
+  const w = wegwerfTabs.get(tabId);
+  if (!w) return;
+  tabManager?.schliessen(tabId);
+  wegwerfTabs.delete(tabId);
+  // Letzter Tab dieser Wegwerf-Sitzung: Daten verwerfen, sie läge sonst bis zum Beenden im Speicher.
+  if (![...wegwerfTabs.values()].some((e) => e.partition === w.partition)) void sitzungLeeren(w.partition);
+  if (aktiverWegwerfId === tabId) {
+    aktiverWegwerfId = null;
+    const ersatz = letzterTab(w.kundeId);
+    if (ersatz) tabAktivieren(ersatz);
+    else zustand = { ...zustand, aktiverTabId: null };
+  }
+}
+
+function wegwerfTabsSchliessen(kundeId?: Id): void {
+  for (const [tabId, w] of [...wegwerfTabs]) {
+    if (kundeId !== undefined && w.kundeId !== kundeId) continue;
+    wegwerfTabSchliessen(tabId);
+  }
+}
+
+/** Ruhen eines Kunden: Wegwerf-Tabs schließen, alle übrigen Tabs entladen (Liste und Sitzungsdaten bleiben). */
+function kundeRuhen(kundeId: Id): void {
+  wegwerfTabsSchliessen(kundeId);
+  const kunde = zustand.kunden.find((k) => k.id === kundeId);
+  if (kunde) {
+    const ids = new Set(kunde.anwender.map((a) => a.id));
+    for (const t of zustand.tabs) if (ids.has(t.anwenderId)) tabManager?.entladen(t.id);
+  }
+  aenderung(false);
+}
+
+/** Tab-Schlaf: lange nicht angesehene, geladene Tabs entladen; beim Anwählen laden sie wieder. */
+function schlafPruefen(): void {
+  const tm = tabManager;
+  if (!tm) return;
+  if (++schlafTakte % SICHERUNG_ALLE_TICKS === 0) void cookiesJetztSichern();
+  // Der aktive Tab ist in Sicht: Zeitstempel mitführen, damit er nach dem Wegwechseln nicht sofort schläft.
+  // Ist ein Wegwerf-Tab in Sicht, ist kein normaler Tab in Sicht.
+  const aktiv = aktiverWegwerfId ? null : zustand.aktiverTabId;
+  if (aktiv && tm.istGeladen(aktiv)) {
+    zustand = { ...zustand, tabs: zustand.tabs.map((t) => (t.id === aktiv ? { ...t, zuletztAngesehen: Date.now() } : t)) };
+  }
+  const ruhende = new Set(zustand.kunden.filter((k) => k.ruhend).flatMap((k) => k.anwender.map((a) => a.id)));
+  const schwelleMs = zustand.einstellungen.tabSchlafMinuten * 60_000;
+  const ids = zuSchlafen(zustand.tabs, aktiv, Date.now(), schwelleMs, ruhende).filter((id) => tm.istGeladen(id));
+  if (ids.length === 0) return;
+  const schlaf = new Set(ids);
+  for (const id of ids) tm.entladen(id);
+  zustand = { ...zustand, tabs: zustand.tabs.map((t) => (schlaf.has(t.id) ? { ...t, geschlafen: true } : t)) };
+  aenderung(true);
+}
+
+function schlafTimerStoppen(): void {
+  if (schlafTimer) clearInterval(schlafTimer);
+  schlafTimer = null;
+}
+
+function ereignisBehandeln(e: TabEreignis): void {
+  if (e.art === 'hinweis') {
+    hinweisZeigen(e.wert);
+    return;
+  }
+  if (e.art === 'neuerTab') {
+    // Nur der Tab in Sicht darf die Ansicht umschalten; ein Tab im Hintergrund öffnet leise im Hintergrund.
+    const ursprung = zustand.tabs.find((t) => t.id === e.ursprungTabId);
+    if (ursprung) {
+      const kunde = zustand.kunden.find((k) => k.anwender.some((a) => a.id === ursprung.anwenderId));
+      const inSicht = !aktiverWegwerfId && zustand.aktiverTabId === ursprung.id && zustand.aktiverKundeId === kunde?.id;
+      tabOeffnen(ursprung.anwenderId, e.url, inSicht);
+      return;
+    }
+    const w = wegwerfTabs.get(e.ursprungTabId);
+    // target=_blank aus einem Wegwerf-Tab: weiterer Wegwerf-Tab in derselben Wegwerf-Partition.
+    if (w) wegwerfTabOeffnen(w.kundeId, e.url, w.partition, aktiverWegwerfId === e.ursprungTabId && zustand.aktiverKundeId === w.kundeId);
+    return;
+  }
+  const w = wegwerfTabs.get(e.tabId);
+  if (w) {
+    if (e.art === 'titel') w.titel = e.wert;
+    else w.url = e.wert;
+    aenderung(false);
+    return;
+  }
+  zustand = {
+    ...zustand,
+    tabs: zustand.tabs.map((t) => (t.id === e.tabId ? (e.art === 'titel' ? { ...t, titel: e.wert } : { ...t, url: e.wert }) : t)),
+  };
+  aenderung(true);
+}
+
+// ---------- Befehle der Oberfläche ----------
+
+/** Leert die Sitzungen gelöschter Anwender und speichert danach; läuft hinter einer Warteschlange. */
+let loeschLauf: Promise<void> = Promise.resolve();
+function leeren(partitionen: string[]): void {
+  if (partitionen.length === 0) return;
+  loeschLauf = loeschLauf.then(async () => {
+    for (const p of partitionen) await sofortLeeren(p);
+    await cookieDateiAufgabe(() => cookiesEntfernen(safeStorageVerschluesselung(), cookieDatei(), partitionen)).catch(() =>
+      console.error('Sitzungs-Cookies gelöschter Anwender konnten nicht entfernt werden.'),
+    );
+    await speicher?.speichern(zustand).catch(() => console.error('Zustand konnte nach dem Löschen nicht gespeichert werden.'));
+  });
+}
+
+function befehlAusfuehren(b: Befehl): void {
+  const tm = tabManager;
+  if (!tm) return;
+  switch (b.art) {
+    case 'kundeAnlegen': {
+      const { z, kunde } = kundeAnlegen(zustand, { name: b.name, farbe: b.farbe, downloadOrdner: '', kuerzel: b.kuerzel });
+      zustand = { ...z, aktiverKundeId: kunde.id, aktiverTabId: null };
+      aktiverWegwerfId = null;
+      aenderung();
+      return;
+    }
+    case 'anwenderAnlegen': {
+      const kunde = zustand.kunden.find((k) => k.id === b.kundeId);
+      if (!kunde || kunde.ruhend) return;
+      const adresse = b.startAdresse ? adresseAus(b.startAdresse) : null;
+      const { z, anwender } = anwenderAnlegen(zustand, b.kundeId, {
+        name: b.name,
+        kuerzel: b.kuerzel,
+        startAdressen: adresse ? [adresse] : [],
+      });
+      zustand = z;
+      tabOeffnen(anwender.id, adresse ?? STANDARD_START);
+      return;
+    }
+    case 'anwenderAendern': {
+      let adresse: string | null = null;
+      if (b.startAdresse.trim()) {
+        adresse = adresseAus(b.startAdresse);
+        if (!adresse) {
+          hinweisZeigen('Keine Adresse');
+          return;
+        }
+      }
+      const alt = zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === b.anwenderId)?.startAdressen ?? [];
+      zustand = anwenderAendern(zustand, b.anwenderId, { name: b.name, kuerzel: b.kuerzel, startAdressen: startAdressenAendern(alt, adresse) });
+      aenderung();
+      return;
+    }
+    case 'kundeAendern': {
+      const k = zustand.kunden.find((x) => x.id === b.kundeId);
+      if (!k) return;
+      zustand = kundeAendern(zustand, b.kundeId, {
+        name: b.name,
+        kuerzel: b.kuerzel,
+        farbe: b.farbe,
+        downloadOrdner: b.downloadOrdner === '' ? '' : k.downloadOrdner,
+      });
+      aenderung();
+      return;
+    }
+    case 'downloadOrdnerWaehlen':
+      void downloadOrdnerDialog(b.kundeId);
+      return;
+    case 'kundeWaehlen': {
+      if (!zustand.kunden.some((k) => k.id === b.kundeId)) return;
+      zustand = kundeWaehlen(zustand, b.kundeId);
+      aktiverWegwerfId = null;
+      const letzter = letzterTab(b.kundeId);
+      if (letzter) tabAktivieren(letzter);
+      else {
+        // Kein Tab im neuen Kunden: der bisher aktive Tab wird verlassen, Zeitstempel auffrischen.
+        const alt = zustand.aktiverTabId;
+        zustand = {
+          ...zustand,
+          tabs: zustand.tabs.map((t) => (t.id === alt ? { ...t, zuletztAngesehen: Date.now() } : t)),
+          aktiverTabId: null,
+        };
+      }
+      aenderung();
+      return;
+    }
+    case 'tabOeffnen': {
+      const kunde = zustand.kunden.find((k) => k.id === b.kundeId);
+      if (!kunde || kunde.ruhend) return;
+      if (b.anwenderId === 'wegwerf') {
+        wegwerfTabOeffnen(kunde.id, WEGWERF_START);
+        return;
+      }
+      const anwender = kunde.anwender.find((a) => a.id === b.anwenderId);
+      if (anwender) tabOeffnen(anwender.id, anwender.startAdressen[0] ?? STANDARD_START);
+      return;
+    }
+    case 'tabWaehlen':
+      tabAktivieren(b.tabId);
+      aenderung();
+      return;
+    case 'tabSchliessen':
+      if (wegwerfTabs.has(b.tabId)) wegwerfTabSchliessen(b.tabId);
+      else {
+        tm.schliessen(b.tabId);
+        zustand = tabSchliessen(zustand, b.tabId);
+      }
+      aenderung();
+      return;
+    case 'zurueck':
+      tm.zurueck(b.tabId);
+      return;
+    case 'vor':
+      tm.vor(b.tabId);
+      return;
+    case 'neuLaden':
+      tm.neuLaden(b.tabId);
+      return;
+    case 'navigieren':
+      tm.navigieren(b.tabId, b.eingabe);
+      return;
+    case 'ruhenUmschalten': {
+      zustand = ruhenUmschalten(zustand, b.kundeId);
+      if (zustand.kunden.find((k) => k.id === b.kundeId)?.ruhend) kundeRuhen(b.kundeId);
+      aenderung();
+      return;
+    }
+    case 'seitenleisteUmschalten':
+      zustand = seitenleisteUmschalten(zustand);
+      aenderung();
+      return;
+    case 'seitenBereich':
+      tm.seitenBereich({ x: b.x, y: b.y, width: b.width, height: b.height });
+      return;
+    case 'favoritUmschalten': {
+      // Titel und Adresse stammen aus dem eigenen Tab-Zustand, nicht aus dem Befehl.
+      const t = zustand.tabs.find((x) => x.id === b.tabId);
+      const anwender = t ? zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === t.anwenderId) : null;
+      if (!t || !anwender || t.url === 'about:blank') return;
+      const href = favoritAdresse(t.url);
+      if (!href) {
+        hinweisZeigen('Diese Seite lässt sich nicht als Favorit speichern');
+        return;
+      }
+      const vorher = anwender.favoriten;
+      zustand = favoritUmschalten(zustand, anwender.id, { titel: t.titel, url: t.url });
+      if (!vorher.some((f) => f.url === href) && vorher.length >= MAX_FAVORITEN) hinweisZeigen(`Höchstens ${MAX_FAVORITEN} Favoriten`);
+      aenderung();
+      return;
+    }
+    case 'favoritEntfernen': {
+      const anwender = zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === b.anwenderId);
+      const href = favoritAdresse(b.url);
+      // Entfernen fügt nie hinzu: nur wenn die Adresse schon Favorit ist.
+      if (!anwender || !href || !anwender.favoriten.some((f) => f.url === href)) return;
+      zustand = favoritUmschalten(zustand, anwender.id, { titel: '', url: href });
+      aenderung();
+      return;
+    }
+    case 'anwenderLoeschen': {
+      // Tabs zuerst schließen, dann Sitzungsdaten sofort leeren; der Ordner folgt beim nächsten Start.
+      for (const t of zustand.tabs.filter((x) => x.anwenderId === b.anwenderId)) tm.schliessen(t.id);
+      const vorher = zustand.ausstehendeLoeschungen.length;
+      zustand = anwenderLoeschen(zustand, b.anwenderId);
+      leeren(zustand.ausstehendeLoeschungen.slice(vorher));
+      if (!aktiverWegwerfId && !zustand.aktiverTabId && zustand.aktiverKundeId) {
+        const letzter = letzterTab(zustand.aktiverKundeId);
+        if (letzter) tabAktivieren(letzter);
+      }
+      aenderung();
+      return;
+    }
+    case 'kundeLoeschen': {
+      const kunde = zustand.kunden.find((k) => k.id === b.kundeId);
+      if (!kunde) return;
+      wegwerfTabsSchliessen(kunde.id);
+      const ids = new Set(kunde.anwender.map((a) => a.id));
+      for (const t of zustand.tabs.filter((x) => ids.has(x.anwenderId))) tm.schliessen(t.id);
+      const vorher = zustand.ausstehendeLoeschungen.length;
+      zustand = kundeLoeschen(zustand, b.kundeId);
+      leeren(zustand.ausstehendeLoeschungen.slice(vorher));
+      if (!zustand.aktiverKundeId && zustand.kunden.length > 0) {
+        zustand = { ...zustand, aktiverKundeId: zustand.kunden[0].id };
+        const letzter = letzterTab(zustand.kunden[0].id);
+        if (letzter) tabAktivieren(letzter);
+      }
+      aenderung();
+      return;
+    }
+    case 'exportieren':
+      void exportDialog();
+      return;
+    case 'importieren':
+      void importDialog();
+      return;
+  }
+}
+
+// ---------- Export und Import ----------
+
+const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+const JSON_FILTER = [{ name: 'Kundenliste (JSON)', extensions: ['json'] }];
+
+/** Schreibt die Kundenliste; Rückgabe: Fehlertext oder null. Keine Dateiinhalte in Logs. */
+function exportSchreiben(pfad: string): string | null {
+  try {
+    fs.writeFileSync(pfad, exportieren(zustand), 'utf8');
+    hinweisZeigen('Kundenliste exportiert.');
+    return null;
+  } catch {
+    const t = 'Die Kundenliste konnte nicht geschrieben werden.';
+    hinweisZeigen(t);
+    return t;
+  }
+}
+
+/** Liest und übernimmt eine Kundenliste; Rückgabe: Meldung für die Oberfläche. */
+function importLesen(pfad: string): string {
+  let text: string;
+  try {
+    if (fs.statSync(pfad).size > IMPORT_MAX_BYTES) throw new Error('zu groß');
+    text = fs.readFileSync(pfad, 'utf8');
+  } catch {
+    const t = 'Die Datei konnte nicht gelesen werden.';
+    hinweisZeigen(t);
+    return t;
+  }
+  try {
+    const r = importieren(zustand, text);
+    zustand = r.z;
+    if (!zustand.kunden.some((k) => k.id === zustand.aktiverKundeId)) zustand = { ...zustand, aktiverKundeId: zustand.kunden[0]?.id ?? null };
+    aenderung();
+    const t = `Import: ${r.neu} neu, ${r.uebersprungen} übersprungen.`;
+    hinweisZeigen(t);
+    return t;
+  } catch (e) {
+    const t = e instanceof Error ? e.message : 'Import fehlgeschlagen.';
+    hinweisZeigen(t);
+    return t;
+  }
+}
+
+async function exportDialog(): Promise<void> {
+  try {
+    const opt = { title: 'Kundenliste exportieren', defaultPath: 'kundenliste.json', filters: JSON_FILTER };
+    const r = ui ? await dialog.showSaveDialog(ui, opt) : await dialog.showSaveDialog(opt);
+    if (r.canceled || !r.filePath) return;
+    exportSchreiben(r.filePath);
+  } catch {
+    hinweisZeigen('Der Dialog zum Exportieren konnte nicht geöffnet werden.');
+  }
+}
+
+async function downloadOrdnerDialog(kundeId: Id): Promise<void> {
+  try {
+    const opt = { title: 'Download-Ordner wählen', properties: ['openDirectory' as const, 'createDirectory' as const] };
+    const r = ui ? await dialog.showOpenDialog(ui, opt) : await dialog.showOpenDialog(opt);
+    if (r.canceled || r.filePaths.length === 0) return;
+    const k = zustand.kunden.find((x) => x.id === kundeId);
+    if (!k) return;
+    zustand = kundeAendern(zustand, kundeId, { name: k.name, kuerzel: k.kuerzel, farbe: k.farbe, downloadOrdner: r.filePaths[0] });
+    aenderung();
+  } catch (e) {
+    console.error('Download-Ordner-Dialog fehlgeschlagen:', e instanceof Error ? e.name : 'Fehler');
+    hinweisZeigen('Der Dialog zum Wählen des Ordners konnte nicht geöffnet werden.');
+  }
+}
+
+async function importDialog(): Promise<void> {
+  try {
+    const opt = { title: 'Kundenliste importieren', filters: JSON_FILTER, properties: ['openFile' as const] };
+    const r = ui ? await dialog.showOpenDialog(ui, opt) : await dialog.showOpenDialog(opt);
+    if (r.canceled || r.filePaths.length === 0) return;
+    importLesen(r.filePaths[0]);
+  } catch {
+    hinweisZeigen('Der Dialog zum Importieren konnte nicht geöffnet werden.');
+  }
+}
+
+/** Kunde einer Sitzung: Anwender-Partition oder Wegwerf-Partition eines offenen Tabs; sonst null. */
+function kundeFuerPartition(partition: string) {
+  for (const k of zustand.kunden) if (k.anwender.some((a) => partitionFuer(k.id, a.id) === partition)) return k;
+  for (const w of wegwerfTabs.values()) if (w.partition === partition) return zustand.kunden.find((k) => k.id === w.kundeId) ?? null;
+  return null;
+}
+
+/** Titelpräfix „<Kunde> · <Anwender-Kürzel>“ und Kundenfarbe für Pop-ups eines Tabs. */
+function popupStil(tabId: string): { praefix: string; farbe: string } | null {
+  const w = wegwerfTabs.get(tabId);
+  const tab = zustand.tabs.find((t) => t.id === tabId);
+  const kunde = w
+    ? zustand.kunden.find((k) => k.id === w.kundeId)
+    : zustand.kunden.find((k) => k.anwender.some((a) => a.id === tab?.anwenderId));
+  if (!kunde) return null;
+  const kuerzel = w ? 'Wegwerf' : (kunde.anwender.find((a) => a.id === tab?.anwenderId)?.kuerzel ?? '');
+  return { praefix: `${kunde.name} · ${kuerzel}`, farbe: kunde.farbe };
+}
+
+function testhakenInstallieren(tm: TabManager): void {
+  const hook = {
+    anwenderIds: (): string[] => zustand.kunden.flatMap((k) => k.anwender.map((a) => a.id)),
+    oeffneTab(anwenderId: string, url: string): Promise<string> {
+      return new Promise((ok, fehler) => {
+        const tabId = tabOeffnen(anwenderId, url);
+        const wc = tabId ? tm.contents(tabId) : null;
+        if (!tabId || !wc) return fehler(new Error('Tab nicht geöffnet'));
+        wc.once('did-finish-load', () => ok(tabId));
+        wc.once('did-fail-load', () => fehler(new Error('Laden fehlgeschlagen')));
+      });
+    },
+    oeffneWegwerfTab(kundeId: string, url: string): Promise<string> {
+      return new Promise((ok, fehler) => {
+        const tabId = wegwerfTabOeffnen(kundeId, url);
+        const wc = tabId ? tm.contents(tabId) : null;
+        if (!tabId || !wc) return fehler(new Error('Tab nicht geöffnet'));
+        wc.once('did-finish-load', () => ok(tabId));
+        wc.once('did-fail-load', () => fehler(new Error('Laden fehlgeschlagen')));
+      });
+    },
+    wegwerfTabIds: (): string[] => [...wegwerfTabs.keys()],
+    istGeladen: (tabId: string): boolean => tm.istGeladen(tabId),
+    /** Wie der Befehl der Oberfläche: Kunde ruhen lassen (schaltet `ruhend` um). */
+    kundeRuhen: (kundeId: string): void => befehlAusfuehren({ art: 'ruhenUmschalten', kundeId }),
+    ruhenUmschalten: (kundeId: string): void => befehlAusfuehren({ art: 'ruhenUmschalten', kundeId }),
+    tabWaehlen: (tabId: string): void => befehlAusfuehren({ art: 'tabWaehlen', tabId }),
+    tabs: (): { id: string; anwenderId: string; geschlafen: boolean }[] =>
+      zustand.tabs.map((t) => ({ id: t.id, anwenderId: t.anwenderId, geschlafen: t.geschlafen })),
+    aktiverTabId: (): string | null => zustand.aktiverTabId,
+    /** Schwelle über die Einstellung setzen (Minuten, auch Bruchteile), Alter des Tabs setzen, Prüfung sofort. */
+    schlafPruefen(minuten: number, tabId: string, minutenAlt: number): void {
+      zustand = {
+        ...zustand,
+        einstellungen: { ...zustand.einstellungen, tabSchlafMinuten: minuten },
+        tabs: zustand.tabs.map((t) => (t.id === tabId ? { ...t, zuletztAngesehen: Date.now() - minutenAlt * 60_000 } : t)),
+      };
+      schlafPruefen();
+    },
+    auswerten(tabId: string, code: string): Promise<unknown> {
+      const wc = tm.contents(tabId);
+      return wc ? wc.executeJavaScript(code) : Promise.reject(new Error('Tab nicht geladen'));
+    },
+    schliessen(tabId: string): void {
+      befehlAusfuehren({ art: 'tabSchliessen', tabId });
+    },
+    /** Wie der Befehl der Oberfläche; wartet, bis Sitzungsdaten geleert und der Zustand gespeichert sind. */
+    async loeschen(art: 'anwender' | 'kunde', id: string): Promise<void> {
+      befehlAusfuehren(art === 'anwender' ? { art: 'anwenderLoeschen', anwenderId: id } : { art: 'kundeLoeschen', kundeId: id });
+      await loeschLauf;
+    },
+    ausstehend: (): string[] => zustand.ausstehendeLoeschungen,
+    /** Cookies jetzt sichern und danach aus der Sitzung entfernen: nur die Sicherung kann sie zurückbringen. */
+    async cookiesSichernUndLeeren(kundeId: string, anwenderId: string): Promise<void> {
+      const p = partitionFuer(kundeId, anwenderId);
+      await cookiesJetztSichern();
+      await speicher?.speichern(zustand);
+      const s = sitzungFuer(p);
+      await s.clearStorageData({ storages: ['cookies'] });
+      s.flushStorageData();
+      await s.cookies.flushStore();
+    },
+    async cookieAnzahl(kundeId: string, anwenderId: string): Promise<number> {
+      return (await sitzungFuer(partitionFuer(kundeId, anwenderId)).cookies.get({})).length;
+    },
+    downloadOrdnerSetzen(kundeId: string, ordner: string): void {
+      zustand = { ...zustand, kunden: zustand.kunden.map((k) => (k.id === kundeId ? { ...k, downloadOrdner: ordner } : k)) };
+    },
+    /** Wie der Befehl, aber mit festem Pfad statt Dialog. */
+    exportNach: async (pfad: string): Promise<string | null> => exportSchreiben(pfad),
+    importVon: async (pfad: string): Promise<string> => importLesen(pfad),
+    downloadOrdnerVon: (kundeId: string): string | null => zustand.kunden.find((k) => k.id === kundeId)?.downloadOrdner ?? null,
+    favoritenAnzahl: (anwenderId: string): number =>
+      zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === anwenderId)?.favoriten.length ?? 0,
+    /** Legt n synthetische Favoriten an (über das Modell). */
+    favoritenFuellen(anwenderId: string, n: number): void {
+      for (let i = 0; i < n; i++) zustand = favoritUmschalten(zustand, anwenderId, { titel: `F${i}`, url: `https://f${i}.example.test/` });
+    },
+    ansichtLage: (tabId: string) => tm.lage(tabId),
+    kundenNamen: (): string[] => zustand.kunden.map((k) => k.name),
+    hinweis: (): string | null => meldung,
+    popupAnzahl: (): number => tm.popups().length,
+    popupTitel: (index: number): string | null => {
+      const wc = tm.popups()[index];
+      return wc ? (BrowserWindow.fromWebContents(wc)?.getTitle() ?? null) : null;
+    },
+    cookieSchonung: (): Schonung => cookieSchonung,
+    aktiverKundeId: (): string | null => zustand.aktiverKundeId,
+    wegwerfAktiv: (): string | null => aktiverWegwerfId,
+    devtoolsOffen: (tabId: string): boolean => tm.contents(tabId)?.isDevToolsOpened() ?? false,
+    uiDevtoolsOffen: (): boolean => ui?.webContents.isDevToolsOpened() ?? false,
+    /** Versuch, die DevTools der Oberfläche zu öffnen (Menü-Weg); muss wirkungslos bleiben. */
+    uiDevtoolsVersuch(): void {
+      ui?.webContents.openDevTools();
+    },
+    /** Ist die Ansicht dieses Tabs als Quelle der DevTools-Taste gültig (nur der sichtbare Tab)? */
+    devtoolsQuelleGueltig: (tabId: string): boolean => {
+      const wc = tm.contents(tabId);
+      return !!wc && tm.devtoolsZiel(wc, null) !== null;
+    },
+    /** Löst das Kürzel in der Oberfläche ('ui') oder in der Ansicht eines Tabs aus; Taste 'F12' oder 'I' mit Plattform-Modifikatoren. */
+    kuerzelAusloesen(quelle: string, taste: 'F12' | 'I'): void {
+      const wc = quelle === 'ui' ? ui?.webContents : tm.contents(quelle);
+      if (!wc) return;
+      const mac = process.platform === 'darwin';
+      const modifiers: ('meta' | 'alt' | 'control' | 'shift')[] = taste === 'F12' ? [] : mac ? ['meta', 'alt'] : ['control', 'shift'];
+      wc.sendInputEvent({ type: 'keyDown', keyCode: taste, modifiers });
+    },
+    devtoolsSchliessen(): void {
+      for (const t of zustand.tabs) {
+        const wc = tm.contents(t.id);
+        if (wc?.isDevToolsOpened()) wc.closeDevTools();
+      }
+    },
+    popupAuswerten(index: number, code: string): Promise<unknown> {
+      const wc = tm.popups()[index];
+      return wc ? wc.executeJavaScript(code) : Promise.reject(new Error('Kein Pop-up'));
+    },
+  };
+  (globalThis as unknown as { __kbTest: typeof hook }).__kbTest = hook;
+}
+
+function fensterOeffnen(): void {
+  const unsichtbar = unsichtbarModus();
+  const fenster = new BrowserWindow({
+    show: !unsichtbar,
+    width: 1440,
+    height: 900,
+    title: 'Mandant-Tenant-Browser',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      devTools: false,
+      backgroundThrottling: !unsichtbar,
+    },
+  });
+  ui = fenster;
+  fenster.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  fenster.webContents.on('will-navigate', (e) => e.preventDefault());
+  fenster.webContents.on('did-finish-load', senden);
+  void fenster.loadFile(path.join(__dirname, 'renderer', 'index.html'));
+  tabManager = new TabManager(fenster, ereignisBehandeln, popupStil);
+  schlafTimerStoppen();
+  schlafTimer = setInterval(schlafPruefen, SCHLAF_PRUEFUNG_MS);
+  // Windows: Abmelden oder Herunterfahren löst kein before-quit aus; hier nur sichern, nie blockieren.
+  fenster.on('session-end', () => {
+    sitzungenSpuelen();
+    void cookiesJetztSichern();
+    void speicher?.leeren().catch(() => console.error('Zustand konnte beim Abmelden nicht gespeichert werden.'));
+  });
+  fenster.once('closed', () => {
+    // Die Tab-Liste bleibt im Zustand; beim Aktivieren wird sie neu geöffnet. Wegwerf-Tabs verfallen.
+    schlafTimerStoppen();
+    for (const p of new Set([...wegwerfTabs.values()].map((e) => e.partition))) void sitzungLeeren(p);
+    wegwerfTabs.clear();
+    aktiverWegwerfId = null;
+    tabManager = null;
+    ui = null;
+    speicher?.speichernVerzoegert(zustand);
+  });
+  if (process.env.KB_TESTSEED === '1' && app.isPackaged === false) {
+    if (zustand.kunden.length === 0) testsaatLegen();
+    testhakenInstallieren(tabManager);
+  }
+  if (!zustand.kunden.some((k) => k.id === zustand.aktiverKundeId)) {
+    zustand = { ...zustand, aktiverKundeId: zustand.kunden[0]?.id ?? null };
+  }
+  if (!zustand.tabs.some((t) => t.id === zustand.aktiverTabId)) zustand = { ...zustand, aktiverTabId: null };
+  aenderung(false);
+}
+
+let cookieSchonung: Schonung = { alles: false, partitionen: [] };
+const cookieDatei = () => path.join(app.getPath('userData'), 'sitzungscookies.bin');
+
+/** Anwender-Partitionen des aktuellen Zustands, ohne zur Löschung vorgemerkte (nie Wegwerf-Partitionen). */
+function anwenderPartitionen(): string[] {
+  const weg = new Set(zustand.ausstehendeLoeschungen);
+  return zustand.kunden.flatMap((k) => k.anwender.map((a) => partitionFuer(k.id, a.id))).filter((p) => !weg.has(p));
+}
+
+/** Alles, was die Cookie-Datei schreibt (Sichern, Entfernen), läuft nacheinander: gleiche Datei, gleiche .tmp-Datei. */
+const cookieDateiAufgabe = nacheinander();
+
+/** Sitzungs-Cookies sichern, eingereiht hinter jede andere Arbeit an der Cookie-Datei. Wirft nie. */
+function cookiesJetztSichern(): Promise<void> {
+  return cookieDateiAufgabe(() =>
+    cookiesSichern(anwenderPartitionen(), safeStorageVerschluesselung(), cookieDatei(), undefined, cookieSchonung),
+  ).catch(() => console.error('Sitzungs-Cookies konnten nicht gesichert werden.'));
+}
+
+/** Zustand sichern und Sitzungsdaten auf die Platte schreiben, bevor die App endet. */
+async function abschliessen(): Promise<void> {
+  try {
+    await Promise.race([
+      Promise.all([
+        loeschLauf.then(async () => {
+          // Eigene Zeitgrenze, damit eine langsame Cookie-Sicherung das Speichern des Zustands nie verhindert.
+          await Promise.race([cookiesJetztSichern(), new Promise<void>((r) => setTimeout(r, 2500))]);
+        }),
+        // Der Zustand wird immer geschrieben und wartet nicht hinter dem Löschlauf.
+        speicher?.leeren(),
+      ]),
+      new Promise<void>((r) => setTimeout(r, 4000)),
+    ]);
+  } catch {
+    console.error('Zustand konnte beim Beenden nicht gespeichert werden.');
+  }
+  sitzungenSpuelen();
+}
+
+downloadAufloeserSetzen(kundeFuerPartition, () => zustand.kunden);
+externFragerSetzen(async (schema, kunde) => {
+  // Nur Schema und Kunde, nie die Adresse (Query kann Daten enthalten); Vorgabe ist Ablehnen.
+  const opt = {
+    type: 'question' as const,
+    message: kunde ? `Eine Seite von „${kunde.name}“ möchte ein externes Programm öffnen.` : 'Eine Seite möchte ein externes Programm öffnen.',
+    detail: `Schema: ${schema}`,
+    buttons: ['Ablehnen', 'Öffnen'],
+    defaultId: 0,
+    cancelId: 0,
+  };
+  const r = ui && !ui.isDestroyed() ? await dialog.showMessageBox(ui, opt) : await dialog.showMessageBox(opt);
+  return r.response === 1;
+});
+
+// Kein Zertifikat automatisch wählen: Electron nähme sonst das erste des Systems, für jede Partition (Version 1: ablehnen).
+app.on('select-client-certificate', (e, _wc, _url, _liste, callback) => {
+  e.preventDefault();
+  callback();
+});
+
+app.on('second-instance', () => {
+  // Während des Starts öffnet whenReady das Fenster selbst; ein zweites wäre doppelt.
+  if (!bereit) return;
+  if (!ui || ui.isDestroyed()) {
+    fensterOeffnen();
+    return;
+  }
+  if (unsichtbarModus()) return;
+  if (ui.isMinimized()) ui.restore();
+  ui.show();
+  ui.focus();
+});
+if (process.env.KB_TESTSEED === '1' && app.isPackaged === false && process.env.KB_TEST_DOWNLOADS) {
+  app.setPath('downloads', process.env.KB_TEST_DOWNLOADS);
+}
+
+if (unsichtbarModus() && process.platform === 'darwin') {
+  // Kein Dock-Symbol, keine Aktivierung der App während E2E.
+  app.setActivationPolicy('accessory');
+}
+
+/** F12 oder Cmd+Opt+I (macOS) bzw. Ctrl+Shift+I (sonst). */
+function devtoolsKuerzel(input: Electron.Input): boolean {
+  const k = input.key.toLowerCase();
+  if (k === 'f12') return !input.control && !input.meta && !input.alt && !input.shift;
+  if (k !== 'i') return false;
+  return process.platform === 'darwin'
+    ? input.meta && input.alt && !input.control && !input.shift
+    : input.control && input.shift && !input.alt && !input.meta;
+}
+
+// Tastenkürzel Seitenleiste (CmdOrCtrl+Shift+S): auch wenn eine Seitenansicht den Fokus hat.
+app.on('web-contents-created', (_e, wc) => {
+  wc.on('before-input-event', (ev, input) => {
+    if (input.type === 'keyDown' && devtoolsKuerzel(input) && tabManager) {
+      ev.preventDefault();
+      const ziel = tabManager.devtoolsZiel(wc, ui && !ui.isDestroyed() ? ui.webContents : null);
+      if (ziel) {
+        if (ziel.isDevToolsOpened()) ziel.closeDevTools();
+        else ziel.openDevTools({ mode: 'detach' });
+      }
+      return;
+    }
+    const mod = process.platform === 'darwin' ? input.meta : input.control;
+    if (input.type === 'keyDown' && mod && input.shift && !input.alt && input.key.toLowerCase() === 's') {
+      ev.preventDefault();
+      if (tabManager) befehlAusfuehren({ art: 'seitenleisteUmschalten' });
+    }
+  });
+});
+
+app.on('before-quit', (e) => {
+  // Eine abgewiesene zweite Instanz darf weder Zustand noch Cookie-Sicherung anfassen.
+  if (!einzigeInstanz || beendet) return;
+  beendet = true;
+  schlafTimerStoppen();
+  e.preventDefault();
+  void abschliessen().finally(() => app.quit());
+});
+
+app.whenReady().then(async () => {
+  if (!einzigeInstanz) return;
+  googleFreiNachStart();
+  speicher = new ZustandsSpeicher(path.join(app.getPath('userData'), 'zustand.bin'), safeStorageVerschluesselung());
+  const geladen = await speicher.laden();
+  zustand = geladen.zustand;
+  ladeHinweis = geladen.hinweis;
+  // Vor jeder Sitzung: Ordner gelöschter Anwender entfernen (sonst hielte Chromium sie offen).
+  const erledigt = await ausstehendeEntfernen(app.getPath('userData'), zustand.ausstehendeLoeschungen);
+  if (erledigt.length > 0) {
+    zustand = loeschungenErledigt(zustand, erledigt);
+    await speicher.speichern(zustand).catch(() => console.error('Zustand konnte nach dem Löschen nicht gespeichert werden.'));
+  }
+  // Sitzungs-Cookies zurück, bevor ein Tab lädt (Chromium behält Cookies ohne Ablaufdatum nicht über den Neustart).
+  await cookiesEntfernen(safeStorageVerschluesselung(), cookieDatei(), [...erledigt, ...zustand.ausstehendeLoeschungen]);
+  // Nicht normal geladener Zustand (leer, beiseitegelegt, gesperrt): die Sicherung darf nie schrumpfen.
+  cookieSchonung = schonungNachStart(
+    await cookiesWiederherstellen(safeStorageVerschluesselung(), cookieDatei(), anwenderPartitionen()),
+    ladeHinweis === null,
+  );
+  ipcRegistrieren(() => ui?.webContents ?? null, befehlAusfuehren);
+  fensterOeffnen();
+  bereit = true;
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) fensterOeffnen();
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') app.quit();
+});

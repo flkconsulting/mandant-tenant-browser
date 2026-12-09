@@ -1,0 +1,254 @@
+import { BrowserWindow, WebContentsView, type BaseWindow, type Rectangle, type WebContents } from 'electron';
+import path from 'node:path';
+import { popupTitel } from './popup';
+import { sitzungFuer } from './sitzung';
+import { unsichtbarModus } from './unsichtbar';
+
+export type TabEreignis =
+  | { art: 'titel' | 'url' | 'hinweis'; tabId: string; wert: string }
+  | { art: 'neuerTab'; ursprungTabId: string; url: string };
+
+type Eintrag = { partition: string; url: string; view: WebContentsView | null };
+
+const erlaubtesSchema = /^https?:$/;
+
+/** Eingabe → Adresse; null, wenn keine Adresse (kein Punkt, Leerzeichen oder fremdes Schema). */
+export function adresseAus(eingabe: string): string | null {
+  const text = eingabe.trim();
+  if (!text) return null;
+  const mitSchema = /^[a-z][a-z0-9+.-]*:\/\//i.test(text);
+  if (!mitSchema && (/\s/.test(text) || !text.includes('.'))) return null;
+  try {
+    const url = new URL(mitSchema ? text : `https://${text}`);
+    return erlaubtesSchema.test(url.protocol) ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export class TabManager {
+  private readonly tabs = new Map<string, Eintrag>();
+  private readonly popupFenster: BrowserWindow[] = [];
+  private readonly popupTab = new Map<BrowserWindow, string>();
+  private bereich: Rectangle = { x: 0, y: 0, width: 800, height: 600 };
+  private aktiv: string | null = null;
+
+  constructor(
+    private readonly fenster: BaseWindow,
+    private readonly ereignis: (e: TabEreignis) => void,
+    /** Präfix des Fenstertitels (Kunde · Anwender-Kürzel) und Kundenfarbe für Pop-ups eines Tabs. */
+    private readonly popupStil: (tabId: string) => { praefix: string; farbe: string } | null = () => null,
+  ) {
+    // Electron zerstört Kind-Ansichten beim Schließen des Fensters nicht selbst.
+    fenster.once('closed', () => this.alleSchliessen());
+  }
+
+  private alleSchliessen(): void {
+    for (const eintrag of this.tabs.values()) {
+      const view = eintrag.view;
+      if (view && !view.webContents.isDestroyed()) view.webContents.close();
+      eintrag.view = null;
+    }
+    this.tabs.clear();
+    this.aktiv = null;
+    for (const f of this.popupFenster.splice(0)) if (!f.isDestroyed()) f.destroy();
+  }
+
+  oeffnen(tabId: string, partition: string, url: string): void {
+    let eintrag = this.tabs.get(tabId);
+    if (eintrag?.view) return;
+    eintrag = eintrag ?? { partition, url, view: null };
+    eintrag.url = url;
+    const view = new WebContentsView({
+      webPreferences: {
+        session: sitzungFuer(eintrag.partition),
+        preload: path.join(__dirname, 'tab-preload.js'),
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+        nodeIntegrationInSubFrames: true,
+        backgroundThrottling: !unsichtbarModus(),
+      },
+    });
+    eintrag.view = view;
+    this.tabs.set(tabId, eintrag);
+    view.setVisible(false);
+    this.fenster.contentView.addChildView(view);
+    this.verbinden(tabId, view.webContents);
+    void view.webContents.loadURL(url).catch(() => {
+      // Ladefehler zeigt die Seite selbst an; nichts loggen (URL kann Query enthalten).
+    });
+    this.anordnen();
+  }
+
+  zeigen(tabId: string | null): void {
+    this.aktiv = tabId;
+    this.anordnen();
+  }
+
+  seitenBereich(b: Rectangle): void {
+    this.bereich = b;
+    this.anordnen();
+  }
+
+  navigieren(tabId: string, eingabe: string): void {
+    const wc = this.contents(tabId);
+    if (!wc) return;
+    const adresse = adresseAus(eingabe);
+    if (!adresse) {
+      this.ereignis({ art: 'hinweis', tabId, wert: 'Keine Adresse' });
+      return;
+    }
+    void wc.loadURL(adresse).catch(() => undefined);
+  }
+
+  zurueck(tabId: string): void {
+    this.contents(tabId)?.navigationHistory.goBack();
+  }
+
+  vor(tabId: string): void {
+    this.contents(tabId)?.navigationHistory.goForward();
+  }
+
+  neuLaden(tabId: string): void {
+    this.contents(tabId)?.reload();
+  }
+
+  /** View zerstören; Partition und letzte Adresse bleiben für späteres Fortsetzen. */
+  entladen(tabId: string): void {
+    const eintrag = this.tabs.get(tabId);
+    if (!eintrag?.view) return;
+    this.abbauen(eintrag.view);
+    eintrag.view = null;
+    this.popupsSchliessen(tabId);
+    if (this.aktiv === tabId) this.aktiv = null;
+  }
+
+  schliessen(tabId: string): void {
+    this.entladen(tabId);
+    this.tabs.delete(tabId);
+    if (this.aktiv === tabId) this.aktiv = null;
+  }
+
+  istGeladen(tabId: string): boolean {
+    return this.tabs.get(tabId)?.view != null;
+  }
+
+  /** Zugriff für Tests und Folgeaufgaben (Ruhen, Downloads). */
+  contents(tabId: string): WebContents | null {
+    return this.tabs.get(tabId)?.view?.webContents ?? null;
+  }
+
+  /** Lage der Seitenansicht (für Tests). */
+  lage(tabId: string): Rectangle | null {
+    const v = this.tabs.get(tabId)?.view;
+    return v && !v.webContents.isDestroyed() ? v.getBounds() : null;
+  }
+
+  /**
+   * Ziel der DevTools-Taste: Ansicht des sichtbaren Tabs oder Pop-up eines Tabs → deren WebContents; Oberfläche → aktiver Tab;
+   * alles andere (DevTools-Fenster, unbekannt, kein aktiver Tab) → null.
+   */
+  devtoolsZiel(quelle: WebContents, oberflaeche: WebContents | null): WebContents | null {
+    if (quelle.isDestroyed()) return null;
+    for (const [id, eintrag] of this.tabs) if (id === this.aktiv && eintrag.view?.webContents === quelle) return quelle;
+    for (const f of this.popupTab.keys()) if (!f.isDestroyed() && f.webContents === quelle) return quelle;
+    if (oberflaeche && quelle === oberflaeche && this.aktiv) {
+      const wc = this.contents(this.aktiv);
+      return wc && !wc.isDestroyed() ? wc : null;
+    }
+    return null;
+  }
+
+  popups(): WebContents[] {
+    return this.popupFenster.filter((f) => !f.isDestroyed()).map((f) => f.webContents);
+  }
+
+  private popupsSchliessen(tabId: string): void {
+    for (const [f, t] of [...this.popupTab]) {
+      if (t !== tabId) continue;
+      this.popupTab.delete(f);
+      if (!f.isDestroyed()) f.destroy();
+    }
+  }
+
+  private abbauen(view: WebContentsView): void {
+    this.fenster.contentView.removeChildView(view);
+    if (!view.webContents.isDestroyed()) view.webContents.close();
+  }
+
+  private anordnen(): void {
+    for (const [id, eintrag] of this.tabs) {
+      if (!eintrag.view) continue;
+      const sichtbar = id === this.aktiv;
+      eintrag.view.setVisible(sichtbar);
+      if (sichtbar) eintrag.view.setBounds(this.bereich);
+    }
+  }
+
+  private verbinden(tabId: string, wc: WebContents): void {
+    wc.on('page-title-updated', (_e, titel) => this.ereignis({ art: 'titel', tabId, wert: titel }));
+    wc.on('did-navigate', (_e, url) => this.merken(tabId, url));
+    wc.on('did-navigate-in-page', (_e, url, hauptFrame) => {
+      if (hauptFrame) this.merken(tabId, url);
+    });
+    this.fensterBehandlung(tabId, wc);
+  }
+
+  private merken(tabId: string, url: string): void {
+    const eintrag = this.tabs.get(tabId);
+    if (eintrag) eintrag.url = url;
+    this.ereignis({ art: 'url', tabId, wert: url });
+  }
+
+  private fensterBehandlung(tabId: string, wc: WebContents): void {
+    wc.setWindowOpenHandler((details) => {
+      let schemaOk = false;
+      try {
+        schemaOk = erlaubtesSchema.test(new URL(details.url).protocol) || details.url === 'about:blank';
+      } catch {
+        schemaOk = false;
+      }
+      if (!schemaOk) return { action: 'deny' };
+      if (details.features) {
+        // Pop-up (z. B. MFA): eigenes Fenster, gleiche Partition, Opener bleibt erhalten.
+        const stil = this.popupStil(tabId);
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: {
+            show: !unsichtbarModus(),
+            ...(stil ? { backgroundColor: stil.farbe, title: stil.praefix } : {}),
+            webPreferences: {
+              preload: path.join(__dirname, 'tab-preload.js'),
+              contextIsolation: true,
+              sandbox: true,
+              nodeIntegration: false,
+              nodeIntegrationInSubFrames: true,
+            },
+          },
+        };
+      }
+      this.ereignis({ art: 'neuerTab', ursprungTabId: tabId, url: details.url });
+      return { action: 'deny' };
+    });
+    wc.on('did-create-window', (fenster) => {
+      this.popupFenster.push(fenster);
+      this.popupTab.set(fenster, tabId);
+      const stil = this.popupStil(tabId);
+      if (stil) {
+        // Der Kunde bleibt im Titel erkennbar; die Seite setzt nur den Rest.
+        fenster.setTitle(stil.praefix);
+        fenster.webContents.on('page-title-updated', (e, titel) => {
+          e.preventDefault();
+          if (!fenster.isDestroyed()) fenster.setTitle(popupTitel(stil.praefix, titel));
+        });
+      }
+      fenster.on('closed', () => {
+        this.popupTab.delete(fenster);
+        const i = this.popupFenster.indexOf(fenster);
+        if (i >= 0) this.popupFenster.splice(i, 1);
+      });
+      this.fensterBehandlung(tabId, fenster.webContents);
+    });
+  }
+}
