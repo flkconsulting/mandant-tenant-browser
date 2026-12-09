@@ -8,6 +8,8 @@ files:
 directories:
   output: out
 asar: true
+# Kein Auto-Update: keine app-update.yml im Paket.
+publish: null
 # Fuses setzen (Cookie-Verschlüsselung u. a.), bevor signiert wird.
 afterPack: scripts/fuses.mjs
 # Kein Auto-Update, keine protocols, kein Standardbrowser-Eintrag.
