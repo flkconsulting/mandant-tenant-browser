@@ -1,7 +1,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-/** Lokaler Testserver auf 127.0.0.1: /setze?w=X setzt Cookie t=X, /zeige gibt das Cookie aus. */
+/** Lokaler Testserver auf 127.0.0.1: /setze?w=X setzt Cookie t=X, /sitzung?w=X setzt Sitzungs-Cookie s=X, /zeige gibt das Cookie aus. */
 export async function starteTestserver(): Promise<{ basis: string; stop: () => Promise<void> }> {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
@@ -10,6 +10,12 @@ export async function starteTestserver(): Promise<{ basis: string; stop: () => P
       const wert = encodeURIComponent(url.searchParams.get('w') ?? '');
       res.setHeader('Set-Cookie', `t=${wert}; Max-Age=3600; Path=/`);
       res.end('<html><body>gesetzt</body></html>');
+      return;
+    }
+    if (url.pathname === '/sitzung') {
+      const wert = encodeURIComponent(url.searchParams.get('w') ?? '');
+      res.setHeader('Set-Cookie', `s=${wert}; Path=/`);
+      res.end('<html><body>sitzung gesetzt</body></html>');
       return;
     }
     if (url.pathname === '/zeige') {

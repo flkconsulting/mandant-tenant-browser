@@ -22,6 +22,7 @@ import { ausstehendeEntfernen, sofortLeeren } from './loeschen';
 import { partitionFuer, wegwerfPartition } from './partition';
 import { zuSchlafen } from './schlaf';
 import { sitzungenSpuelen, sitzungFuer } from './sitzung';
+import { sichern as cookiesSichern, wiederherstellen as cookiesWiederherstellen } from './sitzungscookies';
 import { safeStorageVerschluesselung, ZustandsSpeicher } from './store';
 import { adresseAus, TabManager, type TabEreignis } from './tabs';
 import { unsichtbarModus } from './unsichtbar';
@@ -521,10 +522,24 @@ function fensterOeffnen(): void {
   aenderung(false);
 }
 
+const cookieDatei = () => path.join(app.getPath('userData'), 'sitzungscookies.bin');
+
+/** Anwender-Partitionen des aktuellen Zustands, ohne zur Löschung vorgemerkte (nie Wegwerf-Partitionen). */
+function anwenderPartitionen(): string[] {
+  const weg = new Set(zustand.ausstehendeLoeschungen);
+  return zustand.kunden.flatMap((k) => k.anwender.map((a) => partitionFuer(k.id, a.id))).filter((p) => !weg.has(p));
+}
+
 /** Zustand sichern und Sitzungsdaten auf die Platte schreiben, bevor die App endet. */
 async function abschliessen(): Promise<void> {
   try {
-    await Promise.race([loeschLauf.then(() => speicher?.leeren()), new Promise<void>((r) => setTimeout(r, 4000))]);
+    await Promise.race([
+      loeschLauf.then(async () => {
+        await cookiesSichern(anwenderPartitionen(), safeStorageVerschluesselung(), cookieDatei());
+        await speicher?.leeren();
+      }),
+      new Promise<void>((r) => setTimeout(r, 4000)),
+    ]);
   } catch {
     console.error('Zustand konnte beim Beenden nicht gespeichert werden.');
   }
@@ -566,6 +581,8 @@ app.whenReady().then(async () => {
     zustand = loeschungenErledigt(zustand, erledigt);
     await speicher.speichern(zustand).catch(() => console.error('Zustand konnte nach dem Löschen nicht gespeichert werden.'));
   }
+  // Sitzungs-Cookies zurück, bevor ein Tab lädt (Chromium behält Cookies ohne Ablaufdatum nicht über den Neustart).
+  await cookiesWiederherstellen(safeStorageVerschluesselung(), cookieDatei(), anwenderPartitionen());
   ipcRegistrieren(() => ui?.webContents ?? null, befehlAusfuehren);
   fensterOeffnen();
   app.on('activate', () => {
