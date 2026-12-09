@@ -603,7 +603,7 @@ app.whenReady().then(async () => {
     await speicher.speichern(zustand).catch(() => console.error('Zustand konnte nach dem Löschen nicht gespeichert werden.'));
   }
   // Sitzungs-Cookies zurück, bevor ein Tab lädt (Chromium behält Cookies ohne Ablaufdatum nicht über den Neustart).
-  await cookiesEntfernen(safeStorageVerschluesselung(), cookieDatei(), zustand.ausstehendeLoeschungen);
+  await cookiesEntfernen(safeStorageVerschluesselung(), cookieDatei(), [...erledigt, ...zustand.ausstehendeLoeschungen]);
   cookieSchonung = await cookiesWiederherstellen(safeStorageVerschluesselung(), cookieDatei(), anwenderPartitionen());
   ipcRegistrieren(() => ui?.webContents ?? null, befehlAusfuehren);
   fensterOeffnen();

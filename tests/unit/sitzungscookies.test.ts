@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -95,6 +95,7 @@ describe('sitzungscookies', () => {
     await writeFile(datei, 'kaputt');
     await expect(wiederherstellen(fake, datei, [P1], z.zugriff)).resolves.toMatchObject({ alles: true });
 
+    await rm(datei);
     const { zugriff } = attrappe({ [P1]: [sitzung({ name: 'a' }), sitzung({ name: 'b' })] });
     await sichern([P1], fake, datei, zugriff);
     const gesetzt: string[] = [];
@@ -161,5 +162,47 @@ describe('sitzungscookies', () => {
     expect(text).toContain(P2);
     await expect(partitionenEntfernen(fake, datei, [P2])).resolves.toBeUndefined();
     expect((await fake.entschluesseln(await readFile(datei))).text).not.toContain(P2);
+  });
+
+  it('Schonung: frische Live-Cookies gewinnen gegen den alten Eintrag', async () => {
+    const datei = await tmpDatei();
+    await sichern([P1], fake, datei, attrappe({ [P1]: [sitzung({ name: 'alt' })] }).zugriff);
+    await sichern([P1], fake, datei, attrappe({ [P1]: [sitzung({ name: 'neu' })] }).zugriff, { alles: false, partitionen: [P1] });
+    const z = attrappe({});
+    await wiederherstellen(fake, datei, [P1], z.zugriff);
+    expect(z.gesetzt[P1]?.map((c) => c.name)).toEqual(['neu']);
+  });
+
+  it('Schonung: leerer Live-Stand lässt den alten Eintrag stehen (auch bei get-Fehler)', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const datei = await tmpDatei();
+    await sichern([P1], fake, datei, attrappe({ [P1]: [sitzung({ name: 'alt' })] }).zugriff);
+    await sichern([P1], fake, datei, attrappe({ [P1]: [] }).zugriff, { alles: false, partitionen: [P1] });
+    const z = attrappe({});
+    await wiederherstellen(fake, datei, [P1], z.zugriff);
+    expect(z.gesetzt[P1]?.map((c) => c.name)).toEqual(['alt']);
+    err.mockRestore();
+  });
+
+  it('Cookie mit ungültiger Form wird verworfen und löst keine Schonung aus', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const datei = await tmpDatei();
+    await sichern([P1], fake, datei, attrappe({ [P1]: [sitzung({ name: 'gut' }), sitzung({ name: 'schlecht', domain: '' })] }).zugriff);
+    const z = attrappe({});
+    const r = await wiederherstellen(fake, datei, [P1], z.zugriff);
+    expect(r).toEqual({ alles: false, partitionen: [] });
+    expect(z.gesetzt[P1]?.map((c) => c.name)).toEqual(['gut']);
+    err.mockRestore();
+  });
+
+  it('sichern überschreibt eine beim Beenden unlesbare Datei nicht', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const datei = await tmpDatei();
+    await sichern([P1], fake, datei, attrappe({ [P1]: [sitzung()] }).zugriff);
+    const vorher = await readFile(datei);
+    const schlecht: Verschluesselung = { ...fake, entschluesseln: async () => { throw new Error('x'); } };
+    await sichern([P1], schlecht, datei, attrappe({ [P1]: [sitzung({ name: 'neu' })] }).zugriff);
+    expect((await readFile(datei)).equals(vorher)).toBe(true);
+    err.mockRestore();
   });
 });

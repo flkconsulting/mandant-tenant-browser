@@ -125,19 +125,21 @@ export async function sichern(
       return;
     }
     const bisher = await lesen(v, datei);
+    if (bisher.art === 'fehler') {
+      console.error('Sitzungs-Cookies nicht gesichert: vorhandene Datei nicht lesbar und bleibt unverändert.');
+      return;
+    }
     const alt = bisher.art === 'ok' ? bisher.inhalt.partitionen : {};
     const behalten = new Set(schonung.partitionen);
     const inhalt: Datei = { version: 1, partitionen: {} };
     for (const p of partitionen) {
       if (!istAnwenderPartition(p)) continue;
       const frueher = alt[p];
-      if (behalten.has(p)) {
-        if (Array.isArray(frueher)) inhalt.partitionen[p] = frueher;
-        continue;
-      }
+      const schonen = behalten.has(p);
+      let live: GesicherterCookie[] | null = null;
       try {
         const alle = await zugriff(p).get({});
-        inhalt.partitionen[p] = alle
+        live = alle
           .filter((c) => c.expirationDate === undefined)
           .map((c) => ({
             name: c.name,
@@ -151,8 +153,10 @@ export async function sichern(
           }));
       } catch {
         console.error('Sitzungs-Cookies einer Partition konnten nicht gelesen werden; bisheriger Stand bleibt.');
-        if (Array.isArray(frueher)) inhalt.partitionen[p] = frueher;
       }
+      // Der Live-Stand gewinnt, sobald er Sitzungs-Cookies hat; der alte Eintrag bleibt nur, wenn live nichts liefert.
+      if (live !== null && (live.length > 0 || !schonen)) inhalt.partitionen[p] = live;
+      else if (Array.isArray(frueher)) inhalt.partitionen[p] = frueher;
     }
     await schreiben(v, datei, inhalt);
   } catch {
@@ -201,8 +205,8 @@ export async function wiederherstellen(
     }
     for (const c of liste) {
       if (!istCookie(c)) {
+        // Nie wiederherstellbar: zählt als Fehler im Protokoll, schont die Partition aber nicht.
         fehler++;
-        if (!schlecht.includes(p)) schlecht.push(p);
         continue;
       }
       try {
