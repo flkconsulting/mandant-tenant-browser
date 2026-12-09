@@ -99,6 +99,17 @@ dialog .btns button.pri{background:var(--c);border-color:var(--c);color:#fff;fon
 .A .chip.u.w b{background:none;color:#555;border:1px dashed #777}
 .A .url{color:#4b5260;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .A .omni.off .url{color:#8a919c}
+.A.folded{grid-template-columns:56px 1fr}
+.A .sh{display:flex;align-items:center;justify-content:space-between}
+.A .sh h4{padding-bottom:2px}
+.A .fold{width:26px;height:26px;border-radius:6px;color:#4b5260;font-size:16px;line-height:1}
+.A .fold:hover{background:#e0e3e8}
+.A .side.slim{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0}
+.A .ctile{width:36px;height:36px;border-radius:8px;background:var(--c);color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;flex:none}
+.A .ctile:hover{filter:brightness(1.08)}
+.A .ctile.on{box-shadow:0 0 0 2px #f3f4f6,0 0 0 4px var(--c)}
+.A .ctile.rest{background:transparent;border:2px dashed var(--c);color:var(--c);opacity:.75}
+.A .mdiv{width:28px;border-top:1px solid #d7dae0;margin:2px 0}
 
 /* ===== B: Kundenleiste, Tab-Gruppen ===== */
 .B{display:grid;grid-template-columns:78px 1fr;font:13px/1.35 "Avenir Next","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#e4e7ec;background:#15181d}
@@ -231,7 +242,7 @@ function mk(name,short,color,tenant,users,tabs,rest){
   c.panes=c.users.slice(0,2).map(u=>u.id);
   return c;
 }
-const S={cur:'contoso',c:{
+const S={cur:'contoso',fold:false,c:{
   contoso:mk('Contoso','CO','#1b64d1','contoso.onmicrosoft.com',[['ad','Admin','AD'],['tm','Testbenutzer Meier','TM'],['hd','Helpdesk','HD']],[
     ['ad','Microsoft 365 Admin Center','admin.microsoft.com/#/users'],['ad','Microsoft Entra Admin Center','entra.microsoft.com/#home'],
     ['tm','Meine Apps','myapps.microsoft.com'],['tm','Outlook','outlook.office.com/mail'],
@@ -318,13 +329,16 @@ function vA(){
       h+=`<div class="urow add" data-a="adduser" data-k="${kk}"><span class="ab" style="background:#fff;color:#444;border:1px solid #bbb">+</span><span class="un">Anwender anlegen</span></div>`}
     return h+'</div>'};
   const act=keys.filter(x=>!S.c[x].rest),res=keys.filter(x=>S.c[x].rest);
-  const side=`<aside class="side"><h4>Kunden und Anwender</h4>${act.map(crow).join('')}${res.length?`<div class="restsec"><h4>Ruhende Kunden</h4>${res.map(crow).join('')}</div>`:''}</aside>`;
+  const ctile=kk=>{const d=S.c[kk];return `<button class="ctile ${kk===k?'on':''} ${d.rest?'rest':''}" style="--c:${d.color}" data-a="cust" data-k="${kk}" title="${esc(d.name)}${d.rest?' (ruht)':''}" aria-label="${esc(d.name)}${d.rest?' (ruht)':''}">${d.short}</button>`};
+  const side=S.fold
+    ?`<aside class="side slim"><button class="fold" data-a="fold" title="Seitenleiste ausklappen" aria-label="Seitenleiste ausklappen" aria-expanded="false">»</button>${act.map(ctile).join('')}${res.length?`<div class="mdiv"></div>${res.map(ctile).join('')}`:''}</aside>`
+    :`<aside class="side"><div class="sh"><h4>Kunden und Anwender</h4><button class="fold" data-a="fold" title="Seitenleiste einklappen" aria-label="Seitenleiste einklappen" aria-expanded="true">«</button></div>${act.map(crow).join('')}${res.length?`<div class="restsec"><h4>Ruhende Kunden</h4>${res.map(crow).join('')}</div>`:''}</aside>`;
   const tabs=c.tabs.map(x=>{const u=U(c,x.u);return `<div class="tab ${x.id===c.active?'on':''} ${x.u==='w'?'w':''} ${c.rest?'off':''}" style="--c:${c.color}" data-a="tab" data-id="${x.id}" title="${esc(x.title)} (${esc(u.name)})"><span class="ab">${u.abbr}</span><span class="tt">${esc(x.title)}</span>${c.rest?'':`<button class="x" data-a="close" data-id="${x.id}" aria-label="Tab schließen">×</button>`}</div>`}).join('');
   let bar;
   if(c.rest)bar=`<div class="omni off"><span class="chip k">${esc(c.name)}</span><span class="url">Kunde ruht. Zum Laden fortsetzen.</span></div>`;
   else if(t){const u=U(c,t.u);bar=`<div class="omni"><span class="chip k">${esc(c.name)}</span><span class="chip u ${t.u==='w'?'w':''}"><b>${u.abbr}</b>${t.u==='w'?'Wegwerf':esc(u.name)}</span><span class="url">${esc(t.url)}</span></div>`}
   else bar=`<div class="omni off"><span class="chip k">${esc(c.name)}</span><span class="url">Kein Tab geöffnet</span></div>`;
-  return `<div class="A" style="--c:${c.color}">${side}<div class="main"><div class="tabbar">${tabs}${c.rest?'':'<button class="plus" data-a="newmenu" aria-label="Neuer Tab" title="Neuer Tab">+</button>'}</div><div class="toolbar"><span class="nav">‹ › ↻</span>${bar}</div>${c.rest?restPanel(k,c):page(c,t)}</div></div>`;
+  return `<div class="A ${S.fold?'folded':''}" style="--c:${c.color}">${side}<div class="main"><div class="tabbar">${tabs}${c.rest?'':'<button class="plus" data-a="newmenu" aria-label="Neuer Tab" title="Neuer Tab">+</button>'}</div><div class="toolbar"><span class="nav">‹ › ↻</span>${bar}</div>${c.rest?restPanel(k,c):page(c,t)}</div></div>`;
 }
 
 /* ---------- B ---------- */
@@ -384,6 +398,7 @@ document.addEventListener('click',e=>{
   if(d.k&&S.c[d.k])S.cur=d.k;
   const c=cu();
   if(a==='cust'){}
+  else if(a==='fold')S.fold=!S.fold;
   else if(a==='rest')toggleRest(d.k||S.cur);
   else if(a==='usr'){const at=actTab(c,d.u);if(at)selectTab(c,at.id);else addTab(c,d.u);ensurePane(c,d.u)}
   else if(a==='tab'){if(!c.rest)selectTab(c,d.id)}

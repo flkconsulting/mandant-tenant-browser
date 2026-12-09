@@ -123,13 +123,17 @@ Ob Anmeldungen nach dem Ruhen noch gültig sind, entscheidet der Microsoft-Diens
 
 Entwürfe: `docs/superpowers/specs/2026-12-09-kunden-browser-entwuerfe/`
 
-Approved draft: docs/superpowers/specs/2026-12-09-kunden-browser-entwuerfe/hauptfenster.html#B
+Approved draft: docs/superpowers/specs/2026-12-09-kunden-browser-entwuerfe/hauptfenster.html#A
 
-Frank hat am 09.12.2026 Variante B gewählt (Kundenleiste links, Anwender als farbige Tab-Gruppen, Farbband mit Kundenname und Schaltern). Die Varianten A und C bleiben in der Datei nur zum Vergleich.
+Frank hat am 09.12.2026 Variante A gewählt: links eine Seitenleiste mit dem Baum Kunde → Anwender, oben die Tabs des gewählten Kunden. Die Varianten B und C bleiben in der Datei nur zum Vergleich.
 
-Offen für die Umsetzung von B:
-- **Volle Tab-Leiste:** Bei drei Anwendern und einem Wegwerf-Tab ist die Leiste schon bei 1440 px breiter als das Fenster. Im Entwurf scrollt sie waagerecht. Wie volle Gruppen dargestellt werden (Scrollen, Gruppe einklappen, schmalere Tabs), entscheidet der Umsetzer; kein Tab darf unsichtbar abgeschnitten werden (Annahme Claude).
-- **Ruhen:** Der Schalter im Farbband gilt für den gewählten Kunden. Ob die Kundenleiste zusätzlich ein Kontextmenü „Ruhen/Fortsetzen“ bekommt, entscheidet der Umsetzer (Annahme Claude).
+Vorgabe von Frank für A:
+- **Die Seitenleiste ist einklappbar.** Ein Schalter oben in der Leiste klappt sie ein und wieder aus.
+
+Annahmen (Claude) zum Einklappen, im Entwurf so umgesetzt:
+- Eingeklappt bleibt eine schmale Leiste (56 statt 276 px). Sie zeigt das Kürzel jedes Kunden in seiner Farbe; ruhende Kunden stehen gestrichelt unter einem Trennstrich. Ein Klick wechselt den Kunden, so bleibt der Verwechslungsschutz auch eingeklappt erhalten.
+- Anwender, Ruhen und „Anwender anlegen“ gibt es nur in der ausgeklappten Leiste. Neue Tabs für einen Anwender öffnet eingeklappt das +-Menü der Tab-Leiste.
+- Der Zustand (ein- oder ausgeklappt) bleibt über einen Neustart erhalten (Abschnitt 7). Ein Tastenkürzel dafür legt der Umsetzer fest.
 
 Von Frank angenommene Vorgaben für die Oberfläche:
 - Farbe je Kunde.
