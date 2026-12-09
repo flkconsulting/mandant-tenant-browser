@@ -7,6 +7,26 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div id="root"></div>
+  <dialog id="dlg-kunde"><form method="dialog">
+    <h3>Kunde anlegen</h3>
+    <div class="row"><label>Name<input name="name" required autocomplete="off" placeholder="z. B. Contoso"></label><label>Kürzel<input name="kuerzel" maxlength="3" required autocomplete="off"></label></div>
+    <label>Farbe<input name="farbe" type="color" value="#1b64d1"></label>
+    <p class="hint">Der Kunde bekommt einen eigenen, streng getrennten Bereich. Das Kürzel erscheint in der schmalen Seitenleiste.</p>
+    <div class="btns"><button type="button" data-x>Abbrechen</button><button class="pri" type="submit">Kunde anlegen</button></div>
+  </form></dialog>
+  <dialog id="dlg-anwender"><form method="dialog">
+    <h3>Anwender anlegen</h3>
+    <div class="row"><label>Name<input name="name" required autocomplete="off" placeholder="z. B. Testbenutzer Weber"></label><label>Kürzel<input name="kuerzel" maxlength="3" required autocomplete="off"></label></div>
+    <label>Start-Adresse (optional)<input name="url" autocomplete="off" placeholder="admin.microsoft.com"></label>
+    <p class="hint">Der Anwender bekommt eigene Anmeldung, Cookies und Cache. Er sieht nichts von anderen Anwendern.</p>
+    <div class="btns"><button type="button" data-x>Abbrechen</button><button class="pri" type="submit">Anwender anlegen</button></div>
+  </form></dialog>
+  <dialog id="dlg-loeschen"><form method="dialog">
+    <h3>Löschen bestätigen</h3>
+    <p class="txt"></p>
+    <div class="btns"><button type="button" data-x>Abbrechen</button><button class="gef" type="submit">Löschen</button></div>
+  </form></dialog>
   <script src="renderer.js"></script>
 </body>
 </html>

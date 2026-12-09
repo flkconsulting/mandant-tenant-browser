@@ -1,0 +1,352 @@
+import type { Befehl, KbApi, OberflaechenStand } from '../shared/api';
+import type { Kunde, Tab } from '../shared/model';
+import { anwenderDialog, kundeDialog, loeschenDialog } from './dialoge';
+
+declare global {
+  interface Window {
+    kb: KbApi;
+  }
+}
+
+const FARBEN = ['#1b64d1', '#c4461a', '#17855a', '#7e3fc6', '#b8860b', '#0e7c86'];
+
+let stand: OberflaechenStand | null = null;
+let ueberlagert = 0;
+let hinweisWeg: string | null = null;
+let letzterBereich = '';
+let beobachter: ResizeObserver | null = null;
+let seite: HTMLElement | null = null;
+
+const senden = (b: Befehl): void => {
+  void window.kb.senden(b);
+};
+
+/** Element bauen; Texte nur über textContent, nie über innerHTML. */
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  klasse = '',
+  text?: string,
+  kinder: (HTMLElement | null)[] = [],
+): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  if (klasse) e.className = klasse;
+  if (text !== undefined) e.textContent = text;
+  for (const k of kinder) if (k) e.appendChild(k);
+  return e;
+}
+
+function knopf(klasse: string, text: string, label: string, aktion: () => void): HTMLButtonElement {
+  const b = el('button', klasse, text);
+  b.type = 'button';
+  b.title = label;
+  b.setAttribute('aria-label', label);
+  b.onclick = (ev) => {
+    ev.stopPropagation();
+    aktion();
+  };
+  return b;
+}
+
+/** Die native Seitenansicht liegt über der Oberfläche: bei offenem Dialog oder Menü Fläche leer melden. */
+function ueberlagerung(offen: boolean): void {
+  ueberlagert = Math.max(0, ueberlagert + (offen ? 1 : -1));
+  bereichMelden();
+}
+
+function bereichMelden(): void {
+  let r = { x: 0, y: 0, width: 0, height: 0 };
+  if (seite && !ueberlagert) {
+    const b = seite.getBoundingClientRect();
+    r = { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) };
+  }
+  const schluessel = `${r.x},${r.y},${r.width},${r.height}`;
+  if (schluessel === letzterBereich) return;
+  letzterBereich = schluessel;
+  senden({ art: 'seitenBereich', ...r });
+}
+
+const tabsVon = (s: OberflaechenStand, k: Kunde): Tab[] => s.tabs.filter((t) => k.anwender.some((a) => a.id === t.anwenderId));
+const wegwerfVon = (s: OberflaechenStand, k: Kunde) => s.wegwerfTabs.filter((t) => t.kundeId === k.id);
+
+function neuesFarbe(s: OberflaechenStand): string {
+  return FARBEN[s.kunden.length % FARBEN.length];
+}
+
+function menuZeigen(anker: HTMLElement, eintraege: ({ ab: string; label: string; fn: () => void } | '-')[]): void {
+  document.querySelectorAll('.menu').forEach((m) => m.remove());
+  const m = el('div', 'menu');
+  for (const e of eintraege) {
+    if (e === '-') {
+      m.appendChild(el('hr'));
+      continue;
+    }
+    const b = el('button', '', undefined, [el('span', 'ab2', e.ab), el('span', '', e.label)]);
+    b.type = 'button';
+    b.onclick = () => {
+      schliessen();
+      e.fn();
+    };
+    m.appendChild(b);
+  }
+  const schliessen = (): void => {
+    m.remove();
+    document.removeEventListener('click', aussen, true);
+    ueberlagerung(false);
+  };
+  const aussen = (ev: MouseEvent): void => {
+    if (!m.contains(ev.target as Node)) schliessen();
+  };
+  document.body.appendChild(m);
+  const r = anker.getBoundingClientRect();
+  m.style.top = `${r.bottom + 4}px`;
+  m.style.left = `${Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8))}px`;
+  ueberlagerung(true);
+  setTimeout(() => document.addEventListener('click', aussen, true), 0);
+}
+
+function loeschen(name: string, tabs: number, farbe: string, befehl: Befehl): void {
+  void loeschenDialog(ueberlagerung, name, tabs, farbe).then((ja) => {
+    if (ja) senden(befehl);
+  });
+}
+
+function kundenDialog(s: OberflaechenStand): void {
+  void kundeDialog(ueberlagerung, neuesFarbe(s)).then((r) => {
+    if (r) senden({ art: 'kundeAnlegen', name: r.name, farbe: r.farbe, kuerzel: r.kuerzel });
+  });
+}
+
+function anwenderAnlegen(k: Kunde): void {
+  void anwenderDialog(ueberlagerung, k).then((r) => {
+    if (r) senden({ art: 'anwenderAnlegen', kundeId: k.id, ...r });
+  });
+}
+
+function kundenZeile(s: OberflaechenStand, k: Kunde, aktiv: Kunde | null, tab: { anwenderId: string | 'wegwerf' } | null): HTMLElement {
+  const zeile = el('div', `crow${k.id === aktiv?.id ? ' on' : ''}${k.ruhend ? ' rest' : ''}`, undefined, [
+    el('span', 'sw'),
+    el('span', 'cn', k.name),
+    knopf('rb', k.ruhend ? 'Fortsetzen' : 'Ruhen', k.ruhend ? 'Fortsetzen' : 'Ruhen', () => senden({ art: 'ruhenUmschalten', kundeId: k.id })),
+    knopf('mini', '×', `${k.name} löschen`, () =>
+      loeschen(k.name, tabsVon(s, k).length + wegwerfVon(s, k).length, k.farbe, { art: 'kundeLoeschen', kundeId: k.id }),
+    ),
+  ]);
+  zeile.style.setProperty('--c', k.farbe);
+  zeile.onclick = () => senden({ art: 'kundeWaehlen', kundeId: k.id });
+  if (k.ruhend) {
+    const n = tabsVon(s, k).length;
+    return el('div', '', undefined, [zeile, el('div', 'restnote', `${n} Tabs entladen`)]);
+  }
+  const liste = el('div', 'ulist');
+  liste.style.setProperty('--c', k.farbe);
+  for (const a of k.anwender) {
+    const meine = s.tabs.filter((t) => t.anwenderId === a.id);
+    const ist = k.id === aktiv?.id && tab?.anwenderId === a.id;
+    const u = el('div', `urow${ist ? ' on' : ''}`, undefined, [
+      el('span', 'ab', a.kuerzel),
+      el('span', 'un', a.name),
+      el('span', 'cnt', String(meine.length)),
+      knopf('mini', '+', `Neuer Tab für ${a.name}`, () => senden({ art: 'tabOeffnen', anwenderId: a.id, kundeId: k.id })),
+      knopf('mini', '×', `${a.name} löschen`, () => loeschen(a.name, meine.length, k.farbe, { art: 'anwenderLoeschen', anwenderId: a.id })),
+    ]);
+    u.onclick = () => {
+      const letzter = [...meine].sort((x, y) => y.zuletztAngesehen - x.zuletztAngesehen)[0];
+      senden(letzter ? { art: 'tabWaehlen', tabId: letzter.id } : { art: 'tabOeffnen', anwenderId: a.id, kundeId: k.id });
+    };
+    liste.appendChild(u);
+  }
+  if (k.id === aktiv?.id) {
+    const w = wegwerfVon(s, k);
+    const wz = el('div', `urow w${tab?.anwenderId === 'wegwerf' ? ' on' : ''}`, undefined, [
+      el('span', 'ab', 'W'),
+      el('span', 'un', 'Wegwerf-Tab öffnen'),
+      el('span', 'cnt', w.length ? String(w.length) : ''),
+    ]);
+    wz.onclick = () => senden({ art: 'tabOeffnen', anwenderId: 'wegwerf', kundeId: k.id });
+    const plus = el('span', 'ab', '+');
+    plus.style.background = '#fff';
+    plus.style.color = '#444';
+    plus.style.border = '1px solid #bbb';
+    const neu = el('div', 'urow add', undefined, [plus, el('span', 'un', 'Anwender anlegen')]);
+    neu.onclick = () => anwenderAnlegen(k);
+    liste.append(wz, neu);
+  }
+  return el('div', '', undefined, [zeile, liste]);
+}
+
+function kachel(k: Kunde, aktiv: Kunde | null): HTMLElement {
+  const b = el('button', `ctile${k.id === aktiv?.id ? ' on' : ''}${k.ruhend ? ' rest' : ''}`, k.kuerzel);
+  b.type = 'button';
+  const name = `${k.name}${k.ruhend ? ' (ruht)' : ''}`;
+  b.title = name;
+  b.setAttribute('aria-label', name);
+  b.style.setProperty('--c', k.farbe);
+  b.onclick = () => senden({ art: 'kundeWaehlen', kundeId: k.id });
+  return b;
+}
+
+function render(s: OberflaechenStand): void {
+  const root = document.getElementById('root') as HTMLElement;
+  // Eine laufende Eingabe in der Adresszeile überlebt den Neuaufbau.
+  const alt = document.activeElement;
+  const eingabeBehalten =
+    alt instanceof HTMLInputElement && alt.classList.contains('url') ? { wert: alt.value, von: alt.selectionStart, bis: alt.selectionEnd } : null;
+
+  const aktiv = s.kunden.find((k) => k.id === s.aktiverKundeId) ?? null;
+  const normal = s.tabs.find((t) => t.id === s.aktiverTabId);
+  const weg = s.wegwerfTabs.find((t) => t.id === s.aktiverTabId);
+  const anw = aktiv?.anwender.find((a) => a.id === normal?.anwenderId);
+  const tab = aktiv ? (normal && anw ? { anwenderId: anw.id } : weg && weg.kundeId === aktiv.id ? { anwenderId: 'wegwerf' } : null) : null;
+  const aktuell = tab ? (normal && anw ? normal : weg) : null;
+
+  const ruhende = s.kunden.filter((k) => k.ruhend);
+  const laufende = s.kunden.filter((k) => !k.ruhend);
+  const faltet = s.seitenleisteEingeklappt;
+
+  let seitenleiste: HTMLElement;
+  if (faltet) {
+    seitenleiste = el('aside', 'side slim');
+    seitenleiste.appendChild(knopf('fold', '»', 'Seitenleiste ausklappen', () => senden({ art: 'seitenleisteUmschalten' })));
+    seitenleiste.querySelector('.fold')?.setAttribute('aria-expanded', 'false');
+    laufende.forEach((k) => seitenleiste.appendChild(kachel(k, aktiv)));
+    if (ruhende.length) {
+      seitenleiste.appendChild(el('div', 'mdiv'));
+      ruhende.forEach((k) => seitenleiste.appendChild(kachel(k, aktiv)));
+    }
+    seitenleiste.appendChild(knopf('kadd', '+', 'Kunde anlegen', () => kundenDialog(s)));
+  } else {
+    const falten = knopf('fold', '«', 'Seitenleiste einklappen', () => senden({ art: 'seitenleisteUmschalten' }));
+    falten.setAttribute('aria-expanded', 'true');
+    seitenleiste = el('aside', 'side', undefined, [el('div', 'sh', undefined, [el('h4', '', 'Kunden und Anwender'), falten])]);
+    laufende.forEach((k) => seitenleiste.appendChild(kundenZeile(s, k, aktiv, tab)));
+    if (ruhende.length) {
+      const sec = el('div', 'restsec', undefined, [el('h4', '', 'Ruhende Kunden')]);
+      ruhende.forEach((k) => sec.appendChild(kundenZeile(s, k, aktiv, tab)));
+      seitenleiste.appendChild(sec);
+    }
+    const neu = el('button', 'addk');
+    neu.type = 'button';
+    neu.append(el('span', 'ab', '+'), el('span', '', 'Kunde anlegen'));
+    neu.setAttribute('aria-label', 'Kunde anlegen');
+    neu.onclick = () => kundenDialog(s);
+    seitenleiste.appendChild(neu);
+  }
+
+  const main = el('div', 'main');
+  if (aktiv) {
+    // Tab-Leiste
+    const leiste = el('div', 'tabbar');
+    const eintraege = [
+      ...tabsVon(s, aktiv).map((t) => ({ id: t.id, titel: t.titel, url: t.url, kuerzel: aktiv.anwender.find((a) => a.id === t.anwenderId)?.kuerzel ?? '?', name: aktiv.anwender.find((a) => a.id === t.anwenderId)?.name ?? '', w: false })),
+      ...wegwerfVon(s, aktiv).map((t) => ({ id: t.id, titel: t.titel, url: t.url, kuerzel: 'W', name: 'Wegwerf', w: true })),
+    ];
+    for (const t of eintraege) {
+      const x = knopf('x', '×', 'Tab schließen', () => senden({ art: 'tabSchliessen', tabId: t.id }));
+      const e = el('div', `tab${t.id === s.aktiverTabId ? ' on' : ''}${t.w ? ' w' : ''}${aktiv.ruhend ? ' off' : ''}`, undefined, [
+        el('span', 'ab', t.kuerzel),
+        el('span', 'tt', t.titel),
+        aktiv.ruhend ? null : x,
+      ]);
+      e.style.setProperty('--c', aktiv.farbe);
+      e.title = `${t.titel} (${t.name})`;
+      e.onclick = () => {
+        if (!aktiv.ruhend) senden({ art: 'tabWaehlen', tabId: t.id });
+      };
+      leiste.appendChild(e);
+    }
+    if (!aktiv.ruhend) {
+      const plus = knopf('plus', '+', 'Neuer Tab', () =>
+        menuZeigen(plus, [
+          ...aktiv.anwender.map((a) => ({ ab: a.kuerzel, label: `Neuer Tab für ${a.name}`, fn: () => senden({ art: 'tabOeffnen', anwenderId: a.id, kundeId: aktiv.id }) })),
+          '-',
+          { ab: 'W', label: 'Wegwerf-Tab öffnen', fn: () => senden({ art: 'tabOeffnen', anwenderId: 'wegwerf', kundeId: aktiv.id }) },
+        ] as Parameters<typeof menuZeigen>[1]),
+      );
+      leiste.appendChild(plus);
+    }
+
+    // Werkzeugleiste
+    const tid = aktuell?.id ?? '';
+    const nav = el('span', 'nav', undefined, [
+      knopf('', '‹', 'Zurück', () => tid && senden({ art: 'zurueck', tabId: tid })),
+      knopf('', '›', 'Vor', () => tid && senden({ art: 'vor', tabId: tid })),
+      knopf('', '↻', 'Neu laden', () => tid && senden({ art: 'neuLaden', tabId: tid })),
+    ]);
+    const omni = el('div', `omni${aktiv.ruhend || !aktuell ? ' off' : ''}`, undefined, [el('span', 'chip k', aktiv.name)]);
+    if (!aktiv.ruhend && aktuell) {
+      const ich = weg ? 'Wegwerf' : (anw?.name ?? '');
+      const b = el('b', '', weg ? 'W' : (anw?.kuerzel ?? ''));
+      omni.appendChild(el('span', `chip u${weg ? ' w' : ''}`, undefined, [b, document.createTextNode(ich) as unknown as HTMLElement]));
+      const url = el('input', 'url');
+      url.type = 'text';
+      url.value = aktuell.url;
+      url.setAttribute('aria-label', 'Adresse');
+      url.spellcheck = false;
+      url.onkeydown = (ev) => {
+        if (ev.key === 'Enter') senden({ art: 'navigieren', tabId: tid, eingabe: url.value });
+      };
+      omni.appendChild(url);
+    } else {
+      omni.appendChild(el('span', 'url', aktiv.ruhend ? 'Kunde ruht. Zum Laden fortsetzen.' : 'Kein Tab geöffnet'));
+    }
+    const werkzeug = el('div', 'toolbar', undefined, [nav, omni]);
+    main.append(leiste, werkzeug);
+
+    const text = s.hinweis && s.hinweis !== hinweisWeg ? s.hinweis : null;
+    if (text) {
+      const h = el('div', 'hinweis', undefined, [el('span', '', text), knopf('', '×', 'Hinweis schließen', () => {
+        hinweisWeg = text;
+        render(s);
+      })]);
+      h.setAttribute('role', 'status');
+      main.appendChild(h);
+    }
+
+    if (aktiv.ruhend) {
+      const rp = el('div', 'restpanel', undefined, [
+        el('h2', '', `${aktiv.name} ruht`),
+        el('p', '', `${tabsVon(s, aktiv).length} Tabs sind entladen und belegen keinen Speicher. Anmeldungen und Tab-Liste bleiben erhalten.`),
+        knopf('go', 'Fortsetzen', 'Fortsetzen', () => senden({ art: 'ruhenUmschalten', kundeId: aktiv.id })),
+      ]);
+      rp.style.setProperty('--c', aktiv.farbe);
+      main.appendChild(rp);
+      seite = null;
+    } else {
+      seite = el('div', 'page', aktuell ? undefined : 'Kein Tab geöffnet. Mit + einen neuen Tab für einen Anwender öffnen.');
+      main.appendChild(seite);
+    }
+    main.style.setProperty('--c', aktiv.farbe);
+  } else {
+    seite = null;
+    main.appendChild(el('div', 'restpanel', undefined, [el('h2', '', 'Noch kein Kunde'), el('p', '', 'Mit „Kunde anlegen“ in der Seitenleiste beginnen.')]));
+    if (s.hinweis) main.appendChild(el('div', 'hinweis', s.hinweis));
+  }
+
+  const wurzel = el('div', `A${faltet ? ' folded' : ''}`, undefined, [seitenleiste, main]);
+  wurzel.style.setProperty('--c', aktiv?.farbe ?? '#888');
+  root.replaceChildren(wurzel);
+
+  if (eingabeBehalten) {
+    const neu = root.querySelector('input.url') as HTMLInputElement | null;
+    if (neu) {
+      neu.value = eingabeBehalten.wert;
+      neu.focus();
+      neu.setSelectionRange(eingabeBehalten.von, eingabeBehalten.bis);
+    }
+  }
+
+  beobachter?.disconnect();
+  if (seite) beobachter?.observe(seite);
+  bereichMelden();
+}
+
+export function starten(): void {
+  beobachter = new ResizeObserver(() => bereichMelden());
+  window.kb.beiStand((s) => {
+    stand = s;
+    if (!s.hinweis) hinweisWeg = null;
+    render(s);
+  });
+  window.addEventListener('resize', () => bereichMelden());
+  void stand;
+}

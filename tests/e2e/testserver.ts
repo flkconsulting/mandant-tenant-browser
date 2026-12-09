@@ -16,6 +16,10 @@ export async function starteTestserver(): Promise<{ basis: string; stop: () => P
       res.end(`<html><body>cookie:${req.headers.cookie ?? ''}</body></html>`);
       return;
     }
+    if (url.pathname === '/xss') {
+      res.end('<html><head><title>&lt;img src=x onerror=window.__xss=1&gt;</title></head><body>xss</body></html>');
+      return;
+    }
     res.statusCode = 404;
     res.end('<html><body>nicht gefunden</body></html>');
   });

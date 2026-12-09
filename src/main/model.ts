@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Anwender, AppZustand, Id, Kunde, Tab } from '../shared/model';
+import { kuerzelVorschlag } from '../shared/kuerzel';
 import { partitionFuer } from './partition';
 
 export function leererZustand(): AppZustand {
@@ -15,18 +16,7 @@ export function leererZustand(): AppZustand {
   };
 }
 
-/** Initialen der ersten zwei Wörter, bei einem Wort die ersten zwei Buchstaben; Großbuchstaben. */
-export function kuerzelVorschlag(name: string): string {
-  const woerter = name.trim().split(/\s+/).filter(Boolean);
-  if (woerter.length === 0) return '';
-  const zeichen = (w: string) => Array.from(w);
-  if (woerter.length === 1) return zeichen(woerter[0]).slice(0, 2).join('').toUpperCase();
-  return woerter
-    .slice(0, 2)
-    .map((w) => zeichen(w)[0])
-    .join('')
-    .toUpperCase();
-}
+export { kuerzelVorschlag };
 
 export function kundeAnlegen(
   z: AppZustand,
