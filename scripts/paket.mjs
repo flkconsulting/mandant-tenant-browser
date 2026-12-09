@@ -2,8 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 // Aufruf: node scripts/paket.mjs mac|win [electron-builder-Argumente]
-// Baut zuerst dist/ und ruft dann electron-builder. Das Signatur-Zertifikat kommt
-// nur aus KB_MAC_IDENTITY; ohne die Variable wird unsigniert gebaut.
+// Baut zuerst dist/ und ruft dann electron-builder. Das Mac-Signatur-Zertifikat kommt
+// nur aus KB_MAC_IDENTITY; ohne die Variable bricht der Mac-Build ab. Unsigniert wird nur
+// mit --dir oder KB_UNSIGNIERT=1 gebaut (nur zum Testen). Danach prüft das Skript die Signatur.
 const [plattform, ...rest] = process.argv.slice(2);
 if (plattform !== 'mac' && plattform !== 'win') {
   console.error('Aufruf: node scripts/paket.mjs mac|win [Optionen]');

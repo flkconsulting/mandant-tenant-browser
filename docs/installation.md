@@ -30,3 +30,4 @@ Die gespeicherten Anmeldungen sind mit einem Schlüssel aus dem Schlüsselbund v
 1. Mac-Paket bauen und installieren, Anwender anmelden, App beenden und neu starten: weiterhin angemeldet.
 2. Zweite Fassung mit demselben Zertifikat bauen und darüber installieren: weiterhin angemeldet, keine Schlüsselbund-Abfrage.
 3. Windows-Paket auf dem Windows-Rechner bauen und genauso prüfen.
+4. Windows-Paket startet (Asar-Integrität): installierte App starten; sie muss ohne Fehlermeldung öffnen. Die Asar-Integritätsprüfung ist auf Windows bisher nicht geprüft; schlägt der Start fehl, Fuse und Paketierung prüfen, bevor das Paket ausgeliefert wird.
