@@ -107,8 +107,12 @@ function fensterOeffnen(): void {
   });
   void fenster.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   tabManager = new TabManager(fenster, ereignisBehandeln);
+  fenster.once('closed', () => {
+    tabManager = null;
+    zustand = { ...zustand, tabs: [], aktiverTabId: null };
+  });
   if (process.env.KB_TESTSEED === '1' && app.isPackaged === false) {
-    testsaatLegen();
+    if (zustand.kunden.length === 0) testsaatLegen();
     testhakenInstallieren(tabManager);
   }
 }

@@ -33,7 +33,21 @@ export class TabManager {
   constructor(
     private readonly fenster: BaseWindow,
     private readonly ereignis: (e: TabEreignis) => void,
-  ) {}
+  ) {
+    // Electron zerstört Kind-Ansichten beim Schließen des Fensters nicht selbst.
+    fenster.once('closed', () => this.alleSchliessen());
+  }
+
+  private alleSchliessen(): void {
+    for (const eintrag of this.tabs.values()) {
+      const view = eintrag.view;
+      if (view && !view.webContents.isDestroyed()) view.webContents.close();
+      eintrag.view = null;
+    }
+    this.tabs.clear();
+    this.aktiv = null;
+    for (const f of this.popupFenster.splice(0)) if (!f.isDestroyed()) f.destroy();
+  }
 
   oeffnen(tabId: string, partition: string, url: string): void {
     let eintrag = this.tabs.get(tabId);

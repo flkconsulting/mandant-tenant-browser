@@ -93,3 +93,28 @@ test('Ohne KB_TESTSEED gibt es keinen Testhaken', async () => {
     fs.rmSync(userDataDir, { recursive: true, force: true });
   }
 });
+
+test('Fenster schließen zerstört alle Tab-Ansichten; activate legt das Saatgut nicht doppelt an', async () => {
+  test.skip(process.platform !== 'darwin', 'App bleibt nur auf macOS nach dem Schließen am Leben');
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-e2e-'));
+  const server = await starteTestserver();
+  const { app } = await starteApp(userDataDir, { KB_TESTSEED: '1' });
+  try {
+    const h = hook(app);
+    await h.oeffneTab(K1_A1, `${server.basis}/zeige`);
+    await h.oeffneTab(K1_A2, `${server.basis}/zeige`);
+    const lebende = () =>
+      app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((w) => !w.isDestroyed()).length);
+    expect(await lebende()).toBeGreaterThanOrEqual(3);
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
+    await expect.poll(lebende, { timeout: 5000 }).toBe(0);
+    await app.evaluate(({ app: a }) => void a.emit('activate'));
+    await expect
+      .poll(() => app.evaluate(() => (globalThis as unknown as { __kbTest: { anwenderIds(): string[] } }).__kbTest.anwenderIds().length))
+      .toBe(4);
+  } finally {
+    await app.close().catch(() => undefined);
+    await server.stop();
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
