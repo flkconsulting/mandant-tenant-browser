@@ -63,21 +63,78 @@ function istCookie(x: unknown): x is GesicherterCookie {
   );
 }
 
-/** Sichert alle Cookies ohne Ablaufdatum der übergebenen Anwender-Partitionen verschlüsselt. Wirft nie. */
+type Gelesen = { art: 'fehlt' } | { art: 'fehler' } | { art: 'ok'; inhalt: Datei };
+
+async function lesen(v: Verschluesselung, datei: string): Promise<Gelesen> {
+  let daten: Buffer;
+  try {
+    daten = await readFile(datei);
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { art: 'fehlt' };
+    console.error('Sitzungs-Cookies nicht lesbar; übersprungen.');
+    return { art: 'fehler' };
+  }
+  try {
+    const { text } = await v.entschluesseln(daten);
+    const parsed = JSON.parse(text) as Partial<Datei> | null;
+    if (!parsed || parsed.version !== 1 || typeof parsed.partitionen !== 'object' || parsed.partitionen === null) {
+      console.error('Sitzungs-Cookies haben ein unbekanntes Format; übersprungen.');
+      return { art: 'fehler' };
+    }
+    return { art: 'ok', inhalt: parsed as Datei };
+  } catch {
+    console.error('Sitzungs-Cookies konnten nicht entschlüsselt werden; übersprungen.');
+    return { art: 'fehler' };
+  }
+}
+
+async function schreiben(v: Verschluesselung, datei: string, inhalt: Datei): Promise<void> {
+  const daten = await v.verschluesseln(JSON.stringify(inhalt));
+  await mkdir(dirname(datei), { recursive: true });
+  const tmp = `${datei}.tmp`;
+  await writeFile(tmp, daten);
+  await rename(tmp, datei);
+}
+
+/** Ergebnis des Wiederherstellens beim Start; steuert, was beim Beenden von der Datei erhalten bleibt. */
+export interface Schonung {
+  /** Datei war vorhanden, aber nicht lesbar: beim Beenden nicht überschreiben. */
+  alles: boolean;
+  /** Partitionen mit Fehlern beim Wiederherstellen: bisheriger Eintrag bleibt erhalten. */
+  partitionen: string[];
+}
+
+/**
+ * Sichert alle Cookies ohne Ablaufdatum der übergebenen Anwender-Partitionen verschlüsselt. Wirft nie.
+ * Der bisherige Eintrag einer Partition bleibt erhalten, wenn ihr Lesen fehlschlägt oder sie unter `schonung` fällt.
+ */
 export async function sichern(
   partitionen: string[],
   v: Verschluesselung,
   datei: string,
   zugriff: CookieZugriffFuer = standardZugriff,
+  schonung: Schonung = { alles: false, partitionen: [] },
 ): Promise<void> {
   try {
+    if (schonung.alles) {
+      console.error('Sitzungs-Cookies nicht gesichert: vorhandene Datei war beim Start nicht lesbar und bleibt unverändert.');
+      return;
+    }
     if (!(await v.verfuegbar())) {
       console.error('Sitzungs-Cookies nicht gesichert: Verschlüsselung nicht verfügbar.');
       return;
     }
+    const bisher = await lesen(v, datei);
+    const alt = bisher.art === 'ok' ? bisher.inhalt.partitionen : {};
+    const behalten = new Set(schonung.partitionen);
     const inhalt: Datei = { version: 1, partitionen: {} };
     for (const p of partitionen) {
       if (!istAnwenderPartition(p)) continue;
+      const frueher = alt[p];
+      if (behalten.has(p)) {
+        if (Array.isArray(frueher)) inhalt.partitionen[p] = frueher;
+        continue;
+      }
       try {
         const alle = await zugriff(p).get({});
         inhalt.partitionen[p] = alle
@@ -93,16 +150,27 @@ export async function sichern(
             sameSite: c.sameSite,
           }));
       } catch {
-        console.error('Sitzungs-Cookies einer Partition konnten nicht gelesen werden.');
+        console.error('Sitzungs-Cookies einer Partition konnten nicht gelesen werden; bisheriger Stand bleibt.');
+        if (Array.isArray(frueher)) inhalt.partitionen[p] = frueher;
       }
     }
-    const daten = await v.verschluesseln(JSON.stringify(inhalt));
-    await mkdir(dirname(datei), { recursive: true });
-    const tmp = `${datei}.tmp`;
-    await writeFile(tmp, daten);
-    await rename(tmp, datei);
+    await schreiben(v, datei, inhalt);
   } catch {
     console.error('Sitzungs-Cookies konnten nicht gesichert werden.');
+  }
+}
+
+/** Entfernt die Einträge gelöschter Partitionen aus der Datei (verschlüsselte Cookies dürfen nicht liegen bleiben). Wirft nie. */
+export async function partitionenEntfernen(v: Verschluesselung, datei: string, partitionen: string[]): Promise<void> {
+  try {
+    if (partitionen.length === 0) return;
+    const g = await lesen(v, datei);
+    if (g.art !== 'ok') return;
+    if (!partitionen.some((p) => p in g.inhalt.partitionen)) return;
+    for (const p of partitionen) delete g.inhalt.partitionen[p];
+    await schreiben(v, datei, g.inhalt);
+  } catch {
+    console.error('Sitzungs-Cookies gelöschter Anwender konnten nicht entfernt werden.');
   }
 }
 
@@ -112,27 +180,12 @@ export async function wiederherstellen(
   datei: string,
   partitionen: string[],
   zugriff: CookieZugriffFuer = standardZugriff,
-): Promise<void> {
-  let inhalt: Datei;
-  try {
-    let daten: Buffer;
-    try {
-      daten = await readFile(datei);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') console.error('Sitzungs-Cookies nicht lesbar; übersprungen.');
-      return;
-    }
-    const { text } = await v.entschluesseln(daten);
-    const parsed = JSON.parse(text) as Partial<Datei> | null;
-    if (!parsed || parsed.version !== 1 || typeof parsed.partitionen !== 'object' || parsed.partitionen === null) {
-      console.error('Sitzungs-Cookies haben ein unbekanntes Format; übersprungen.');
-      return;
-    }
-    inhalt = parsed as Datei;
-  } catch {
-    console.error('Sitzungs-Cookies konnten nicht entschlüsselt werden; übersprungen.');
-    return;
-  }
+): Promise<Schonung> {
+  const g = await lesen(v, datei);
+  if (g.art === 'fehler') return { alles: true, partitionen: [] };
+  if (g.art === 'fehlt') return { alles: false, partitionen: [] };
+  const inhalt = g.inhalt;
+  const schlecht: string[] = [];
   let fehler = 0;
   for (const p of partitionen) {
     if (!istAnwenderPartition(p)) continue;
@@ -143,11 +196,13 @@ export async function wiederherstellen(
       z = zugriff(p);
     } catch {
       fehler++;
+      schlecht.push(p);
       continue;
     }
     for (const c of liste) {
       if (!istCookie(c)) {
         fehler++;
+        if (!schlecht.includes(p)) schlecht.push(p);
         continue;
       }
       try {
@@ -164,8 +219,10 @@ export async function wiederherstellen(
         });
       } catch {
         fehler++;
+        if (!schlecht.includes(p)) schlecht.push(p);
       }
     }
   }
   if (fehler > 0) console.error(`${fehler} Sitzungs-Cookie(s) konnten nicht wiederhergestellt werden.`);
+  return { alles: false, partitionen: schlecht };
 }

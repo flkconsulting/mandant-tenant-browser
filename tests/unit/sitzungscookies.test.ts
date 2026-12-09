@@ -2,7 +2,7 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { sichern, wiederherstellen, type CookieZugriff } from '../../src/main/sitzungscookies';
+import { partitionenEntfernen, sichern, wiederherstellen, type CookieZugriff } from '../../src/main/sitzungscookies';
 import type { Verschluesselung } from '../../src/main/store';
 
 const P1 = 'persist:k-00000000-0000-4000-8000-000000000001-a-00000000-0000-4000-8000-000000000011';
@@ -91,9 +91,9 @@ describe('sitzungscookies', () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const datei = await tmpDatei();
     const z = attrappe({});
-    await expect(wiederherstellen(fake, datei, [P1], z.zugriff)).resolves.toBeUndefined();
+    await expect(wiederherstellen(fake, datei, [P1], z.zugriff)).resolves.toEqual({ alles: false, partitionen: [] });
     await writeFile(datei, 'kaputt');
-    await expect(wiederherstellen(fake, datei, [P1], z.zugriff)).resolves.toBeUndefined();
+    await expect(wiederherstellen(fake, datei, [P1], z.zugriff)).resolves.toMatchObject({ alles: true });
 
     const { zugriff } = attrappe({ [P1]: [sitzung({ name: 'a' }), sitzung({ name: 'b' })] });
     await sichern([P1], fake, datei, zugriff);
@@ -111,5 +111,55 @@ describe('sitzungscookies', () => {
     expect(log).not.toContain('GEHEIMWERT');
     expect(log).not.toContain('login.example.test');
     err.mockRestore();
+  });
+
+  it('Schonung: Partition mit Wiederherstellungsfehlern behält ihren bisherigen Eintrag', async () => {
+    const datei = await tmpDatei();
+    await sichern([P1, P2], fake, datei, attrappe({ [P1]: [sitzung({ name: 'a' })], [P2]: [sitzung({ name: 'b' })] }).zugriff);
+    // Beim Beenden sind beide Sitzungen leer; P1 hatte Fehler beim Wiederherstellen.
+    await sichern([P1, P2], fake, datei, attrappe({}).zugriff, { alles: false, partitionen: [P1] });
+    const z = attrappe({});
+    await wiederherstellen(fake, datei, [P1, P2], z.zugriff);
+    expect(z.gesetzt[P1]?.[0]).toMatchObject({ name: 'a' });
+    expect(z.gesetzt[P2]).toBeUndefined();
+  });
+
+  it('Schonung: schlägt get einer Partition fehl, bleibt ihr bisheriger Eintrag', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const datei = await tmpDatei();
+    await sichern([P1], fake, datei, attrappe({ [P1]: [sitzung({ name: 'a' })] }).zugriff);
+    await sichern([P1], fake, datei, () => ({ get: async () => { throw new Error('x'); }, set: async () => undefined }));
+    const z = attrappe({});
+    await wiederherstellen(fake, datei, [P1], z.zugriff);
+    expect(z.gesetzt[P1]?.[0]).toMatchObject({ name: 'a' });
+    err.mockRestore();
+  });
+
+  it('wiederherstellen meldet Fehler-Partitionen und unlesbare Datei als Schonung; sichern überschreibt dann nicht', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const datei = await tmpDatei();
+    await sichern([P1, P2], fake, datei, attrappe({ [P1]: [sitzung({ name: 'a' })], [P2]: [sitzung({ name: 'b' })] }).zugriff);
+    const kaputt = (): CookieZugriff => ({ get: async () => [], set: async () => { throw new Error('x'); } });
+    const s1 = await wiederherstellen(fake, datei, [P1], kaputt);
+    expect(s1).toEqual({ alles: false, partitionen: [P1] });
+
+    const vorher = await readFile(datei);
+    const schlecht: Verschluesselung = { ...fake, entschluesseln: async () => { throw new Error('Schluesselbund'); } };
+    const s2 = await wiederherstellen(schlecht, datei, [P1], attrappe({}).zugriff);
+    expect(s2.alles).toBe(true);
+    await sichern([P1], fake, datei, attrappe({}).zugriff, s2);
+    expect((await readFile(datei)).equals(vorher)).toBe(true);
+    err.mockRestore();
+  });
+
+  it('partitionenEntfernen löscht den Eintrag gelöschter Partitionen aus der Datei', async () => {
+    const datei = await tmpDatei();
+    await sichern([P1, P2], fake, datei, attrappe({ [P1]: [sitzung({ name: 'a' })], [P2]: [sitzung({ name: 'b', value: 'ZWEI' })] }).zugriff);
+    await partitionenEntfernen(fake, datei, [P1]);
+    const text = (await fake.entschluesseln(await readFile(datei))).text;
+    expect(text).not.toContain(P1);
+    expect(text).toContain(P2);
+    await expect(partitionenEntfernen(fake, datei, [P2])).resolves.toBeUndefined();
+    expect((await fake.entschluesseln(await readFile(datei))).text).not.toContain(P2);
   });
 });

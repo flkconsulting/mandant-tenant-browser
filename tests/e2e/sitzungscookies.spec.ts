@@ -5,6 +5,7 @@ import path from 'node:path';
 import { starteApp } from './app';
 import { starteTestserver } from './testserver';
 
+const K1 = '00000000-0000-4000-8000-000000000001';
 const K1_A1 = '00000000-0000-4000-8000-000000000011';
 const K1_A2 = '00000000-0000-4000-8000-000000000012';
 
@@ -16,8 +17,6 @@ const haken = (app: import('@playwright/test').ElectronApplication) => ({
     app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.auswerten(p.t, p.c), { t, c }),
 });
 
-// Rundlauf-Test: Chromium behält Sitzungs-Cookies lokal teils selbst; der Test belegt, dass Sicherung und
-// Wiederherstellung nichts kaputt machen und die Trennung der Anwender bleibt (Wirkung: Unit-Tests und F-1).
 test('Sitzungs-Cookie überlebt den Neustart, nur beim gleichen Anwender', async () => {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-e2e-'));
   const server = await starteTestserver();
@@ -25,8 +24,16 @@ test('Sitzungs-Cookie überlebt den Neustart, nur beim gleichen Anwender', async
   let { app } = await starteApp(userDataDir, umgebung);
   try {
     let h = haken(app);
-    await h.oeffneTab(K1_A1, `${server.basis}/sitzung?w=sitz1`);
-    await app.close();
+    const t0 = await h.oeffneTab(K1_A1, `${server.basis}/sitzung?w=sitz1`);
+    // Tab schließen: sonst lädt der Neustart die Sitzungs-URL erneut und setzt das Cookie selbst.
+    await app.evaluate((_e, id) => (globalThis as unknown as { __kbTest: { schliessen(t: string): void } }).__kbTest.schliessen(id), t0);
+    // Sicherung schreiben, Cookie aus der Sitzung entfernen, App hart beenden: nur die Wiederherstellung kann es zurückbringen.
+    await app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: { cookiesSichernUndLeeren(k: string, a: string): Promise<void> } }).__kbTest.cookiesSichernUndLeeren(p.k, p.a), { k: K1, a: K1_A1 });
+    expect(await app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: { cookieAnzahl(k: string, a: string): Promise<number> } }).__kbTest.cookieAnzahl(p.k, p.a), { k: K1, a: K1_A1 })).toBe(0);
+    const proc = app.process();
+    const beendet = new Promise<void>((r) => proc.once('exit', () => r()));
+    proc.kill('SIGKILL');
+    await beendet;
     expect(fs.existsSync(path.join(userDataDir, 'sitzungscookies.bin'))).toBe(true);
     expect(fs.readFileSync(path.join(userDataDir, 'sitzungscookies.bin')).toString('latin1')).not.toContain('sitz1');
 

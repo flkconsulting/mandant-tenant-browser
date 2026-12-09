@@ -22,7 +22,12 @@ import { ausstehendeEntfernen, sofortLeeren } from './loeschen';
 import { partitionFuer, wegwerfPartition } from './partition';
 import { zuSchlafen } from './schlaf';
 import { sitzungenSpuelen, sitzungFuer } from './sitzung';
-import { sichern as cookiesSichern, wiederherstellen as cookiesWiederherstellen } from './sitzungscookies';
+import {
+  partitionenEntfernen as cookiesEntfernen,
+  sichern as cookiesSichern,
+  wiederherstellen as cookiesWiederherstellen,
+  type Schonung,
+} from './sitzungscookies';
 import { safeStorageVerschluesselung, ZustandsSpeicher } from './store';
 import { adresseAus, TabManager, type TabEreignis } from './tabs';
 import { unsichtbarModus } from './unsichtbar';
@@ -281,6 +286,7 @@ function leeren(partitionen: string[]): void {
   if (partitionen.length === 0) return;
   loeschLauf = loeschLauf.then(async () => {
     for (const p of partitionen) await sofortLeeren(p);
+    await cookiesEntfernen(safeStorageVerschluesselung(), cookieDatei(), partitionen);
     await speicher?.speichern(zustand).catch(() => console.error('Zustand konnte nach dem Löschen nicht gespeichert werden.'));
   });
 }
@@ -464,6 +470,16 @@ function testhakenInstallieren(tm: TabManager): void {
       await loeschLauf;
     },
     ausstehend: (): string[] => zustand.ausstehendeLoeschungen,
+    /** Cookies jetzt sichern und danach aus der Sitzung entfernen: nur die Sicherung kann sie zurückbringen. */
+    async cookiesSichernUndLeeren(kundeId: string, anwenderId: string): Promise<void> {
+      const p = partitionFuer(kundeId, anwenderId);
+      await cookiesSichern(anwenderPartitionen(), safeStorageVerschluesselung(), cookieDatei(), undefined, cookieSchonung);
+      await speicher?.speichern(zustand);
+      const s = sitzungFuer(p);
+      await s.clearStorageData({ storages: ['cookies'] });
+      s.flushStorageData();
+      await s.cookies.flushStore();
+    },
     async cookieAnzahl(kundeId: string, anwenderId: string): Promise<number> {
       return (await sitzungFuer(partitionFuer(kundeId, anwenderId)).cookies.get({})).length;
     },
@@ -522,6 +538,7 @@ function fensterOeffnen(): void {
   aenderung(false);
 }
 
+let cookieSchonung: Schonung = { alles: false, partitionen: [] };
 const cookieDatei = () => path.join(app.getPath('userData'), 'sitzungscookies.bin');
 
 /** Anwender-Partitionen des aktuellen Zustands, ohne zur Löschung vorgemerkte (nie Wegwerf-Partitionen). */
@@ -535,7 +552,11 @@ async function abschliessen(): Promise<void> {
   try {
     await Promise.race([
       loeschLauf.then(async () => {
-        await cookiesSichern(anwenderPartitionen(), safeStorageVerschluesselung(), cookieDatei());
+        // Eigene Zeitgrenze, damit eine langsame Cookie-Sicherung das Speichern des Zustands nie verhindert.
+        await Promise.race([
+          cookiesSichern(anwenderPartitionen(), safeStorageVerschluesselung(), cookieDatei(), undefined, cookieSchonung),
+          new Promise<void>((r) => setTimeout(r, 2500)),
+        ]);
         await speicher?.leeren();
       }),
       new Promise<void>((r) => setTimeout(r, 4000)),
@@ -582,7 +603,8 @@ app.whenReady().then(async () => {
     await speicher.speichern(zustand).catch(() => console.error('Zustand konnte nach dem Löschen nicht gespeichert werden.'));
   }
   // Sitzungs-Cookies zurück, bevor ein Tab lädt (Chromium behält Cookies ohne Ablaufdatum nicht über den Neustart).
-  await cookiesWiederherstellen(safeStorageVerschluesselung(), cookieDatei(), anwenderPartitionen());
+  await cookiesEntfernen(safeStorageVerschluesselung(), cookieDatei(), zustand.ausstehendeLoeschungen);
+  cookieSchonung = await cookiesWiederherstellen(safeStorageVerschluesselung(), cookieDatei(), anwenderPartitionen());
   ipcRegistrieren(() => ui?.webContents ?? null, befehlAusfuehren);
   fensterOeffnen();
   app.on('activate', () => {
