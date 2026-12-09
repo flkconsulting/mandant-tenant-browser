@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  anwenderAnlegen, anwenderLoeschen, kundeAnlegen, kundeLoeschen, kundeWaehlen, kuerzelVorschlag,
+  anwenderAendern, anwenderAnlegen, anwenderLoeschen, kundeAendern, kundeAnlegen, kundeLoeschen, kundeWaehlen, kuerzelVorschlag,
   leererZustand, loeschungenErledigt, ruhenUmschalten, seitenleisteUmschalten, tabHinzufuegen, tabSchliessen, tabWaehlen,
 } from '../../src/main/model';
 import { partitionFuer } from '../../src/main/partition';
@@ -185,5 +185,58 @@ describe('loeschungenErledigt', () => {
     expect(danach.ausstehendeLoeschungen).toEqual([partitionFuer(kunde.id, a2.id)]);
     expect(loeschungenErledigt(r, []).ausstehendeLoeschungen).toEqual(r.ausstehendeLoeschungen);
     expect(r.ausstehendeLoeschungen).toHaveLength(2);
+  });
+});
+
+describe('anwenderAendern / kundeAendern (D-5)', () => {
+  function mitTab() {
+    const b = basis();
+    const t = tabHinzufuegen(b.z, b.a1.id, 'https://a.example', 'A');
+    const z = { ...t.z, ausstehendeLoeschungen: ['persist:x'] };
+    return { ...b, z };
+  }
+
+  it('anwenderAendern setzt Name, Kürzel und Start-Adressen als Kopie', () => {
+    const { z, kunde, a1 } = mitTab();
+    const adressen = ['https://start.example'];
+    const neu = anwenderAendern(z, a1.id, { name: 'Neu', kuerzel: 'NE', startAdressen: adressen });
+    adressen.push('https://spaeter.example');
+    const a = neu.kunden[0].anwender.find((x) => x.id === a1.id)!;
+    expect(a).toMatchObject({ name: 'Neu', kuerzel: 'NE', id: a1.id, kundeId: kunde.id });
+    expect(a.startAdressen).toEqual(['https://start.example']);
+    expect(neu.kunden[0].anwender[1]).toBe(z.kunden[0].anwender[1]);
+  });
+
+  it('kundeAendern setzt Felder; ruhend und Anwender bleiben', () => {
+    const { z, kunde } = mitTab();
+    const ruhend = ruhenUmschalten(z, kunde.id);
+    const neu = kundeAendern(ruhend, kunde.id, { name: 'Fabrikam', kuerzel: 'FA', farbe: '#abcdef', downloadOrdner: '/d' });
+    expect(neu.kunden[0]).toMatchObject({ name: 'Fabrikam', kuerzel: 'FA', farbe: '#abcdef', downloadOrdner: '/d', ruhend: true });
+    expect(neu.kunden[0].anwender).toBe(ruhend.kunden[0].anwender);
+  });
+
+  it('Partition, Tabs und ausstehende Löschungen bleiben', () => {
+    const { z, kunde, a1 } = mitTab();
+    const vorher = partitionFuer(kunde.id, a1.id);
+    let neu = anwenderAendern(z, a1.id, { name: 'N', kuerzel: 'N', startAdressen: [] });
+    neu = kundeAendern(neu, kunde.id, { name: 'K', kuerzel: 'K', farbe: '#000', downloadOrdner: '' });
+    expect(partitionFuer(neu.kunden[0].id, neu.kunden[0].anwender[0].id)).toBe(vorher);
+    expect(neu.tabs).toBe(z.tabs);
+    expect(neu.ausstehendeLoeschungen).toBe(z.ausstehendeLoeschungen);
+  });
+
+  it('unbekannte ID liefert denselben Zustand', () => {
+    const { z } = mitTab();
+    const id = '00000000-0000-0000-0000-000000000000';
+    expect(anwenderAendern(z, id, { name: 'x', kuerzel: 'x', startAdressen: [] })).toBe(z);
+    expect(kundeAendern(z, id, { name: 'x', kuerzel: 'x', farbe: '#0', downloadOrdner: '' })).toBe(z);
+  });
+
+  it('lässt den alten Zustand unverändert', () => {
+    const { z, kunde, a1 } = mitTab();
+    const kopie = structuredClone(z);
+    anwenderAendern(z, a1.id, { name: 'N', kuerzel: 'N', startAdressen: ['u'] });
+    kundeAendern(z, kunde.id, { name: 'K', kuerzel: 'K', farbe: '#000', downloadOrdner: '/x' });
+    expect(z).toEqual(kopie);
   });
 });

@@ -145,6 +145,40 @@ export function umbenennen(
   };
 }
 
+/** Ändert Name, Kürzel und Start-Adressen; die ID (und damit die Partition) bleibt. */
+export function anwenderAendern(
+  z: AppZustand,
+  anwenderId: Id,
+  p: { name: string; kuerzel: string; startAdressen: string[] },
+): AppZustand {
+  if (!kundeVonAnwender(z, anwenderId)) return z;
+  return {
+    ...z,
+    kunden: z.kunden.map((k) => ({
+      ...k,
+      anwender: k.anwender.map((a) =>
+        a.id === anwenderId ? { ...a, name: p.name, kuerzel: p.kuerzel, startAdressen: [...p.startAdressen] } : a,
+      ),
+    })),
+  };
+}
+
+export function kundeAendern(
+  z: AppZustand,
+  kundeId: Id,
+  p: { name: string; kuerzel: string; farbe: string; downloadOrdner: string },
+): AppZustand {
+  if (!z.kunden.some((k) => k.id === kundeId)) return z;
+  return {
+    ...z,
+    kunden: z.kunden.map((k) =>
+      k.id === kundeId
+        ? { ...k, name: p.name, kuerzel: p.kuerzel, farbe: p.farbe, downloadOrdner: p.downloadOrdner }
+        : k,
+    ),
+  };
+}
+
 function aktivBereinigen(z: AppZustand): AppZustand {
   const tabAktiv = z.tabs.some((t) => t.id === z.aktiverTabId);
   const kundeAktiv = z.kunden.some((k) => k.id === z.aktiverKundeId);
