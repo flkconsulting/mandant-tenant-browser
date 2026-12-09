@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kunden-Browser: Entwürfe des Hauptfensters</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:#14161a;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:2px solid #ffb020;outline-offset:1px}
+#sw{height:34px;display:flex;align-items:center;gap:6px;padding:0 10px;background:#14161a;color:#c9ced6;font:12px system-ui,sans-serif}
+#sw span{margin-right:8px;color:#8b93a0}
+#sw a{color:#c9ced6;text-decoration:none;padding:4px 10px;border-radius:5px}
+#sw a.on{background:#e8eaee;color:#14161a;font-weight:600}
+#root{height:calc(100vh - 34px);overflow:hidden}
+#root>div{height:100%}
+.page{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#e2e4e8;color:#4b5260}
+.pg-in{width:min(560px,86%)}
+.pg-h{font-size:22px;font-weight:600;color:#2d333d;margin-bottom:6px}
+.pg-s{font-size:13px;margin-bottom:18px}
+.sk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px}
+.sk i{height:64px;background:#d3d6dc;border-radius:6px}
+.sk2 b{display:block;height:12px;background:#d3d6dc;border-radius:6px;margin-bottom:8px}
+.sk2 b+b{width:70%}
+.rest{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;padding:30px}
+.rest h2{font-size:20px}
+.rest p{max-width:420px;opacity:.75}
+.rest .go{padding:8px 16px;border-radius:6px;background:var(--c);color:#fff;font-weight:600}
+.menu{position:fixed;z-index:50;min-width:230px;background:#fff;color:#1f2328;border:1px solid #cfd3da;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:4px;font:13px system-ui,sans-serif}
+.menu button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;padding:7px 10px;border-radius:5px}
+.menu button:hover{background:#eef1f5}
+.menu .ab2{display:inline-grid;place-items:center;width:26px;height:18px;border-radius:4px;background:#e4e7ec;font-size:10px;font-weight:700}
+.menu hr{border:0;border-top:1px solid #e1e4e9;margin:4px 0}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#20242b;color:#fff;padding:9px 16px;border-radius:8px;font:13px system-ui,sans-serif;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+#toast.on{opacity:1}
+dialog{margin:auto;border:0;border-radius:12px;padding:0;width:380px;box-shadow:0 18px 50px rgba(0,0,0,.4);font:13px system-ui,sans-serif;color:#1f2328}
+dialog::backdrop{background:rgba(10,12,16,.5)}
+dialog form{padding:20px 22px 18px;border-top:5px solid var(--c,#888)}
+dialog h3{font-size:16px;margin-bottom:14px}
+dialog label{display:block;margin-bottom:12px;font-weight:600}
+dialog input{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px solid #bfc4cc;border-radius:6px;font:inherit;font-weight:400}
+dialog .row{display:flex;gap:10px}
+dialog .row label:first-child{flex:1}
+dialog .row label:last-child{width:90px}
+dialog .hint{font-size:12px;color:#5d6572;margin:-4px 0 14px}
+dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+dialog .btns button{padding:8px 14px;border-radius:6px;border:1px solid #bfc4cc}
+dialog .btns button.pri{background:var(--c);border-color:var(--c);color:#fff;font-weight:600}
+
+/* ===== A: Seitenleiste ===== */
+.A{display:grid;grid-template-columns:276px 1fr;font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2328;background:#fff}
+.A .side{background:#f3f4f6;border-right:1px solid #dcdfe4;overflow:auto;padding:12px 8px}
+.A .side h4{font-size:12px;font-weight:600;color:#667;padding:2px 8px 6px}
+.A .crow{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 6px;border-radius:6px;cursor:pointer;margin-top:6px}
+.A .crow:hover{background:#e8eaee}
+.A .crow.on{background:#fff;box-shadow:0 0 0 1px #d3d7de}
+.A .sw{width:5px;align-self:stretch;min-height:18px;border-radius:3px;background:var(--c)}
+.A .cn{flex:1;font-weight:600}
+.A .rb{font-size:11px;padding:2px 8px;border:1px solid #c5cad2;border-radius:4px;background:#fff}
+.A .rb:hover{background:#eef1f5}
+.A .ulist{margin-left:14px;border-left:2px solid color-mix(in srgb,var(--c) 40%,#fff);padding-left:6px}
+.A .urow{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:5px;cursor:pointer}
+.A .urow:hover{background:#e8eaee}
+.A .urow.on{background:color-mix(in srgb,var(--c) 14%,#fff);font-weight:600}
+.A .urow.act{color:#59616e}
+.A .ab{display:inline-grid;place-items:center;min-width:26px;height:18px;padding:0 3px;border-radius:4px;background:var(--c);color:#fff;font-size:10px;font-weight:700;flex:none}
+.A .urow.w .ab,.A .tab.w .ab{background:transparent;color:#555;border:1px dashed #777}
+.A .un{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.A .cnt{font-size:11px;color:#7b8391}
+.A .mini{width:20px;height:20px;border-radius:4px;font-size:15px;line-height:1;color:#555;opacity:0}
+.A .urow:hover .mini,.A .mini:focus-visible{opacity:1}
+.A .mini:hover{background:#d8dce3}
+.A .urow.add{color:#4b5260}
+.A .crow.rest{opacity:.62;border:1px dashed #b7bcc5;background:transparent}
+.A .crow.rest.on{opacity:1;background:#fff}
+.A .restsec{margin-top:16px;padding-top:8px;border-top:1px solid #d7dae0}
+.A .restnote{font-size:11px;color:#7b8391;padding:0 8px 0 24px}
+.A .main{display:flex;flex-direction:column;min-width:0;border-top:3px solid var(--c)}
+.A .tabbar{display:flex;align-items:flex-end;gap:2px;padding:6px 8px 0;background:#dfe2e7}
+.A .tab{display:flex;align-items:center;gap:7px;width:190px;max-width:190px;height:34px;padding:0 6px 0 8px;border-radius:8px 8px 0 0;position:relative;cursor:pointer;color:#3b424d;border-top:3px solid var(--c)}
+.A .tab:hover{background:#eceef1}
+.A .tab.on{background:#fff;color:#111}
+.A .tab.w{border-top-style:dashed}
+.A .tab .tt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.A .tab .x{width:18px;height:18px;border-radius:9px;font-size:14px;line-height:1}
+.A .tab .x:hover{background:#cfd3da}
+.A .tab.off{opacity:.55;cursor:default}
+.A .plus{width:30px;height:30px;margin-bottom:2px;border-radius:15px;font-size:18px}
+.A .plus:hover{background:#cdd1d8}
+.A .toolbar{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#fff;border-bottom:1px solid #dcdfe4}
+.A .nav{color:#8a919c;letter-spacing:6px}
+.A .omni{flex:1;display:flex;align-items:center;gap:8px;height:32px;padding:0 6px;border-radius:16px;background:#eef0f3;min-width:0}
+.A .chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:11px;font-size:12px;font-weight:600;white-space:nowrap}
+.A .chip.k{background:var(--c);color:#fff}
+.A .chip.u{background:#fff;border:1px solid #cfd3da}
+.A .chip.u b{font-size:10px;background:var(--c);color:#fff;border-radius:3px;padding:1px 4px}
+.A .chip.u.w b{background:none;color:#555;border:1px dashed #777}
+.A .url{color:#4b5260;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.A .omni.off .url{color:#8a919c}
+
+/* ===== B: Kundenleiste, Tab-Gruppen ===== */
+.B{display:grid;grid-template-columns:78px 1fr;font:13px/1.35 "Avenir Next","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#e4e7ec;background:#15181d}
+.B .rail{background:#0c0e11;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0;overflow:auto}
+.B .tilew{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;padding:3px 0;position:relative;color:#9aa2af;font-size:10.5px}
+.B .tilew.on{color:#fff}
+.B .tilew.on::before{content:"";position:absolute;left:0;top:8px;bottom:18px;width:4px;border-radius:0 3px 3px 0;background:#fff}
+.B .tile{width:46px;height:46px;border-radius:14px;background:var(--c);color:#fff;font-weight:700;font-size:15px;display:grid;place-items:center;transition:border-radius .15s}
+.B .tilew:hover .tile,.B .tilew.on .tile{border-radius:10px}
+.B .tilew.rest .tile{background:transparent;border:2px dashed var(--c);color:var(--c);opacity:.8}
+.B .tilew.rest{opacity:.8}
+.B .div{width:36px;border-top:1px solid #2b3039;margin:6px 0 2px}
+.B .divt{font-size:10px;color:#6c7480;margin-bottom:2px}
+.B .col{display:flex;flex-direction:column;min-width:0}
+.B .band{display:flex;align-items:center;gap:12px;height:38px;padding:0 14px;background:var(--c);color:#fff}
+.B .band b{font-size:15px}
+.B .band span{opacity:.85}
+.B .band .sp{flex:1}
+.B .band button{padding:4px 11px;border-radius:6px;background:rgba(255,255,255,.18);font-size:12px;font-weight:600}
+.B .band button:hover{background:rgba(255,255,255,.3)}
+.B .band button:disabled{opacity:.4;cursor:default}
+.B .tabs{display:flex;align-items:flex-end;gap:2px;padding:8px 10px 0;background:#1c2026;overflow:hidden}
+.B .grp{display:flex;align-items:flex-end;gap:2px;border-bottom:3px solid var(--g);margin-right:10px;padding-right:2px}
+.B .glab{align-self:center;margin-bottom:5px;padding:3px 9px;border-radius:7px;background:var(--g);color:var(--gt);font-size:12px;font-weight:700;white-space:nowrap}
+.B .grp.w{border-bottom-style:dashed}
+.B .grp.w .glab{background:transparent;border:1px dashed #8b93a0;color:#c9ced6}
+.B .tab{display:flex;align-items:center;gap:6px;width:156px;height:32px;padding:0 5px 0 8px;border-radius:8px 8px 0 0;color:#aab1bd;cursor:pointer}
+.B .tab:hover{background:#262b33}
+.B .tab.on{background:#2d333c;color:#fff}
+.B .tab .ab{font-size:10px;font-weight:700;padding:1px 4px;border-radius:3px;background:var(--g);color:var(--gt)}
+.B .grp.w .tab .ab{background:none;border:1px dashed #8b93a0;color:#c9ced6}
+.B .tab .tt{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.B .tab .x{width:18px;height:18px;border-radius:9px;line-height:1;font-size:14px}
+.B .tab .x:hover{background:#464d58}
+.B .tab.off{opacity:.5;cursor:default}
+.B .gp{width:24px;height:24px;margin-bottom:3px;border-radius:6px;font-size:16px;line-height:1;color:#9aa2af}
+.B .gp:hover{background:#2d333c;color:#fff}
+.B .toolbar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#2d333c}
+.B .nav{color:#7e8693;letter-spacing:6px}
+.B .omni{flex:1;display:flex;align-items:center;gap:8px;height:32px;padding:0 6px;border-radius:8px;background:#15181d;min-width:0}
+.B .chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:6px;font-size:12px;font-weight:700;white-space:nowrap}
+.B .chip.k{background:var(--c);color:#fff}
+.B .chip.u{background:var(--g);color:var(--gt)}
+.B .chip.u.w{background:none;border:1px dashed #8b93a0;color:#c9ced6}
+.B .url{color:#aab1bd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.B .page{background:#272c34;color:#9aa2af}
+.B .pg-h{color:#e4e7ec}
+.B .sk i,.B .sk2 b{background:#343a44}
+.B .rest .go{color:#fff}
+
+/* ===== C: Nebeneinander ===== */
+.C{display:flex;flex-direction:column;font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#17211d;background:#d9dfdb}
+.C .top{display:flex;align-items:center;gap:6px;padding:8px 12px;background:#17211d;color:#dfe7e2;flex-wrap:wrap}
+.C .top .app{font-family:Georgia,"Iowan Old Style",serif;font-style:italic;margin-right:10px;color:#9fb0a7}
+.C .kc{display:flex;align-items:center;gap:7px;padding:5px 12px 5px 8px;border-radius:7px;background:#25322c;color:#dfe7e2}
+.C .kc i{width:12px;height:12px;border-radius:3px;background:var(--c)}
+.C .kc:hover{background:#314039}
+.C .kc.on{background:#f1f4f2;color:#17211d;font-weight:700}
+.C .kc.rest{background:transparent;border:1px dashed #5d6f66;color:#8fa198}
+.C .kc.rest.on{background:#f1f4f2;color:#17211d;border-style:solid}
+.C .sep{width:1px;height:20px;background:#3a4a42;margin:0 6px}
+.C .ctx{display:flex;align-items:center;gap:14px;padding:10px 16px;border-bottom:1px solid #c3cbc6;background:#eef1ef;border-left:8px solid var(--c)}
+.C .ctx h1{font:italic 400 24px Georgia,"Iowan Old Style",serif}
+.C .ctx .tn{color:#58655e}
+.C .ctx .sp{flex:1}
+.C .ctx button{padding:6px 12px;border-radius:6px;background:#fff;border:1px solid #b3bdb7;font-weight:600}
+.C .ctx button:hover{background:#e3e8e5}
+.C .ctx button:disabled{opacity:.4;cursor:default}
+.C .ctx button.pri{background:#17211d;color:#fff;border-color:#17211d}
+.C .panes{flex:1;min-height:0;display:flex;gap:10px;padding:10px}
+.C .pane{flex:1;min-width:0;display:flex;flex-direction:column;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px #b9c3bd;border-top:6px solid var(--c)}
+.C .pane.w{border-top-style:dashed}
+.C .ph{display:flex;align-items:center;gap:9px;padding:7px 10px;background:#f1f4f2}
+.C .av{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--c);color:#fff;font-weight:700;font-size:12px}
+.C .pane.w .av{background:#fff;color:#444;border:2px dashed #777}
+.C .ph b{font-size:14px}
+.C .ph .tn{color:#657069;font-size:12px}
+.C .ph .sp{flex:1}
+.C .ph .x{width:24px;height:24px;border-radius:12px;font-size:16px;line-height:1;color:#555}
+.C .ph .x:hover{background:#d8dfdb}
+.C .ptabs{display:flex;align-items:flex-end;gap:2px;padding:0 8px;background:#f1f4f2;border-bottom:1px solid #d1d8d4}
+.C .tab{display:flex;align-items:center;gap:6px;max-width:170px;min-width:0;height:30px;padding:0 5px 0 9px;border-radius:7px 7px 0 0;cursor:pointer;color:#47524c}
+.C .tab:hover{background:#e3e8e5}
+.C .tab.on{background:#fff;color:#111;box-shadow:0 -2px 0 var(--c) inset}
+.C .tab .ab{font-size:10px;font-weight:700;color:#fff;background:var(--c);padding:1px 4px;border-radius:3px}
+.C .pane.w .tab .ab{background:none;color:#444;border:1px dashed #777}
+.C .tab .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.C .tab .x{width:16px;height:16px;border-radius:8px;font-size:13px;line-height:1;flex:none}
+.C .tab .x:hover{background:#cfd6d2}
+.C .tab.off{opacity:.55;cursor:default}
+.C .gp{width:26px;height:26px;margin-bottom:2px;border-radius:13px;font-size:16px}
+.C .gp:hover{background:#d8dfdb}
+.C .paddr{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #e0e5e2}
+.C .omni{flex:1;display:flex;align-items:center;gap:7px;height:28px;padding:0 5px;border-radius:6px;background:#eef1ef;min-width:0}
+.C .chip{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:5px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.C .chip.k{background:var(--c);color:#fff}
+.C .chip.u{background:#fff;border:1px solid #c3cbc6}
+.C .url{color:#47524c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.C .rest{background:#e9edea}
+.C .pane .page{min-height:0}
+.C .pane .pg-h{font-size:18px}
+.C .addpane{width:44px;border:2px dashed #aab5ae;border-radius:8px;font-size:22px;color:#58655e}
+.C .addpane:hover{background:#cfd7d2}
+</style>
+</head>
+<body>
+<nav id="sw" aria-label="Entwurf wählen"><span>Kunden-Browser, Hauptfenster</span>
+<a href="#A" data-v="A">A Seitenleiste mit Baum</a><a href="#B" data-v="B">B Kundenleiste und Tab-Gruppen</a><a href="#C" data-v="C">C Ansichten nebeneinander</a></nav>
+<div id="root"></div>
+<div id="toast" role="status"></div>
+<dialog id="dlg"><form id="dlgf" method="dialog">
+<h3 id="dlgt">Anwender anlegen</h3>
+<div class="row"><label>Name<input id="fn" required autocomplete="off" placeholder="z. B. Testbenutzer Weber"></label><label>Kürzel<input id="fa" maxlength="3" required autocomplete="off"></label></div>
+<label>Start-Adresse (optional)<input id="fu" autocomplete="off" placeholder="admin.microsoft.com"></label>
+<p class="hint">Der Anwender bekommt eigene Anmeldung, Cookies und Cache. Er sieht nichts von anderen Anwendern.</p>
+<div class="btns"><button type="button" id="dlgx">Abbrechen</button><button class="pri" type="submit">Anwender anlegen</button></div>
+</form></dialog>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+let n=100;const nid=()=>'t'+(++n);
+const POOL=[['Microsoft 365 Admin Center','admin.microsoft.com/#/users'],['Microsoft Entra Admin Center','entra.microsoft.com/#home'],['Exchange Admin Center','admin.exchange.microsoft.com'],['Teams Admin Center','admin.teams.microsoft.com']];
+
+function mk(name,short,color,tenant,users,tabs,rest){
+  const c={name,short,color,tenant,rest:!!rest,users:users.map(([i,nm,ab])=>({id:i,name:nm,abbr:ab})),act:{}};
+  c.tabs=tabs.map(([u,t,url])=>({id:nid(),u,title:t,url}));
+  c.tabs.forEach(t=>{if(!c.act[t.u])c.act[t.u]=t.id});
+  c.active=c.tabs[0]&&c.tabs[0].id;
+  c.panes=c.users.slice(0,2).map(u=>u.id);
+  return c;
+}
+const S={cur:'contoso',c:{
+  contoso:mk('Contoso','CO','#1b64d1','contoso.onmicrosoft.com',[['ad','Admin','AD'],['tm','Testbenutzer Meier','TM'],['hd','Helpdesk','HD']],[
+    ['ad','Microsoft 365 Admin Center','admin.microsoft.com/#/users'],['ad','Microsoft Entra Admin Center','entra.microsoft.com/#home'],
+    ['tm','Meine Apps','myapps.microsoft.com'],['tm','Outlook','outlook.office.com/mail'],
+    ['hd','Exchange Admin Center','admin.exchange.microsoft.com'],['w','Anmelden bei Microsoft 365','login.microsoftonline.com']]),
+  fabrikam:mk('Fabrikam','FA','#c4461a','fabrikam.onmicrosoft.com',[['ad','Admin','AD'],['tk','Testbenutzer Koch','TK']],[
+    ['ad','Teams Admin Center','admin.teams.microsoft.com'],['ad','Intune Admin Center','intune.microsoft.com'],['tk','Outlook','outlook.office.com/mail']]),
+  northwind:mk('Northwind Traders','NW','#17855a','northwind.onmicrosoft.com',[['ad','Admin','AD'],['hd','Helpdesk','HD']],[
+    ['ad','Microsoft 365 Admin Center','admin.microsoft.com'],['ad','SharePoint Admin Center','northwind-admin.sharepoint.com'],['hd','Exchange Admin Center','admin.exchange.microsoft.com']],true),
+  tailspin:mk('Tailspin Toys','TT','#7e3fc6','tailspin.onmicrosoft.com',[['ad','Admin','AD']],[
+    ['ad','Microsoft 365 Admin Center','admin.microsoft.com']])
+}};
+
+const cu=()=>S.c[S.cur];
+const U=(c,id)=>id==='w'?{id:'w',name:'Wegwerf',abbr:'W'}:c.users.find(u=>u.id===id)||{id,name:'?',abbr:'?'};
+const tabsOf=(c,u)=>c.tabs.filter(t=>t.u===u);
+const tabById=(c,id)=>c.tabs.find(t=>t.id===id);
+const actTab=(c,u)=>tabById(c,c.act[u])||tabsOf(c,u)[0];
+const curTab=c=>tabById(c,c.active);
+const hasW=c=>tabsOf(c,'w').length>0;
+
+function ensurePane(c,u){if(!c.panes.includes(u)){if(c.panes.length>=3)c.panes.pop();c.panes.push(u)}}
+function selectTab(c,id){const t=tabById(c,id);if(!t)return;c.active=id;c.act[t.u]=id}
+function addTab(c,u){
+  let t;
+  if(u==='w')t={id:nid(),u,title:'Anmelden bei Microsoft 365',url:'login.microsoftonline.com'};
+  else{const p=POOL[tabsOf(c,u).length%POOL.length];t={id:nid(),u,title:p[0],url:p[1]}}
+  const mine=tabsOf(c,u),last=mine[mine.length-1];
+  if(last)c.tabs.splice(c.tabs.indexOf(last)+1,0,t);else c.tabs.push(t);
+  selectTab(c,t.id);ensurePane(c,u);return t;
+}
+function closeTab(c,id){
+  const t=tabById(c,id);if(!t)return;const i=c.tabs.indexOf(t);c.tabs.splice(i,1);
+  const same=tabsOf(c,t.u);
+  if(c.act[t.u]===id)c.act[t.u]=same.length?same[0].id:undefined;
+  if(t.u==='w'&&!same.length)c.panes=c.panes.filter(p=>p!=='w');
+  if(c.active===id){const nx=same[0]||c.tabs[Math.max(0,i-1)];c.active=nx&&nx.id;if(nx)c.act[nx.u]=nx.id}
+}
+function toggleRest(k){
+  const c=S.c[k];c.rest=!c.rest;
+  if(c.rest){const w=tabsOf(c,'w').length;c.tabs=c.tabs.filter(t=>t.u!=='w');c.panes=c.panes.filter(p=>p!=='w');
+    if(!tabById(c,c.active)){c.active=c.tabs[0]&&c.tabs[0].id}
+    toast(`${c.name} ruht. ${c.tabs.length} Tabs entladen, Anmeldungen bleiben erhalten.`+(w?' Wegwerf-Tab verworfen.':''))}
+  else toast(`${c.name} läuft wieder. ${c.tabs.length} Tabs werden geladen.`);
+}
+let tt;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),3200)}
+
+function showMenu(el,items){
+  const m=document.createElement('div');m.className='menu';
+  items.forEach((it,i)=>{if(it==='-'){m.appendChild(document.createElement('hr'));return}
+    const b=document.createElement('button');b.innerHTML=(it.ab?`<span class="ab2">${esc(it.ab)}</span>`:'')+esc(it.label);
+    b.onclick=()=>{m.remove();it.fn();render()};m.appendChild(b)});
+  document.body.appendChild(m);
+  const r=el.getBoundingClientRect();m.style.top=(r.bottom+4)+'px';
+  m.style.left=Math.min(r.left,innerWidth-m.offsetWidth-8)+'px';
+}
+function userMenuItems(c,extra){
+  const it=c.users.map(u=>({ab:u.abbr,label:`Neuer Tab für ${u.name}`,fn:()=>addTab(c,u.id)}));
+  it.push('-',{ab:'W',label:'Wegwerf-Tab öffnen',fn:()=>addTab(c,'w')});
+  return it;
+}
+
+/* ---------- gemeinsame Bausteine ---------- */
+function page(c,t){
+  if(!t)return `<div class="page"><div class="pg-in"><div class="pg-h">Kein Tab geöffnet</div><div class="pg-s">Mit + einen neuen Tab für einen Anwender öffnen.</div></div></div>`;
+  const u=U(c,t.u);
+  const who=t.u==='w'?'Nicht angemeldet. Wegwerf-Speicher, wird beim Schließen verworfen.':`Angemeldet als ${esc(u.name)} in ${esc(c.tenant)}`;
+  return `<div class="page"><div class="pg-in"><div class="pg-h">${esc(t.title)}</div><div class="pg-s">Attrappe der Seite. ${who}</div><div class="sk"><i></i><i></i><i></i></div><div class="sk2"><b></b><b></b></div></div></div>`;
+}
+function restPanel(k,c){
+  return `<div class="rest" style="--c:${c.color}"><h2>${esc(c.name)} ruht</h2><p>${c.tabs.length} Tabs sind entladen und belegen keinen Speicher. Anmeldungen und Tab-Liste bleiben erhalten.</p><button class="go" data-a="rest" data-k="${k}">Fortsetzen</button></div>`;
+}
+const tabTitles=c=>c.tabs.map(t=>esc(t.title)).join(', ');
+
+/* ---------- A ---------- */
+function vA(){
+  const k=S.cur,c=cu(),t=curTab(c);const keys=Object.keys(S.c);
+  const crow=kk=>{const d=S.c[kk];
+    let h=`<div class="crow ${kk===k?'on':''} ${d.rest?'rest':''}" style="--c:${d.color}" data-a="cust" data-k="${kk}"><span class="sw"></span><span class="cn">${esc(d.name)}</span><button class="rb" data-a="rest" data-k="${kk}">${d.rest?'Fortsetzen':'Ruhen'}</button></div>`;
+    if(d.rest){h+=`<div class="restnote">${d.tabs.length} Tabs entladen</div>`;return h}
+    const sel=kk===k&&t?t.u:null;
+    h+=`<div class="ulist" style="--c:${d.color}">`+d.users.map(u=>`<div class="urow ${sel===u.id?'on':''}" data-a="usr" data-k="${kk}" data-u="${u.id}"><span class="ab">${u.abbr}</span><span class="un">${esc(u.name)}</span><span class="cnt">${tabsOf(d,u.id).length}</span><button class="mini" data-a="newfor" data-k="${kk}" data-u="${u.id}" title="Neuer Tab für ${esc(u.name)}" aria-label="Neuer Tab für ${esc(u.name)}">+</button></div>`).join('');
+    if(kk===k){
+      h+=`<div class="urow w ${sel==='w'?'on':''}" data-a="wegwerf" data-k="${kk}"><span class="ab">W</span><span class="un">Wegwerf-Tab öffnen</span><span class="cnt">${tabsOf(d,'w').length||''}</span></div>`;
+      h+=`<div class="urow add" data-a="adduser" data-k="${kk}"><span class="ab" style="background:#fff;color:#444;border:1px solid #bbb">+</span><span class="un">Anwender anlegen</span></div>`}
+    return h+'</div>'};
+  const act=keys.filter(x=>!S.c[x].rest),res=keys.filter(x=>S.c[x].rest);
+  const side=`<aside class="side"><h4>Kunden und Anwender</h4>${act.map(crow).join('')}${res.length?`<div class="restsec"><h4>Ruhende Kunden</h4>${res.map(crow).join('')}</div>`:''}</aside>`;
+  const tabs=c.tabs.map(x=>{const u=U(c,x.u);return `<div class="tab ${x.id===c.active?'on':''} ${x.u==='w'?'w':''} ${c.rest?'off':''}" style="--c:${c.color}" data-a="tab" data-id="${x.id}" title="${esc(x.title)} (${esc(u.name)})"><span class="ab">${u.abbr}</span><span class="tt">${esc(x.title)}</span>${c.rest?'':`<button class="x" data-a="close" data-id="${x.id}" aria-label="Tab schließen">×</button>`}</div>`}).join('');
+  let bar;
+  if(c.rest)bar=`<div class="omni off"><span class="chip k">${esc(c.name)}</span><span class="url">Kunde ruht. Zum Laden fortsetzen.</span></div>`;
+  else if(t){const u=U(c,t.u);bar=`<div class="omni"><span class="chip k">${esc(c.name)}</span><span class="chip u ${t.u==='w'?'w':''}"><b>${u.abbr}</b>${t.u==='w'?'Wegwerf':esc(u.name)}</span><span class="url">${esc(t.url)}</span></div>`}
+  else bar=`<div class="omni off"><span class="chip k">${esc(c.name)}</span><span class="url">Kein Tab geöffnet</span></div>`;
+  return `<div class="A" style="--c:${c.color}">${side}<div class="main"><div class="tabbar">${tabs}${c.rest?'':'<button class="plus" data-a="newmenu" aria-label="Neuer Tab" title="Neuer Tab">+</button>'}</div><div class="toolbar"><span class="nav">‹ › ↻</span>${bar}</div>${c.rest?restPanel(k,c):page(c,t)}</div></div>`;
+}
+
+/* ---------- B ---------- */
+function grpStyle(c,i){
+  const col=c.color;
+  return [[`${col}`,'#fff'],[`color-mix(in srgb,${col} 45%,#fff)`,'#10141a'],[`color-mix(in srgb,${col} 55%,#000)`,'#fff']][i%3];
+}
+function vB(){
+  const k=S.cur,c=cu(),t=curTab(c);const keys=Object.keys(S.c);
+  const tile=kk=>{const d=S.c[kk];return `<div class="tilew ${kk===k?'on':''} ${d.rest?'rest':''}" style="--c:${d.color}"><button class="tile" data-a="cust" data-k="${kk}" title="${esc(d.name)}${d.rest?' (ruht)':''}" aria-label="${esc(d.name)}">${d.short}</button>${esc(d.name.split(' ')[0])}</div>`};
+  const act=keys.filter(x=>!S.c[x].rest),res=keys.filter(x=>S.c[x].rest);
+  const rail=`<nav class="rail" aria-label="Kunden">${act.map(tile).join('')}${res.length?`<div class="div"></div><div class="divt">Ruhend</div>${res.map(tile).join('')}`:''}</nav>`;
+  const band=`<div class="band"><b>${esc(c.name)}</b><span>${esc(c.tenant)}${c.rest?' · ruht':''}</span><span class="sp"></span><button data-a="adduser" ${c.rest?'disabled':''}>Anwender anlegen</button><button data-a="wegwerf" ${c.rest?'disabled':''}>Wegwerf-Tab</button><button data-a="rest" data-k="${k}">${c.rest?'Fortsetzen':'Ruhen'}</button></div>`;
+  const ids=[...c.users.map(u=>u.id)];if(hasW(c))ids.push('w');
+  const groups=ids.map((uid,i)=>{const u=U(c,uid);const [g,gt]=uid==='w'?['#6b7280','#fff']:grpStyle(c,i);
+    const tb=tabsOf(c,uid).map(x=>`<div class="tab ${x.id===c.active?'on':''} ${c.rest?'off':''}" data-a="tab" data-id="${x.id}" title="${esc(x.title)}"><span class="ab">${u.abbr}</span><span class="tt">${esc(x.title)}</span>${c.rest?'':`<button class="x" data-a="close" data-id="${x.id}" aria-label="Tab schließen">×</button>`}</div>`).join('');
+    return `<div class="grp ${uid==='w'?'w':''}" style="--g:${g};--gt:${gt}"><span class="glab">${esc(u.name)}</span>${tb}${c.rest?'':`<button class="gp" data-a="newfor" data-u="${uid}" aria-label="Neuer Tab für ${esc(u.name)}" title="Neuer Tab für ${esc(u.name)}">+</button>`}</div>`}).join('');
+  let bar;
+  if(c.rest)bar=`<div class="omni"><span class="chip k">${esc(c.name)}</span><span class="url">Kunde ruht. Zum Laden fortsetzen.</span></div>`;
+  else if(t){const idx=Math.max(0,ids.indexOf(t.u));const [g,gt]=t.u==='w'?['#6b7280','#fff']:grpStyle(c,idx);
+    bar=`<div class="omni"><span class="chip k">${esc(c.name)}</span><span class="chip u ${t.u==='w'?'w':''}" style="--g:${g};--gt:${gt}">${t.u==='w'?'Wegwerf':esc(U(c,t.u).name)}</span><span class="url">${esc(t.url)}</span></div>`}
+  else bar=`<div class="omni"><span class="chip k">${esc(c.name)}</span><span class="url">Kein Tab geöffnet</span></div>`;
+  return `<div class="B" style="--c:${c.color}">${rail}<div class="col">${band}<div class="tabs">${groups}</div><div class="toolbar"><span class="nav">‹ › ↻</span>${bar}</div>${c.rest?restPanel(k,c):page(c,t)}</div></div>`;
+}
+
+/* ---------- C ---------- */
+function vC(){
+  const k=S.cur,c=cu();const keys=Object.keys(S.c);
+  c.panes=c.panes.filter(p=>p==='w'?hasW(c):c.users.some(u=>u.id===p));
+  if(!c.panes.length&&c.users.length)c.panes=[c.users[0].id];
+  const kc=kk=>{const d=S.c[kk];return `<button class="kc ${kk===k?'on':''} ${d.rest?'rest':''}" style="--c:${d.color}" data-a="cust" data-k="${kk}"><i></i>${esc(d.name)}${d.rest?' (ruht)':''}</button>`};
+  const act=keys.filter(x=>!S.c[x].rest),res=keys.filter(x=>S.c[x].rest);
+  const top=`<div class="top"><span class="app">Kunden-Browser</span>${act.map(kc).join('')}${res.length?`<span class="sep"></span>${res.map(kc).join('')}`:''}</div>`;
+  const ctx=`<div class="ctx" style="--c:${c.color}"><h1>${esc(c.name)}</h1><span class="tn">${esc(c.tenant)}</span><span class="sp"></span><button data-a="paneadd" ${c.rest?'disabled':''}>Ansicht hinzufügen</button><button data-a="wegwerf" ${c.rest?'disabled':''}>Wegwerf-Tab</button><button data-a="adduser" ${c.rest?'disabled':''}>Anwender anlegen</button><button class="pri" data-a="rest" data-k="${k}">${c.rest?'Fortsetzen':'Ruhen'}</button></div>`;
+  const pane=uid=>{const u=U(c,uid),mine=tabsOf(c,uid),at=actTab(c,uid);const w=uid==='w';
+    const tb=mine.map(x=>`<div class="tab ${at&&x.id===at.id?'on':''}" data-a="tab" data-id="${x.id}" title="${esc(x.title)}"><span class="ab">${u.abbr}</span><span class="tt">${esc(x.title)}</span><button class="x" data-a="close" data-id="${x.id}" aria-label="Tab schließen">×</button></div>`).join('');
+    const bar=at?`<div class="omni"><span class="chip k">${esc(c.name)}</span><span class="chip u">${w?'Wegwerf':esc(u.name)}</span><span class="url">${esc(at.url)}</span></div>`:`<div class="omni"><span class="chip k">${esc(c.name)}</span><span class="chip u">${esc(u.name)}</span><span class="url">Kein Tab geöffnet</span></div>`;
+    return `<section class="pane ${w?'w':''}" style="--c:${c.color}"><div class="ph"><span class="av">${u.abbr}</span><b>${esc(u.name)}</b><span class="tn">${w?'frischer Speicher, wird verworfen':mine.length+' Tabs, eigene Anmeldung'}</span><span class="sp"></span><button class="x" data-a="paneclose" data-u="${uid}" aria-label="Ansicht schließen" title="Ansicht schließen">×</button></div><div class="ptabs">${tb}<button class="gp" data-a="newfor" data-u="${uid}" aria-label="Neuer Tab für ${esc(u.name)}" title="Neuer Tab für ${esc(u.name)}">+</button></div><div class="paddr">${bar}</div>${page(c,at)}</section>`};
+  const body=c.rest?restPanel(k,c):`<div class="panes">${c.panes.map(pane).join('')}${c.panes.length<3?'<button class="addpane" data-a="paneadd" aria-label="Ansicht hinzufügen" title="Ansicht hinzufügen">+</button>':''}</div>`;
+  return `<div class="C" style="--c:${c.color}">${top}${ctx}${body}</div>`;
+}
+
+/* ---------- Steuerung ---------- */
+const V={A:vA,B:vB,C:vC};
+function variant(){const h=location.hash.slice(1).toUpperCase();return V[h]?h:'A'}
+function render(){
+  const v=variant();
+  document.querySelectorAll('#sw a').forEach(a=>a.classList.toggle('on',a.dataset.v===v));
+  $('#root').innerHTML=V[v]();
+}
+addEventListener('hashchange',()=>{document.querySelectorAll('.menu').forEach(m=>m.remove());render()});
+
+document.addEventListener('click',e=>{
+  const m=document.querySelector('.menu');if(m&&!m.contains(e.target))m.remove();
+  const el=e.target.closest('#root [data-a]');if(!el)return;
+  const d=el.dataset,a=d.a;
+  if(d.k&&S.c[d.k])S.cur=d.k;
+  const c=cu();
+  if(a==='cust'){}
+  else if(a==='rest')toggleRest(d.k||S.cur);
+  else if(a==='usr'){const at=actTab(c,d.u);if(at)selectTab(c,at.id);else addTab(c,d.u);ensurePane(c,d.u)}
+  else if(a==='tab'){if(!c.rest)selectTab(c,d.id)}
+  else if(a==='close')closeTab(c,d.id);
+  else if(a==='newfor'){if(!c.rest)addTab(c,d.u)}
+  else if(a==='wegwerf'){if(!c.rest){addTab(c,'w');toast('Wegwerf-Tab geöffnet. Beim Schließen wird alles verworfen.')}}
+  else if(a==='newmenu'){showMenu(el,userMenuItems(c));return}
+  else if(a==='paneadd'){
+    const items=c.users.filter(u=>!c.panes.includes(u.id)).map(u=>({ab:u.abbr,label:`${u.name} nebenan zeigen`,fn:()=>{ensurePane(c,u.id);if(!tabsOf(c,u.id).length)addTab(c,u.id)}}));
+    if(!c.panes.includes('w'))items.push('-',{ab:'W',label:'Wegwerf-Tab nebenan öffnen',fn:()=>addTab(c,'w')});
+    showMenu(el,items);return}
+  else if(a==='paneclose'){c.panes=c.panes.filter(p=>p!==d.u)}
+  else if(a==='adduser'){if(!c.rest)openDlg(c);return}
+  render();
+});
+
+function openDlg(c){
+  const dlg=$('#dlg');dlg.style.setProperty('--c',c.color);$('#dlgf').style.setProperty('--c',c.color);
+  $('#dlgt').textContent=`Anwender für ${c.name} anlegen`;
+  ['fn','fa','fu'].forEach(i=>$('#'+i).value='');dlg.dataset.abEdited='';
+  dlg.showModal();$('#fn').focus();
+}
+$('#fn').addEventListener('input',e=>{if($('#dlg').dataset.abEdited)return;
+  const w=e.target.value.trim().split(/\s+/).filter(Boolean);
+  $('#fa').value=(w.length>1?w[0][0]+w[w.length-1][0]:(w[0]||'').slice(0,2)).toUpperCase()});
+$('#fa').addEventListener('input',e=>{$('#dlg').dataset.abEdited='1';e.target.value=e.target.value.toUpperCase()});
+$('#dlgx').onclick=()=>$('#dlg').close();
+$('#dlgf').addEventListener('submit',e=>{
+  e.preventDefault();const c=cu();const name=$('#fn').value.trim(),ab=$('#fa').value.trim();if(!name||!ab)return;
+  const id='u'+(++n);c.users.push({id,name,abbr:ab});
+  const url=$('#fu').value.trim()||'admin.microsoft.com';
+  const t={id:nid(),u:id,title:'Microsoft 365 Admin Center',url};c.tabs.push(t);selectTab(c,t.id);ensurePane(c,id);
+  $('#dlg').close();toast(`Anwender ${name} angelegt. Bitte einmal bei ${c.name} anmelden.`);render();
+});
+render();
+</script>
+</body>
+</html>
