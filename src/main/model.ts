@@ -1,0 +1,184 @@
+import { randomUUID } from 'node:crypto';
+import type { Anwender, AppZustand, Id, Kunde, Tab } from '../shared/model';
+import { partitionFuer } from './partition';
+
+export function leererZustand(): AppZustand {
+  return {
+    version: 1,
+    kunden: [],
+    tabs: [],
+    aktiverKundeId: null,
+    aktiverTabId: null,
+    seitenleisteEingeklappt: false,
+    ausstehendeLoeschungen: [],
+    einstellungen: { tabSchlafMinuten: 30 },
+  };
+}
+
+/** Initialen der ersten zwei Wörter, bei einem Wort die ersten zwei Buchstaben; Großbuchstaben. */
+export function kuerzelVorschlag(name: string): string {
+  const woerter = name.trim().split(/\s+/).filter(Boolean);
+  if (woerter.length === 0) return '';
+  const zeichen = (w: string) => Array.from(w);
+  if (woerter.length === 1) return zeichen(woerter[0]).slice(0, 2).join('').toUpperCase();
+  return woerter
+    .slice(0, 2)
+    .map((w) => zeichen(w)[0])
+    .join('')
+    .toUpperCase();
+}
+
+export function kundeAnlegen(
+  z: AppZustand,
+  p: { name: string; farbe: string; downloadOrdner: string; kuerzel?: string },
+): { z: AppZustand; kunde: Kunde } {
+  const kunde: Kunde = {
+    id: randomUUID(),
+    name: p.name,
+    kuerzel: p.kuerzel ?? kuerzelVorschlag(p.name),
+    farbe: p.farbe,
+    ruhend: false,
+    downloadOrdner: p.downloadOrdner,
+    anwender: [],
+  };
+  return { z: { ...z, kunden: [...z.kunden, kunde] }, kunde };
+}
+
+export function anwenderAnlegen(
+  z: AppZustand,
+  kundeId: Id,
+  p: { name: string; kuerzel: string; startAdressen: string[] },
+): { z: AppZustand; anwender: Anwender } {
+  const anwender: Anwender = {
+    id: randomUUID(),
+    kundeId,
+    name: p.name,
+    kuerzel: p.kuerzel,
+    startAdressen: [...p.startAdressen],
+  };
+  const kunden = z.kunden.map((k) => (k.id === kundeId ? { ...k, anwender: [...k.anwender, anwender] } : k));
+  return { z: { ...z, kunden }, anwender };
+}
+
+function kundeVonAnwender(z: AppZustand, anwenderId: Id): Kunde | undefined {
+  return z.kunden.find((k) => k.anwender.some((a) => a.id === anwenderId));
+}
+
+export function tabHinzufuegen(
+  z: AppZustand,
+  anwenderId: Id,
+  url: string,
+  titel: string,
+): { z: AppZustand; tab: Tab } {
+  const kunde = kundeVonAnwender(z, anwenderId);
+  const tab: Tab = { id: randomUUID(), anwenderId, url, titel, zuletztAngesehen: Date.now(), geschlafen: false };
+  let letzter = -1;
+  z.tabs.forEach((t, i) => {
+    if (t.anwenderId === anwenderId) letzter = i;
+  });
+  const tabs = [...z.tabs];
+  // Hat der Anwender noch keinen Tab: ans Ende.
+  if (letzter < 0) tabs.push(tab);
+  else tabs.splice(letzter + 1, 0, tab);
+  return {
+    z: { ...z, tabs, aktiverTabId: tab.id, aktiverKundeId: kunde ? kunde.id : z.aktiverKundeId },
+    tab,
+  };
+}
+
+/** Nach dem Schließen des aktiven Tabs: Tab desselben Anwenders, sonst linker Nachbar, sonst null. */
+export function tabSchliessen(z: AppZustand, tabId: Id): AppZustand {
+  const index = z.tabs.findIndex((t) => t.id === tabId);
+  if (index < 0) return z;
+  const tab = z.tabs[index];
+  const tabs = z.tabs.filter((t) => t.id !== tabId);
+  if (z.aktiverTabId !== tabId) return { ...z, tabs };
+  const gleicher = [...tabs.slice(0, index).reverse(), ...tabs.slice(index)].find(
+    (t) => t.anwenderId === tab.anwenderId,
+  );
+  const naechster = gleicher ?? tabs[index - 1] ?? null;
+  return neuAktiv({ ...z, tabs }, naechster);
+}
+
+function neuAktiv(z: AppZustand, tab: Tab | null): AppZustand {
+  if (!tab) return { ...z, aktiverTabId: null };
+  const kunde = kundeVonAnwender(z, tab.anwenderId);
+  return { ...z, aktiverTabId: tab.id, aktiverKundeId: kunde ? kunde.id : z.aktiverKundeId };
+}
+
+export function tabWaehlen(z: AppZustand, tabId: Id): AppZustand {
+  const tab = z.tabs.find((t) => t.id === tabId);
+  if (!tab) return z;
+  const tabs = z.tabs.map((t) => (t.id === tabId ? { ...t, zuletztAngesehen: Date.now() } : t));
+  return neuAktiv({ ...z, tabs }, tab);
+}
+
+export function kundeWaehlen(z: AppZustand, kundeId: Id): AppZustand {
+  if (!z.kunden.some((k) => k.id === kundeId)) return z;
+  return { ...z, aktiverKundeId: kundeId };
+}
+
+export function ruhenUmschalten(z: AppZustand, kundeId: Id): AppZustand {
+  if (!z.kunden.some((k) => k.id === kundeId)) return z;
+  return { ...z, kunden: z.kunden.map((k) => (k.id === kundeId ? { ...k, ruhend: !k.ruhend } : k)) };
+}
+
+export function seitenleisteUmschalten(z: AppZustand): AppZustand {
+  return { ...z, seitenleisteEingeklappt: !z.seitenleisteEingeklappt };
+}
+
+export function umbenennen(
+  z: AppZustand,
+  p: { art: 'kunde' | 'anwender'; id: Id; name: string; kuerzel?: string },
+): AppZustand {
+  const aendern = <T extends { name: string; kuerzel: string }>(o: T): T => ({
+    ...o,
+    name: p.name,
+    kuerzel: p.kuerzel ?? o.kuerzel,
+  });
+  if (p.art === 'kunde') {
+    return { ...z, kunden: z.kunden.map((k) => (k.id === p.id ? aendern(k) : k)) };
+  }
+  return {
+    ...z,
+    kunden: z.kunden.map((k) => ({ ...k, anwender: k.anwender.map((a) => (a.id === p.id ? aendern(a) : a)) })),
+  };
+}
+
+function aktivBereinigen(z: AppZustand): AppZustand {
+  const tabAktiv = z.tabs.some((t) => t.id === z.aktiverTabId);
+  const kundeAktiv = z.kunden.some((k) => k.id === z.aktiverKundeId);
+  return {
+    ...z,
+    aktiverTabId: tabAktiv ? z.aktiverTabId : null,
+    aktiverKundeId: kundeAktiv ? z.aktiverKundeId : null,
+  };
+}
+
+export function anwenderLoeschen(z: AppZustand, anwenderId: Id): AppZustand {
+  const kunde = kundeVonAnwender(z, anwenderId);
+  if (!kunde) return z;
+  return aktivBereinigen({
+    ...z,
+    kunden: z.kunden.map((k) =>
+      k.id === kunde.id ? { ...k, anwender: k.anwender.filter((a) => a.id !== anwenderId) } : k,
+    ),
+    tabs: z.tabs.filter((t) => t.anwenderId !== anwenderId),
+    ausstehendeLoeschungen: [...z.ausstehendeLoeschungen, partitionFuer(kunde.id, anwenderId)],
+  });
+}
+
+export function kundeLoeschen(z: AppZustand, kundeId: Id): AppZustand {
+  const kunde = z.kunden.find((k) => k.id === kundeId);
+  if (!kunde) return z;
+  const ids = new Set(kunde.anwender.map((a) => a.id));
+  return aktivBereinigen({
+    ...z,
+    kunden: z.kunden.filter((k) => k.id !== kundeId),
+    tabs: z.tabs.filter((t) => !ids.has(t.anwenderId)),
+    ausstehendeLoeschungen: [
+      ...z.ausstehendeLoeschungen,
+      ...kunde.anwender.map((a) => partitionFuer(kunde.id, a.id)),
+    ],
+  });
+}
