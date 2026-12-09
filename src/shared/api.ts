@@ -7,6 +7,7 @@ export interface OberflaechenStand {
   aktiverKundeId: Id | null;
   aktiverTabId: string | null;
   seitenleisteEingeklappt: boolean;
+  favoritenleisteAusgeblendet: boolean;
   hinweis: string | null;
 }
 
@@ -31,6 +32,7 @@ export type Befehl =
   | { art: 'navigieren'; tabId: string; eingabe: string }
   | { art: 'ruhenUmschalten'; kundeId: string }
   | { art: 'seitenleisteUmschalten' }
+  | { art: 'favoritenleisteUmschalten' }
   | { art: 'seitenBereich'; x: number; y: number; width: number; height: number }
   | { art: 'anwenderAendern'; anwenderId: string; name: string; kuerzel: string; startAdresse: string }
   | { art: 'kundeAendern'; kundeId: string; name: string; kuerzel: string; farbe: string; downloadOrdner?: '' }

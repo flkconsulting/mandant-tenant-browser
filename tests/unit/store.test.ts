@@ -249,6 +249,24 @@ describe('ZustandsSpeicher', () => {
     };
     const ablegen = (z: unknown) => writeFile(datei, Buffer.from(PRAEFIX + Buffer.from(JSON.stringify(z)).toString('base64')));
 
+    it('altes Format ohne favoritenleisteAusgeblendet: lädt mit false, kein Hinweis', async () => {
+      const alt = mitAnwender([]);
+      delete (alt as Partial<typeof alt>).favoritenleisteAusgeblendet;
+      await ablegen(alt);
+      const r = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r.hinweis).toBeNull();
+      expect(r.zustand.favoritenleisteAusgeblendet).toBe(false);
+      expect(r.zustand.kunden).toHaveLength(1);
+    });
+
+    it('favoritenleisteAusgeblendet bleibt beim Speichern und Laden erhalten', async () => {
+      const z = leererZustand();
+      z.favoritenleisteAusgeblendet = true;
+      await new ZustandsSpeicher(datei, fake()).speichern(z);
+      const r = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r.zustand.favoritenleisteAusgeblendet).toBe(true);
+    });
+
     it('altes Format ohne favoriten: wird zu [], kein Hinweis, Datei bleibt', async () => {
       await ablegen(mitAnwender(undefined));
       const r = await new ZustandsSpeicher(datei, fake()).laden();

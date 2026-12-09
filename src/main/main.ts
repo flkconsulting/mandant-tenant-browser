@@ -28,6 +28,7 @@ import {
   loeschungenErledigt,
   ruhenUmschalten,
   seitenleisteUmschalten,
+  favoritenleisteUmschalten,
   tabHinzufuegen,
   tabSchliessen,
   tabWaehlen,
@@ -118,6 +119,7 @@ function stand(): OberflaechenStand {
     aktiverKundeId: zustand.aktiverKundeId,
     aktiverTabId: aktiverWegwerfId ?? zustand.aktiverTabId,
     seitenleisteEingeklappt: zustand.seitenleisteEingeklappt,
+    favoritenleisteAusgeblendet: zustand.favoritenleisteAusgeblendet,
     hinweis: meldung ?? ladeHinweis,
   };
 }
@@ -480,6 +482,10 @@ function befehlAusfuehren(b: Befehl): void {
     }
     case 'seitenleisteUmschalten':
       zustand = seitenleisteUmschalten(zustand);
+      aenderung();
+      return;
+    case 'favoritenleisteUmschalten':
+      zustand = favoritenleisteUmschalten(zustand);
       aenderung();
       return;
     case 'seitenBereich':

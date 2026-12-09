@@ -31,7 +31,7 @@ async function mitApp(
   }
 }
 
-const stern = (f: Page) => f.locator('button.star');
+const stern = (f: Page) => f.locator('button.star:not(.lsym)');
 const senden = (f: Page, b: object): Promise<void> => f.evaluate((x) => (window as unknown as { kb: { senden(b: object): Promise<void> } }).kb.senden(x), b);
 const dialog = (f: Page) => f.locator('#dlg-favorit');
 /** Stern drücken und das Fenster mit den Vorgaben speichern. */
@@ -293,4 +293,38 @@ test('Aufforderung ordnerAnlegen öffnet das Namensfenster', async () => {
     await expect(d).toBeHidden();
     await expect(fenster.locator('.favleiste button.ordner')).toHaveText(['Neu ▾']);
   });
+});
+
+test('Favoritenleiste lässt sich aus- und einblenden und bleibt nach dem Neustart ausgeblendet', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-e2e-'));
+  const symbol = (f: Page) => f.locator('button.lsym');
+  try {
+    await mitApp(dir, async ({ app, fenster, basis }) => {
+      await expect(symbol(fenster)).toHaveCount(0);
+      await aufrufen(app, 'oeffneTab', K1_A1, `${basis}/zeige`);
+      await expect(fenster.locator('.tab.on .tt')).toHaveText('Zeigeseite');
+      await expect(symbol(fenster)).toHaveCount(0);
+      await sternSpeichern(fenster);
+      await expect(fenster.locator('.favleiste')).toHaveCount(1);
+      await expect(symbol(fenster)).toHaveAttribute('aria-label', 'Favoritenleiste ausblenden');
+      await expect(symbol(fenster)).toHaveAttribute('aria-pressed', 'true');
+      await symbol(fenster).click();
+      await expect(fenster.locator('.favleiste')).toHaveCount(0);
+      await expect(symbol(fenster)).toHaveAttribute('aria-label', 'Favoritenleiste einblenden');
+      await expect(symbol(fenster)).toHaveAttribute('aria-pressed', 'false');
+      await expect(stern(fenster)).toHaveText('★');
+      await symbol(fenster).click();
+      await expect(fenster.locator('.favleiste')).toHaveCount(1);
+      await symbol(fenster).click();
+      await expect(fenster.locator('.favleiste')).toHaveCount(0);
+    });
+    await mitApp(dir, async ({ app, fenster, basis }) => {
+      await fenster.locator('.urow').first().click();
+      await aufrufen(app, 'oeffneTab', K1_A1, `${basis}/zeige`);
+      await expect(symbol(fenster)).toHaveAttribute('aria-pressed', 'false');
+      await expect(fenster.locator('.favleiste')).toHaveCount(0);
+    });
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -8,6 +8,7 @@ describe('befehlPruefen', () => {
     });
     expect(befehlPruefen({ art: 'tabOeffnen', anwenderId: 'wegwerf', kundeId: 'k' })).not.toBeNull();
     expect(befehlPruefen({ art: 'seitenleisteUmschalten' })).toEqual({ art: 'seitenleisteUmschalten' });
+    expect(befehlPruefen({ art: 'favoritenleisteUmschalten' })).toEqual({ art: 'favoritenleisteUmschalten' });
     expect(befehlPruefen({ art: 'seitenBereich', x: 0, y: 1, width: 2, height: 3 })).not.toBeNull();
     expect(befehlPruefen({ art: 'anwenderAnlegen', kundeId: 'k', name: 'A', kuerzel: 'A' })).not.toBeNull();
   });

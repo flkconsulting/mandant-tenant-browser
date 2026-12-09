@@ -93,6 +93,7 @@ Favoriten gehören zum Anwender (D-6), nicht zum Kunden. Sie erscheinen als Leis
 
 - Favorit setzen oder ändern: Stern „☆“/„★“ am Ende der Adresszeile öffnet das Fenster „Favorit“. Dort Name (Standard: Seitentitel, höchstens 200 Zeichen; leer = Host der Adresse) und Ordner wählen, dann „Speichern“. Bei einem vorhandenen Favoriten zeigt das Fenster dessen Name und Ordner und einen Knopf „Entfernen“.
 - Neuer Ordner: im Fenster bei „Ordner“ „Neuer Ordner …“ wählen und den Namen eintragen (1 bis 40 Zeichen). Ohne Namen lässt sich nicht speichern.
+- Leiste ein- und ausblenden: Symbol „▤“ rechts neben dem Stern (nur sichtbar, wenn die Leiste sonst erscheinen würde). Die Einstellung gilt für alle Kunden und Anwender und bleibt nach dem Neustart erhalten; der Stern funktioniert auch bei ausgeblendeter Leiste.
 - Favorit öffnen: Klick auf den Eintrag; die Seite lädt im aktiven Tab.
 - Ordner: erscheinen links in der Leiste als „Name ▾“. Ein Klick öffnet ein Menü mit den Favoriten des Ordners; ein Eintrag öffnet die Seite im aktiven Tab. Favoriten in Ordnern werden über das Ordnermenü bearbeitet (Rechtsklick auf den Ordner, dann den Favoriten wählen).
 - Rechtsklick: auf einen losen Favoriten (Umbenennen, Verschieben nach Leiste oder Ordner, Entfernen), auf einen Ordner (Umbenennen, Neuer Ordner, Ordner entfernen, darunter die Favoriten des Ordners mit Umbenennen, Verschieben und Entfernen) und auf die freie Leiste (Neuer Ordner …). Ein Ordner lässt sich auch leer behalten; beim Entfernen eines Favoriten bleibt sein Ordner bestehen.

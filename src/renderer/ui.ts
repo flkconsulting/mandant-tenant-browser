@@ -370,10 +370,17 @@ function render(s: OberflaechenStand): void {
       const label = ist ? 'Favorit entfernen' : 'Favorit setzen';
       omni.appendChild(knopf(`star${ist ? ' on' : ''}`, ist ? '★' : '☆', label, () => favoritFenster(normal, anw, aktiv.farbe)));
     }
+    const leisteMoeglich = !aktiv.ruhend && !!anw && (anw.favoriten.length > 0 || anw.favoritenOrdner.length > 0) && !weg;
+    if (leisteMoeglich) {
+      const sichtbar = !s.favoritenleisteAusgeblendet;
+      const sym = knopf('star lsym', '▤', sichtbar ? 'Favoritenleiste ausblenden' : 'Favoritenleiste einblenden', () => senden({ art: 'favoritenleisteUmschalten' }));
+      sym.setAttribute('aria-pressed', String(sichtbar));
+      omni.appendChild(sym);
+    }
     const werkzeug = el('div', 'toolbar', undefined, [nav, omni]);
     main.append(leiste, werkzeug);
 
-    if (!aktiv.ruhend && anw && (anw.favoriten.length > 0 || anw.favoritenOrdner.length > 0) && !weg) {
+    if (leisteMoeglich && !s.favoritenleisteAusgeblendet && anw) {
       const fl = el('div', 'favleiste');
       fl.setAttribute('aria-label', 'Favoriten');
       fl.oncontextmenu = (ev) => menueOeffnen(ev, anw.id, { art: 'leiste' });

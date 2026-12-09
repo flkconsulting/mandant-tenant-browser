@@ -44,6 +44,8 @@ export interface AppZustand {
   aktiverKundeId: Id | null;
   aktiverTabId: Id | null;
   seitenleisteEingeklappt: boolean;
+  /** Globale Einstellung: Favoritenleiste unter der Adresszeile ausgeblendet. */
+  favoritenleisteAusgeblendet: boolean;
   /** Partitionsnamen, deren Daten noch zu löschen sind. */
   ausstehendeLoeschungen: string[];
   einstellungen: { tabSchlafMinuten: number };

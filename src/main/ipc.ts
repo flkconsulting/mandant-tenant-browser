@@ -116,6 +116,7 @@ export function befehlPruefen(roh: unknown): Befehl | null {
     case 'anwenderLoeschen':
       return id('anwenderId') ? { art: 'anwenderLoeschen', anwenderId: o.anwenderId as string } : null;
     case 'seitenleisteUmschalten':
+    case 'favoritenleisteUmschalten':
     case 'exportieren':
     case 'importieren':
       return { art: o.art };

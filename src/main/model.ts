@@ -12,6 +12,7 @@ export function leererZustand(): AppZustand {
     aktiverKundeId: null,
     aktiverTabId: null,
     seitenleisteEingeklappt: false,
+    favoritenleisteAusgeblendet: false,
     ausstehendeLoeschungen: [],
     einstellungen: { tabSchlafMinuten: 30 },
   };
@@ -124,6 +125,10 @@ export function kundeWaehlen(z: AppZustand, kundeId: Id): AppZustand {
 export function ruhenUmschalten(z: AppZustand, kundeId: Id): AppZustand {
   if (!z.kunden.some((k) => k.id === kundeId)) return z;
   return { ...z, kunden: z.kunden.map((k) => (k.id === kundeId ? { ...k, ruhend: !k.ruhend } : k)) };
+}
+
+export function favoritenleisteUmschalten(z: AppZustand): AppZustand {
+  return { ...z, favoritenleisteAusgeblendet: !z.favoritenleisteAusgeblendet };
 }
 
 export function seitenleisteUmschalten(z: AppZustand): AppZustand {

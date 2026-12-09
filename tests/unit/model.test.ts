@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   anwenderAendern, anwenderAnlegen, startAdressenAendern, favoritAdresse, MAX_FAVORITEN, favoritSetzen, favoritUmbenennen, favoritVerschieben, favoritEntfernen, ordnerAnlegen, ordnerUmbenennen, ordnerEntfernen, ordnerName, ordnerBereinigen, favoritenBereinigen, anwenderLoeschen, kundeAendern, kundeAnlegen, kundeLoeschen, kundeWaehlen, kuerzelVorschlag,
-  leererZustand, loeschungenErledigt, ruhenUmschalten, seitenleisteUmschalten, tabHinzufuegen, tabSchliessen, tabWaehlen,
+  leererZustand, loeschungenErledigt, favoritenleisteUmschalten, ruhenUmschalten, seitenleisteUmschalten, tabHinzufuegen, tabSchliessen, tabWaehlen,
 } from '../../src/main/model';
 import { partitionFuer } from '../../src/main/partition';
 import type { AppZustand } from '../../src/shared/model';
@@ -149,6 +149,16 @@ describe('auswahl und schalter', () => {
   it('seitenleisteUmschalten', () => {
     const z = leererZustand();
     expect(seitenleisteUmschalten(z).seitenleisteEingeklappt).toBe(!z.seitenleisteEingeklappt);
+  });
+});
+
+describe('favoritenleisteUmschalten', () => {
+  it('Standard sichtbar, Umschalten wechselt hin und zurück', () => {
+    const z = leererZustand();
+    expect(z.favoritenleisteAusgeblendet).toBe(false);
+    const aus = favoritenleisteUmschalten(z);
+    expect(aus.favoritenleisteAusgeblendet).toBe(true);
+    expect(favoritenleisteUmschalten(aus).favoritenleisteAusgeblendet).toBe(false);
   });
 });
 
