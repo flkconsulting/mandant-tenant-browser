@@ -2,7 +2,7 @@ import { chmod, mkdtemp, readdir, readFile, rm, writeFile, stat } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anwenderAnlegen, favoritUmschalten, kundeAnlegen, leererZustand } from '../../src/main/model';
+import { anwenderAnlegen, favoritSetzen, kundeAnlegen, leererZustand } from '../../src/main/model';
 import { ZustandsSpeicher, type Verschluesselung } from '../../src/main/store';
 
 const PRAEFIX = 'FAKE:';
@@ -293,7 +293,7 @@ describe('ZustandsSpeicher', () => {
     it('speichern, dann laden ergibt dieselben Favoriten', async () => {
       const k = kundeAnlegen(leererZustand(), { name: 'Contoso', farbe: '#123456', downloadOrdner: '' });
       const a = anwenderAnlegen(k.z, k.kunde.id, { name: 'Admin', kuerzel: 'AD', startAdressen: [] });
-      const z = favoritUmschalten(a.z, a.anwender.id, { titel: 'Start', url: 'https://beispiel.test/a' });
+      const z = favoritSetzen(a.z, a.anwender.id, { titel: 'Start', url: 'https://beispiel.test/a', ordner: null }).z;
       await new ZustandsSpeicher(datei, fake()).speichern(z);
       const r = await new ZustandsSpeicher(datei, fake()).laden();
       expect(r.zustand).toEqual(z);

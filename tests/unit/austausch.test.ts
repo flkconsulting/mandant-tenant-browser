@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { anwenderAnlegen, favoritUmschalten, favoritSetzen, ordnerAnlegen, kundeAnlegen, leererZustand } from '../../src/main/model';
+import { anwenderAnlegen, favoritSetzen, ordnerAnlegen, kundeAnlegen, leererZustand } from '../../src/main/model';
 import { exportieren, importieren } from '../../src/main/austausch';
 import { downloadZiel, downloadZielReservieren, ordnerNameBereinigen } from '../../src/main/downloads';
 import type { Kunde } from '../../src/shared/model';
@@ -163,7 +163,7 @@ describe('Favoriten im Austausch (D-6)', () => {
   function mitFavoriten() {
     const k = kundeAnlegen(leererZustand(), { name: 'Alpha GmbH', kuerzel: 'AG', farbe: '#336699', downloadOrdner: '' });
     const a = anwenderAnlegen(k.z, k.kunde.id, { name: 'Anna', kuerzel: 'AN', startAdressen: [] });
-    const z = favoritUmschalten(favoritUmschalten(a.z, a.anwender.id, { titel: 'Eins', url: 'https://beispiel.test/1' }), a.anwender.id, { titel: 'Zwei', url: 'https://beispiel.test/2' });
+    const z = favoritSetzen(favoritSetzen(a.z, a.anwender.id, { titel: 'Eins', url: 'https://beispiel.test/1', ordner: null }).z, a.anwender.id, { titel: 'Zwei', url: 'https://beispiel.test/2', ordner: null }).z;
     return z;
   }
   const liste = (favoriten: unknown) =>

@@ -396,20 +396,3 @@ export function ordnerEntfernen(z: AppZustand, anwenderId: Id, name: string): Ap
     favoriten: [...x.favoriten.filter((f) => f.ordner !== o), ...x.favoriten.filter((f) => f.ordner === o).map(ohneOrdner)],
   }));
 }
-
-/** Schaltet einen Favoriten des Anwenders um: vorhanden (gleiche normalisierte URL) wird entfernt, sonst angehängt. */
-export function favoritUmschalten(z: AppZustand, anwenderId: Id, p: { titel: string; url: string }): AppZustand {
-  const f = favoritBilden(p.titel, p.url);
-  if (!f || !kundeVonAnwender(z, anwenderId)) return z;
-  const aktuell = z.kunden.flatMap((k) => k.anwender).find((a) => a.id === anwenderId)!.favoriten;
-  const vorhanden = aktuell.some((x) => x.url === f.url);
-  if (!vorhanden && aktuell.length >= MAX_FAVORITEN) return z;
-  const neu = vorhanden ? aktuell.filter((x) => x.url !== f.url) : [...aktuell, f];
-  return {
-    ...z,
-    kunden: z.kunden.map((k) => ({
-      ...k,
-      anwender: k.anwender.map((a) => (a.id === anwenderId ? { ...a, favoriten: neu } : a)),
-    })),
-  };
-}

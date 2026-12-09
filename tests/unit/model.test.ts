@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  anwenderAendern, anwenderAnlegen, startAdressenAendern, favoritAdresse, favoritUmschalten, MAX_FAVORITEN, favoritSetzen, favoritUmbenennen, favoritVerschieben, favoritEntfernen, ordnerAnlegen, ordnerUmbenennen, ordnerEntfernen, ordnerName, ordnerBereinigen, favoritenBereinigen, anwenderLoeschen, kundeAendern, kundeAnlegen, kundeLoeschen, kundeWaehlen, kuerzelVorschlag,
+  anwenderAendern, anwenderAnlegen, startAdressenAendern, favoritAdresse, MAX_FAVORITEN, favoritSetzen, favoritUmbenennen, favoritVerschieben, favoritEntfernen, ordnerAnlegen, ordnerUmbenennen, ordnerEntfernen, ordnerName, ordnerBereinigen, favoritenBereinigen, anwenderLoeschen, kundeAendern, kundeAnlegen, kundeLoeschen, kundeWaehlen, kuerzelVorschlag,
   leererZustand, loeschungenErledigt, ruhenUmschalten, seitenleisteUmschalten, tabHinzufuegen, tabSchliessen, tabWaehlen,
 } from '../../src/main/model';
 import { partitionFuer } from '../../src/main/partition';
@@ -257,31 +257,28 @@ describe('Favoriten (D-6)', () => {
     expect(basis().a1.favoriten).toEqual([]);
   });
 
-  it('fügt hinzu und entfernt bei gleicher URL (normalisiert) wieder; nur dieser Anwender ändert sich', () => {
+  it('favoritSetzen fügt hinzu (URL normalisiert); nur dieser Anwender ändert sich', () => {
     const { z, a1, a2 } = basis();
-    const z1 = favoritUmschalten(z, a1.id, { titel: 'Start', url: 'https://Beispiel.test/a' });
+    const z1 = favoritSetzen(z, a1.id, { titel: 'Start', url: 'https://Beispiel.test/a', ordner: null }).z;
     expect(fav(z1, a1.id)).toEqual([{ titel: 'Start', url: 'https://beispiel.test/a' }]);
     expect(fav(z1, a2.id)).toEqual([]);
-    const z2 = favoritUmschalten(z1, a1.id, { titel: 'x', url: 'https://beispiel.test/a#/seite' });
+    const z2 = favoritSetzen(z1, a1.id, { titel: 'x', url: 'https://beispiel.test/a#/seite', ordner: null }).z;
     expect(fav(z2, a1.id).map((f) => f.url)).toEqual(['https://beispiel.test/a', 'https://beispiel.test/a#/seite']);
-    expect(fav(favoritUmschalten(z2, a1.id, { titel: 'x', url: 'https://beispiel.test/a#/seite' }), a1.id).map((f) => f.url)).toEqual(['https://beispiel.test/a']);
-    const z3 = favoritUmschalten(z1, a1.id, { titel: 'x', url: 'https://BEISPIEL.test/a' });
-    expect(fav(z3, a1.id)).toEqual([]);
   });
 
   it('lehnt bei 50 Favoriten den 51. ab', () => {
     const { z, a1 } = basis();
     let s = z;
-    for (let i = 0; i < MAX_FAVORITEN; i++) s = favoritUmschalten(s, a1.id, { titel: 't', url: `https://beispiel.test/${i}` });
+    for (let i = 0; i < MAX_FAVORITEN; i++) s = favoritSetzen(s, a1.id, { titel: 't', url: `https://beispiel.test/${i}`, ordner: null }).z;
     expect(fav(s, a1.id)).toHaveLength(50);
-    expect(favoritUmschalten(s, a1.id, { titel: 't', url: 'https://beispiel.test/neu' })).toBe(s);
+    expect(favoritSetzen(s, a1.id, { titel: 't', url: 'https://beispiel.test/neu', ordner: null }).z).toBe(s);
   });
 
   it('lehnt ungültige Adressen ab', () => {
     const { z, a1 } = basis();
     for (const url of ['javascript:alert(1)', 'file:///x', 'https://u:p@beispiel.test/', 'ftp://beispiel.test/', 'kaputt', `https://beispiel.test/${'a'.repeat(2048)}`]) {
       expect(favoritAdresse(url)).toBeNull();
-      expect(favoritUmschalten(z, a1.id, { titel: 't', url })).toBe(z);
+      expect(favoritSetzen(z, a1.id, { titel: 't', url, ordner: null }).z).toBe(z);
     }
   });
 
@@ -314,20 +311,20 @@ describe('Favoriten (D-6)', () => {
 
   it('kürzt den Titel auf 200 Zeichen; leerer Titel wird der Host', () => {
     const { z, a1 } = basis();
-    const z1 = favoritUmschalten(z, a1.id, { titel: 'x'.repeat(300), url: 'https://beispiel.test/' });
+    const z1 = favoritSetzen(z, a1.id, { titel: 'x'.repeat(300), url: 'https://beispiel.test/', ordner: null }).z;
     expect(fav(z1, a1.id)[0].titel).toHaveLength(200);
-    const z2 = favoritUmschalten(z, a1.id, { titel: '  ', url: 'https://beispiel.test/p' });
+    const z2 = favoritSetzen(z, a1.id, { titel: '  ', url: 'https://beispiel.test/p', ordner: null }).z;
     expect(fav(z2, a1.id)[0].titel).toBe('beispiel.test');
   });
 
   it('unbekannter Anwender: Zustand unverändert', () => {
     const { z } = basis();
-    expect(favoritUmschalten(z, 'nix', { titel: 't', url: 'https://beispiel.test/' })).toBe(z);
+    expect(favoritSetzen(z, 'nix', { titel: 't', url: 'https://beispiel.test/', ordner: null }).z).toBe(z);
   });
 
   it('Favoriten bleiben bei anwenderAendern und kundeAendern; anwenderLoeschen entfernt sie mit dem Anwender', () => {
     const { z, kunde, a1 } = basis();
-    const z1 = favoritUmschalten(z, a1.id, { titel: 't', url: 'https://beispiel.test/' });
+    const z1 = favoritSetzen(z, a1.id, { titel: 't', url: 'https://beispiel.test/', ordner: null }).z;
     const z2 = anwenderAendern(z1, a1.id, { name: 'Neu', kuerzel: 'NE', startAdressen: [] });
     const z3 = kundeAendern(z2, kunde.id, { name: 'Neu', kuerzel: 'NE', farbe: '#000000', downloadOrdner: '' });
     expect(fav(z3, a1.id)).toHaveLength(1);
