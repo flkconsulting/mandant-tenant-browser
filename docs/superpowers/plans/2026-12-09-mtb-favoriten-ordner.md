@@ -154,7 +154,7 @@
   - `dialoge.ts`: beide Funktionen über `zeigen()`; Optionen per `document.createElement('option')` und `textContent`.
   - `ui.ts`: Stern öffnet `favoritDialog` (Vorbelegung: vorhandener Favorit, sonst `normal.titel` und `null`) und sendet `favoritSetzen` bzw. `favoritEntfernen`. Leiste erscheint, wenn `favoriten.length > 0 || favoritenOrdner.length > 0` (sonst wie heute). Zuerst Ordner-Chips (`button.ordner`, Text `${name} ▾`, Klick sendet `favoritenMenue` mit `ordnerOeffnen` und `x`/`y` = linke untere Ecke des Chips aus `getBoundingClientRect()`), dann lose Favoriten ohne „×“. `contextmenu` auf Ordner-Chip, losem Favorit und freier Leiste sendet `favoritenMenue` mit `ordner`/`favorit`/`leiste` und `ev.clientX`/`ev.clientY`, `preventDefault()`.
   - `renderer.ts`: `kb.beiAufforderung` öffnet `namensDialog` (Überschriften „Favorit umbenennen“, „Ordner umbenennen“, „Neuer Ordner“) und sendet `favoritUmbenennen`/`ordnerUmbenennen`/`ordnerAnlegen`.
-  - `styles.css`: `.A .ordner` wie `.A .fav`, zusätzlich fett.
+  - `styles.css`: `.A .ordner` wie `.A .fav`, nicht fett (Frank 10.12.: „der Ordnername muss nicht fett geschrieben sein“).
   - `docs/bedienung.md` Abschnitt 6 neu fassen: Stern-Fenster, Ordner, Rechtsklickmenüs, Bearbeiten von Favoriten in Ordnern über das Ordnermenü, Grenzen 50/20/40, „×“ entfällt.
 
 - [ ] **Step 4: Run** `npm run build && npm run e2e` → alle grün; `npm test` → grün
