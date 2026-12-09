@@ -49,6 +49,7 @@ export function anwenderAnlegen(
   kundeId: Id,
   p: { name: string; kuerzel: string; startAdressen: string[] },
 ): { z: AppZustand; anwender: Anwender } {
+  if (!z.kunden.some((k) => k.id === kundeId)) throw new Error('Unbekannter Kunde');
   const anwender: Anwender = {
     id: randomUUID(),
     kundeId,
@@ -71,6 +72,7 @@ export function tabHinzufuegen(
   titel: string,
 ): { z: AppZustand; tab: Tab } {
   const kunde = kundeVonAnwender(z, anwenderId);
+  if (!kunde) throw new Error('Unbekannter Anwender');
   const tab: Tab = { id: randomUUID(), anwenderId, url, titel, zuletztAngesehen: Date.now(), geschlafen: false };
   let letzter = -1;
   z.tabs.forEach((t, i) => {
@@ -81,7 +83,7 @@ export function tabHinzufuegen(
   if (letzter < 0) tabs.push(tab);
   else tabs.splice(letzter + 1, 0, tab);
   return {
-    z: { ...z, tabs, aktiverTabId: tab.id, aktiverKundeId: kunde ? kunde.id : z.aktiverKundeId },
+    z: { ...z, tabs, aktiverTabId: tab.id, aktiverKundeId: kunde.id },
     tab,
   };
 }

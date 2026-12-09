@@ -59,6 +59,20 @@ describe('tabHinzufuegen', () => {
   });
 });
 
+describe('unbekannte Eltern-IDs', () => {
+  it('tabHinzufuegen und anwenderAnlegen werfen ohne die ID zu nennen', () => {
+    const { z } = basis();
+    expect(() => tabHinzufuegen(z, 'geheim-anwender', 'u', 't')).toThrow(/^(?!.*geheim-anwender)/);
+    expect(() => tabHinzufuegen(z, 'geheim-anwender', 'u', 't')).toThrow();
+    expect(() => anwenderAnlegen(z, 'geheim-kunde', { name: 'x', kuerzel: 'X', startAdressen: [] })).toThrow();
+    try {
+      anwenderAnlegen(z, 'geheim-kunde', { name: 'x', kuerzel: 'X', startAdressen: [] });
+    } catch (e) {
+      expect((e as Error).message).not.toContain('geheim');
+    }
+  });
+});
+
 describe('tabSchliessen', () => {
   it('aktiver Tab: nächster Tab desselben Anwenders, sonst linker Nachbar, sonst null', () => {
     const { z, a1, a2 } = basis();
@@ -73,7 +87,7 @@ describe('tabSchliessen', () => {
     const s2 = tabSchliessen(w, t2.tab.id);
     expect(s2.aktiverTabId).toBe(t3.tab.id);
     // letzter Tab -> null
-    const nurEiner = tabHinzufuegen(basis().z, a1.id, 'u', 'X');
+    const nurEiner = tabHinzufuegen(z, a1.id, 'u', 'X');
     expect(tabSchliessen(nurEiner.z, nurEiner.tab.id).aktiverTabId).toBeNull();
   });
   it('nicht aktiver Tab: Aktiver bleibt; unbekannte ID: Zustand unverändert', () => {

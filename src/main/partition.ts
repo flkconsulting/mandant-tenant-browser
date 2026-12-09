@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Id } from '../shared/model';
 
-const ERLAUBT = /^[0-9a-f-]+$/;
+const ERLAUBT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function pruefen(id: Id): void {
   if (typeof id !== 'string' || !ERLAUBT.test(id)) {

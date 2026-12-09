@@ -31,6 +31,15 @@ describe('partition', () => {
     expect(() => partitionFuer('', 'a')).toThrow();
   });
 
+  it('akzeptiert UUIDs und lehnt mehrdeutige Paare ab', () => {
+    const k = '11111111-2222-3333-4444-555555555555';
+    const a = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    expect(partitionFuer(k, a)).toBe(`persist:k-${k}-a-${a}`);
+    expect(() => partitionFuer('1-a-2', '3')).toThrow();
+    expect(() => partitionFuer('1', '2-a-3')).toThrow();
+    expect(() => partitionFuer(k, a.toUpperCase())).toThrow();
+  });
+
   it('Wegwerf-Partition ohne persist: und jedes Mal anders', () => {
     const a = wegwerfPartition();
     expect(a.startsWith('persist:')).toBe(false);
