@@ -16,12 +16,21 @@ Chromium-based browser for access to several customer tenants. Each customer get
 - **Production:** never change production systems or data without explicit approval.
 
 ## Commands
-Tech stack not decided yet (concept first); build, test and lint commands are added here with the first code.
+Stack: Electron 45, TypeScript, esbuild, Vitest, Playwright (`_electron`).
+
+- `npm ci` - install (install scripts of electron and esbuild are approved in `allowScripts`)
+- `npm run build` - bundle to `dist/` (`main.js`, `preload.js`, `renderer/`)
+- `npm test` - Vitest unit tests (`tests/unit`)
+- `npm run e2e` - Playwright E2E (`tests/e2e`); needs `npm run build` first
+- `npm start` - build and start the app
 
 Steps that cannot run on the server (for example building a VS Code extension) are listed in a table; `Where` is `server` (default) or `local`. Strands never run `local` steps, they announce them. A local step must be repeatable, because open ones run again after a session change.
 
 | Name | Where | Command | Result |
 | --- | --- | --- | --- |
+| Anmelde-Probe | local | siehe Plan Task 0 | Result in `planning/FINDINGS.md` (F-1) |
+| Mac-Paket signieren | local | `npm run paket:mac` | signed Mac package |
+| Windows-Paket | local | `npm run paket:win` | Windows package |
 
 ## Conventions
 - Follow the existing naming and structure of the repo; reuse existing patterns before adding new ones.

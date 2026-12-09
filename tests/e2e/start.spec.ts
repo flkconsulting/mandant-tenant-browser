@@ -1,0 +1,16 @@
+import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { starteApp } from './app';
+
+test('App startet und das Fenster heißt Kunden-Browser', async () => {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-e2e-'));
+  const { app, fenster } = await starteApp(userDataDir);
+  try {
+    expect(await fenster.title()).toBe('Kunden-Browser');
+  } finally {
+    await app.close();
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
