@@ -145,6 +145,21 @@ export class TabManager {
     return v && !v.webContents.isDestroyed() ? v.getBounds() : null;
   }
 
+  /**
+   * Ziel der DevTools-Taste: Tab-Ansicht oder Pop-up eines Tabs → deren WebContents; Oberfläche → aktiver Tab;
+   * alles andere (DevTools-Fenster, unbekannt, kein aktiver Tab) → null.
+   */
+  devtoolsZiel(quelle: WebContents, oberflaeche: WebContents | null): WebContents | null {
+    if (quelle.isDestroyed()) return null;
+    for (const eintrag of this.tabs.values()) if (eintrag.view?.webContents === quelle) return quelle;
+    for (const f of this.popupTab.keys()) if (!f.isDestroyed() && f.webContents === quelle) return quelle;
+    if (oberflaeche && quelle === oberflaeche && this.aktiv) {
+      const wc = this.contents(this.aktiv);
+      return wc && !wc.isDestroyed() ? wc : null;
+    }
+    return null;
+  }
+
   popups(): WebContents[] {
     return this.popupFenster.filter((f) => !f.isDestroyed()).map((f) => f.webContents);
   }

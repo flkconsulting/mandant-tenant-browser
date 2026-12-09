@@ -707,6 +707,22 @@ function testhakenInstallieren(tm: TabManager): void {
     cookieSchonung: (): Schonung => cookieSchonung,
     aktiverKundeId: (): string | null => zustand.aktiverKundeId,
     wegwerfAktiv: (): string | null => aktiverWegwerfId,
+    devtoolsOffen: (tabId: string): boolean => tm.contents(tabId)?.isDevToolsOpened() ?? false,
+    uiDevtoolsOffen: (): boolean => ui?.webContents.isDevToolsOpened() ?? false,
+    /** Löst das Kürzel in der Oberfläche ('ui') oder in der Ansicht eines Tabs aus; Taste 'F12' oder 'I' mit Plattform-Modifikatoren. */
+    kuerzelAusloesen(quelle: string, taste: 'F12' | 'I'): void {
+      const wc = quelle === 'ui' ? ui?.webContents : tm.contents(quelle);
+      if (!wc) return;
+      const mac = process.platform === 'darwin';
+      const modifiers: ('meta' | 'alt' | 'control' | 'shift')[] = taste === 'F12' ? [] : mac ? ['meta', 'alt'] : ['control', 'shift'];
+      wc.sendInputEvent({ type: 'keyDown', keyCode: taste, modifiers });
+    },
+    devtoolsSchliessen(): void {
+      for (const t of zustand.tabs) {
+        const wc = tm.contents(t.id);
+        if (wc?.isDevToolsOpened()) wc.closeDevTools();
+      }
+    },
     popupAuswerten(index: number, code: string): Promise<unknown> {
       const wc = tm.popups()[index];
       return wc ? wc.executeJavaScript(code) : Promise.reject(new Error('Kein Pop-up'));
@@ -846,9 +862,28 @@ if (unsichtbarModus() && process.platform === 'darwin') {
   app.setActivationPolicy('accessory');
 }
 
+/** F12 oder Cmd+Opt+I (macOS) bzw. Ctrl+Shift+I (sonst). */
+function devtoolsKuerzel(input: Electron.Input): boolean {
+  const k = input.key.toLowerCase();
+  if (k === 'f12') return !input.control && !input.meta && !input.alt && !input.shift;
+  if (k !== 'i') return false;
+  return process.platform === 'darwin'
+    ? input.meta && input.alt && !input.control && !input.shift
+    : input.control && input.shift && !input.alt && !input.meta;
+}
+
 // Tastenkürzel Seitenleiste (CmdOrCtrl+Shift+S): auch wenn eine Seitenansicht den Fokus hat.
 app.on('web-contents-created', (_e, wc) => {
   wc.on('before-input-event', (ev, input) => {
+    if (input.type === 'keyDown' && devtoolsKuerzel(input) && tabManager) {
+      ev.preventDefault();
+      const ziel = tabManager.devtoolsZiel(wc, ui && !ui.isDestroyed() ? ui.webContents : null);
+      if (ziel) {
+        if (ziel.isDevToolsOpened()) ziel.closeDevTools();
+        else ziel.openDevTools({ mode: 'detach' });
+      }
+      return;
+    }
     const mod = process.platform === 'darwin' ? input.meta : input.control;
     if (input.type === 'keyDown' && mod && input.shift && !input.alt && input.key.toLowerCase() === 's') {
       ev.preventDefault();

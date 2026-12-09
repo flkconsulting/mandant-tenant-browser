@@ -65,3 +65,5 @@ Ergebnis: **offen – lokaler Schritt (Frank).** Nicht auf dem Server und nicht 
 ### Restverkehr des Browsers, der sich nicht abschalten lässt
 
 Bisher keiner festgestellt (siehe Entwicklungslauf). Nach dem lokalen Mitschnitt hier mit Host und Grund ergänzen.
+
+DevTools (D-7): Der Netzverkehr der DevTools wird im nächsten Mitschnitt mit geprüft.
