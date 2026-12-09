@@ -5,6 +5,7 @@ import { anwenderAnlegen, kundeAnlegen, leererZustand, tabHinzufuegen, tabSchlie
 import { randomUUID } from 'node:crypto';
 import { partitionFuer, wegwerfPartition } from './partition';
 import { TabManager, type TabEreignis } from './tabs';
+import { unsichtbarModus } from './unsichtbar';
 
 // Zustand vorerst nur im Speicher; Anbindung an den verschlüsselten Speicher und die Oberfläche: Task 6.
 let zustand: AppZustand = leererZustand();
@@ -133,7 +134,9 @@ function testhakenInstallieren(tm: TabManager): void {
 }
 
 function fensterOeffnen(): void {
+  const unsichtbar = unsichtbarModus();
   const fenster = new BrowserWindow({
+    show: !unsichtbar,
     width: 1440,
     height: 900,
     title: 'Kunden-Browser',
@@ -142,6 +145,7 @@ function fensterOeffnen(): void {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
+      backgroundThrottling: !unsichtbar,
     },
   });
   void fenster.loadFile(path.join(__dirname, 'renderer', 'index.html'));
@@ -155,6 +159,11 @@ function fensterOeffnen(): void {
     if (zustand.kunden.length === 0) testsaatLegen();
     testhakenInstallieren(tabManager);
   }
+}
+
+if (unsichtbarModus() && process.platform === 'darwin') {
+  // Kein Dock-Symbol, keine Aktivierung der App während E2E.
+  app.setActivationPolicy('accessory');
 }
 
 app.whenReady().then(() => {

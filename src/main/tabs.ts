@@ -1,6 +1,7 @@
 import { BrowserWindow, WebContentsView, type BaseWindow, type Rectangle, type WebContents } from 'electron';
 import path from 'node:path';
 import { sitzungFuer } from './sitzung';
+import { unsichtbarModus } from './unsichtbar';
 
 export type TabEreignis =
   | { art: 'titel' | 'url' | 'hinweis'; tabId: string; wert: string }
@@ -62,6 +63,7 @@ export class TabManager {
         sandbox: true,
         nodeIntegration: false,
         nodeIntegrationInSubFrames: true,
+        backgroundThrottling: !unsichtbarModus(),
       },
     });
     eintrag.view = view;
@@ -179,6 +181,7 @@ export class TabManager {
         return {
           action: 'allow',
           overrideBrowserWindowOptions: {
+            show: !unsichtbarModus(),
             webPreferences: {
               preload: path.join(__dirname, 'tab-preload.js'),
               contextIsolation: true,

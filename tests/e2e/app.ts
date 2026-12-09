@@ -9,7 +9,7 @@ export async function starteApp(
 ): Promise<{ app: ElectronApplication; fenster: Page }> {
   const app = await electron.launch({
     args: [projektWurzel, `--user-data-dir=${userDataDir}`],
-    env: { ...(process.env as Record<string, string>), ...umgebung },
+    env: { ...(process.env as Record<string, string>), KB_E2E_UNSICHTBAR: '1', ...umgebung },
   });
   const fenster = await app.firstWindow();
   return { app, fenster };
