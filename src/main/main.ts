@@ -1,26 +1,34 @@
-import { app, BrowserWindow, dialog } from 'electron';
+import { app, BrowserWindow, dialog, Menu } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { KANAL_STAND, type Befehl, type OberflaechenStand } from '../shared/api';
+import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type OberflaechenStand } from '../shared/api';
 import type { AppZustand, Id } from '../shared/model';
 import { ipcRegistrieren } from './ipc';
+import { menueVorlage } from './favoritenmenue';
 import {
   anwenderAendern,
   startAdressenAendern,
   anwenderAnlegen,
   anwenderLoeschen,
   favoritAdresse,
-  favoritUmschalten,
+  favoritEntfernen,
+  favoritSetzen,
+  favoritUmbenennen,
+  favoritVerschieben,
+  ordnerAnlegen,
+  ordnerEntfernen,
+  ordnerUmbenennen,
+  type FavoritErgebnis,
   kundeAendern,
   kundeAnlegen,
   kundeLoeschen,
   kundeWaehlen,
   leererZustand,
   loeschungenErledigt,
-  MAX_FAVORITEN,
   ruhenUmschalten,
   seitenleisteUmschalten,
+  favoritenleisteUmschalten,
   tabHinzufuegen,
   tabSchliessen,
   tabWaehlen,
@@ -111,6 +119,7 @@ function stand(): OberflaechenStand {
     aktiverKundeId: zustand.aktiverKundeId,
     aktiverTabId: aktiverWegwerfId ?? zustand.aktiverTabId,
     seitenleisteEingeklappt: zustand.seitenleisteEingeklappt,
+    favoritenleisteAusgeblendet: zustand.favoritenleisteAusgeblendet,
     hinweis: meldung ?? ladeHinweis,
   };
 }
@@ -335,6 +344,30 @@ function leeren(partitionen: string[]): void {
   });
 }
 
+function anwenderSuchen(id: Id) {
+  return zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === id);
+}
+
+/** Übernimmt einen geänderten Zustand; unverändert (gleiche Referenz) heißt abgelehnt oder nichts zu tun. */
+function zustandAendern(neu: AppZustand): void {
+  if (neu === zustand) return;
+  zustand = neu;
+  aenderung();
+}
+
+function ergebnisUebernehmen(e: FavoritErgebnis): void {
+  if (e.hinweis) hinweisZeigen(e.hinweis);
+  zustandAendern(e.z);
+}
+
+const testHaken = (): boolean => process.env.KB_TESTSEED === '1' && app.isPackaged === false;
+/** Nur für E2E: letzter Menü-Befehl statt eines nativen Menüs. */
+let letztesMenueBefehl: Befehl | null = null;
+
+function aufforderungSenden(a: Aufforderung): void {
+  if (ui && !ui.isDestroyed() && !ui.webContents.isDestroyed()) ui.webContents.send(KANAL_AUFFORDERUNG, a);
+}
+
 function befehlAusfuehren(b: Befehl): void {
   const tm = tabManager;
   if (!tm) return;
@@ -451,32 +484,57 @@ function befehlAusfuehren(b: Befehl): void {
       zustand = seitenleisteUmschalten(zustand);
       aenderung();
       return;
+    case 'favoritenleisteUmschalten':
+      zustand = favoritenleisteUmschalten(zustand);
+      aenderung();
+      return;
     case 'seitenBereich':
       tm.seitenBereich({ x: b.x, y: b.y, width: b.width, height: b.height });
       return;
-    case 'favoritUmschalten': {
-      // Titel und Adresse stammen aus dem eigenen Tab-Zustand, nicht aus dem Befehl.
+    case 'favoritSetzen': {
+      // Adresse und Anwender stammen aus dem eigenen Tab-Zustand, nicht aus dem Befehl.
       const t = zustand.tabs.find((x) => x.id === b.tabId);
-      const anwender = t ? zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === t.anwenderId) : null;
+      const anwender = t ? anwenderSuchen(t.anwenderId) : undefined;
       if (!t || !anwender || t.url === 'about:blank') return;
-      const href = favoritAdresse(t.url);
-      if (!href) {
-        hinweisZeigen('Diese Seite lässt sich nicht als Favorit speichern');
-        return;
-      }
-      const vorher = anwender.favoriten;
-      zustand = favoritUmschalten(zustand, anwender.id, { titel: t.titel, url: t.url });
-      if (!vorher.some((f) => f.url === href) && vorher.length >= MAX_FAVORITEN) hinweisZeigen(`Höchstens ${MAX_FAVORITEN} Favoriten`);
-      aenderung();
+      ergebnisUebernehmen(favoritSetzen(zustand, anwender.id, { titel: b.titel, url: t.url, ordner: b.ordner }));
       return;
     }
-    case 'favoritEntfernen': {
-      const anwender = zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === b.anwenderId);
-      const href = favoritAdresse(b.url);
-      // Entfernen fügt nie hinzu: nur wenn die Adresse schon Favorit ist.
-      if (!anwender || !href || !anwender.favoriten.some((f) => f.url === href)) return;
-      zustand = favoritUmschalten(zustand, anwender.id, { titel: '', url: href });
-      aenderung();
+    case 'favoritUmbenennen':
+      zustandAendern(favoritUmbenennen(zustand, b.anwenderId, b.url, b.titel));
+      return;
+    case 'favoritVerschieben':
+      zustandAendern(favoritVerschieben(zustand, b.anwenderId, b.url, b.ordner));
+      return;
+    case 'favoritEntfernen':
+      zustandAendern(favoritEntfernen(zustand, b.anwenderId, b.url));
+      return;
+    case 'ordnerAnlegen':
+      ergebnisUebernehmen(ordnerAnlegen(zustand, b.anwenderId, b.name));
+      return;
+    case 'ordnerUmbenennen':
+      ergebnisUebernehmen(ordnerUmbenennen(zustand, b.anwenderId, b.alt, b.neu));
+      return;
+    case 'ordnerEntfernen':
+      zustandAendern(ordnerEntfernen(zustand, b.anwenderId, b.name));
+      return;
+    case 'favoritenMenue': {
+      const anwender = anwenderSuchen(b.anwenderId);
+      if (!anwender || !ui || ui.isDestroyed()) return;
+      const vorlage = menueVorlage(anwender, b.ziel, {
+        befehl: (x) => befehlAusfuehren(x),
+        auffordern: aufforderungSenden,
+        oeffnen: (url) => {
+          // Nur der aktive normale Tab dieses Anwenders navigiert.
+          const t = zustand.tabs.find((x) => x.id === zustand.aktiverTabId);
+          if (!aktiverWegwerfId && t && t.anwenderId === anwender.id) tm.navigieren(t.id, url);
+        },
+      });
+      if (vorlage.length === 0) return;
+      if (testHaken()) {
+        letztesMenueBefehl = b;
+        return;
+      }
+      Menu.buildFromTemplate(vorlage).popup({ window: ui, x: Math.round(b.x), y: Math.round(b.y) });
       return;
     }
     case 'anwenderLoeschen': {
@@ -694,8 +752,12 @@ function testhakenInstallieren(tm: TabManager): void {
       zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === anwenderId)?.favoriten.length ?? 0,
     /** Legt n synthetische Favoriten an (über das Modell). */
     favoritenFuellen(anwenderId: string, n: number): void {
-      for (let i = 0; i < n; i++) zustand = favoritUmschalten(zustand, anwenderId, { titel: `F${i}`, url: `https://f${i}.example.test/` });
+      for (let i = 0; i < n; i++) zustand = favoritSetzen(zustand, anwenderId, { titel: `F${i}`, url: `https://f${i}.example.test/`, ordner: null }).z;
     },
+    favoritenTitel: (anwenderId: string): string[] =>
+      zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === anwenderId)?.favoriten.map((f) => `${f.ordner ?? ''}/${f.titel}`) ?? [],
+    letztesMenue: (): Befehl | null => letztesMenueBefehl,
+    auffordern: (a: Aufforderung): void => aufforderungSenden(a),
     ansichtLage: (tabId: string) => tm.lage(tabId),
     kundenNamen: (): string[] => zustand.kunden.map((k) => k.name),
     hinweis: (): string | null => meldung,

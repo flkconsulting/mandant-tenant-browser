@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { anwenderAnlegen, favoritUmschalten, kundeAnlegen, leererZustand } from '../../src/main/model';
+import { anwenderAnlegen, favoritSetzen, ordnerAnlegen, kundeAnlegen, leererZustand } from '../../src/main/model';
 import { exportieren, importieren } from '../../src/main/austausch';
 import { downloadZiel, downloadZielReservieren, ordnerNameBereinigen } from '../../src/main/downloads';
 import type { Kunde } from '../../src/shared/model';
@@ -163,7 +163,7 @@ describe('Favoriten im Austausch (D-6)', () => {
   function mitFavoriten() {
     const k = kundeAnlegen(leererZustand(), { name: 'Alpha GmbH', kuerzel: 'AG', farbe: '#336699', downloadOrdner: '' });
     const a = anwenderAnlegen(k.z, k.kunde.id, { name: 'Anna', kuerzel: 'AN', startAdressen: [] });
-    const z = favoritUmschalten(favoritUmschalten(a.z, a.anwender.id, { titel: 'Eins', url: 'https://beispiel.test/1' }), a.anwender.id, { titel: 'Zwei', url: 'https://beispiel.test/2' });
+    const z = favoritSetzen(favoritSetzen(a.z, a.anwender.id, { titel: 'Eins', url: 'https://beispiel.test/1', ordner: null }).z, a.anwender.id, { titel: 'Zwei', url: 'https://beispiel.test/2', ordner: null }).z;
     return z;
   }
   const liste = (favoriten: unknown) =>
@@ -219,5 +219,38 @@ describe('Favoriten im Austausch (D-6)', () => {
 
   it('Import ohne favoriten funktioniert wie bisher', () => {
     expect(importieren(leererZustand(), liste(undefined)).z.kunden[0].anwender[0].favoriten).toEqual([]);
+  });
+});
+
+describe('Favoriten-Ordner im Austausch', () => {
+  const u = (n: number) => `https://beispiel.test/${n}`;
+  function mitOrdnern() {
+    const k = kundeAnlegen(leererZustand(), { name: 'Alpha GmbH', kuerzel: 'AG', farbe: '#336699', downloadOrdner: '' });
+    const a = anwenderAnlegen(k.z, k.kunde.id, { name: 'Anna', kuerzel: 'AN', startAdressen: [] });
+    let z = favoritSetzen(a.z, a.anwender.id, { titel: 'Eins', url: u(1), ordner: 'Test' }).z;
+    z = favoritSetzen(z, a.anwender.id, { titel: 'Zwei', url: u(2), ordner: null }).z;
+    return ordnerAnlegen(z, a.anwender.id, 'Leer').z;
+  }
+
+  it('Export enthält favoritenOrdner und ordner nur bei Favoriten im Ordner; Rundreise gleich', () => {
+    const z = mitOrdnern();
+    const o = JSON.parse(exportieren(z));
+    expect(o.version).toBe(1);
+    expect(o.kunden[0].anwender[0].favoritenOrdner).toEqual(['Test', 'Leer']);
+    expect(o.kunden[0].anwender[0].favoriten).toEqual([
+      { titel: 'Eins', url: u(1), ordner: 'Test' },
+      { titel: 'Zwei', url: u(2) },
+    ]);
+    const r = importieren(leererZustand(), exportieren(z));
+    expect(r.z.kunden[0].anwender[0].favoritenOrdner).toEqual(['Test', 'Leer']);
+    expect(r.z.kunden[0].anwender[0].favoriten).toEqual(z.kunden[0].anwender[0].favoriten);
+  });
+
+  it('Import mit 25 Ordnern behält 20; Favoriten verworfener Ordner liegen in der Leiste', () => {
+    const ordner = Array.from({ length: 25 }, (_, i) => `O${i}`);
+    const json = JSON.stringify({ format: 'mandant-tenant-browser-liste', version: 1, kunden: [{ name: 'K', kuerzel: 'K', farbe: '#336699', anwender: [{ name: 'A', kuerzel: 'A', startAdressen: [], favoritenOrdner: ordner, favoriten: [{ titel: 'x', url: u(1), ordner: 'O24' }, { titel: 'y', url: u(2), ordner: 'O3' }] }] }] });
+    const a = importieren(leererZustand(), json).z.kunden[0].anwender[0];
+    expect(a.favoritenOrdner).toHaveLength(20);
+    expect(a.favoriten).toEqual([{ titel: 'x', url: u(1) }, { titel: 'y', url: u(2), ordner: 'O3' }]);
   });
 });

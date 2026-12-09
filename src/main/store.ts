@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import type { AppZustand } from '../shared/model';
-import { favoritenBereinigen, leererZustand } from './model';
+import { favoritenBereinigen, leererZustand, ordnerBereinigen } from './model';
 
 export interface Verschluesselung {
   verfuegbar(): Promise<boolean>;
@@ -47,10 +47,13 @@ function istZustand(x: unknown): x is AppZustand {
 
 /** Reine Normalisierung (Altformat ohne Favoriten, ungültige Einträge); verwirft nie den Zustand. */
 function favoritenNormalisieren(z: AppZustand): void {
+  if (typeof (z as { favoritenleisteAusgeblendet?: unknown }).favoritenleisteAusgeblendet !== 'boolean') z.favoritenleisteAusgeblendet = false;
   for (const k of z.kunden) {
     if (!Array.isArray((k as { anwender: unknown }).anwender)) continue;
     for (const a of k.anwender) {
-      if (typeof a === 'object' && a !== null) a.favoriten = favoritenBereinigen((a as { favoriten?: unknown }).favoriten);
+      if (typeof a !== 'object' || a === null) continue;
+      a.favoritenOrdner = ordnerBereinigen((a as { favoritenOrdner?: unknown }).favoritenOrdner);
+      a.favoriten = favoritenBereinigen((a as { favoriten?: unknown }).favoriten, a.favoritenOrdner);
     }
   }
 }

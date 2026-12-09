@@ -3,6 +3,8 @@ export type Id = string; // crypto.randomUUID()
 export interface Favorit {
   titel: string;
   url: string;
+  /** Name eines Ordners aus `Anwender.favoritenOrdner`; fehlt = direkt in der Leiste. */
+  ordner?: string;
 }
 
 export interface Anwender {
@@ -12,6 +14,7 @@ export interface Anwender {
   kuerzel: string;
   startAdressen: string[];
   favoriten: Favorit[];
+  favoritenOrdner: string[];
 }
 
 export interface Kunde {
@@ -41,6 +44,8 @@ export interface AppZustand {
   aktiverKundeId: Id | null;
   aktiverTabId: Id | null;
   seitenleisteEingeklappt: boolean;
+  /** Globale Einstellung: Favoritenleiste unter der Adresszeile ausgeblendet. */
+  favoritenleisteAusgeblendet: boolean;
   /** Partitionsnamen, deren Daten noch zu löschen sind. */
   ausstehendeLoeschungen: string[];
   einstellungen: { tabSchlafMinuten: number };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  anwenderAendern, anwenderAnlegen, startAdressenAendern, favoritAdresse, favoritUmschalten, MAX_FAVORITEN, anwenderLoeschen, kundeAendern, kundeAnlegen, kundeLoeschen, kundeWaehlen, kuerzelVorschlag,
-  leererZustand, loeschungenErledigt, ruhenUmschalten, seitenleisteUmschalten, tabHinzufuegen, tabSchliessen, tabWaehlen,
+  anwenderAendern, anwenderAnlegen, startAdressenAendern, favoritAdresse, MAX_FAVORITEN, favoritSetzen, favoritUmbenennen, favoritVerschieben, favoritEntfernen, ordnerAnlegen, ordnerUmbenennen, ordnerEntfernen, ordnerName, ordnerBereinigen, favoritenBereinigen, anwenderLoeschen, kundeAendern, kundeAnlegen, kundeLoeschen, kundeWaehlen, kuerzelVorschlag,
+  leererZustand, loeschungenErledigt, favoritenleisteUmschalten, ruhenUmschalten, seitenleisteUmschalten, tabHinzufuegen, tabSchliessen, tabWaehlen,
 } from '../../src/main/model';
 import { partitionFuer } from '../../src/main/partition';
 import type { AppZustand } from '../../src/shared/model';
@@ -152,6 +152,16 @@ describe('auswahl und schalter', () => {
   });
 });
 
+describe('favoritenleisteUmschalten', () => {
+  it('Standard sichtbar, Umschalten wechselt hin und zurück', () => {
+    const z = leererZustand();
+    expect(z.favoritenleisteAusgeblendet).toBe(false);
+    const aus = favoritenleisteUmschalten(z);
+    expect(aus.favoritenleisteAusgeblendet).toBe(true);
+    expect(favoritenleisteUmschalten(aus).favoritenleisteAusgeblendet).toBe(false);
+  });
+});
+
 describe('löschen', () => {
   it('anwenderLoeschen entfernt Tabs und merkt Partition vor', () => {
     const { z, kunde, a1, a2 } = basis();
@@ -257,31 +267,28 @@ describe('Favoriten (D-6)', () => {
     expect(basis().a1.favoriten).toEqual([]);
   });
 
-  it('fügt hinzu und entfernt bei gleicher URL (normalisiert) wieder; nur dieser Anwender ändert sich', () => {
+  it('favoritSetzen fügt hinzu (URL normalisiert); nur dieser Anwender ändert sich', () => {
     const { z, a1, a2 } = basis();
-    const z1 = favoritUmschalten(z, a1.id, { titel: 'Start', url: 'https://Beispiel.test/a' });
+    const z1 = favoritSetzen(z, a1.id, { titel: 'Start', url: 'https://Beispiel.test/a', ordner: null }).z;
     expect(fav(z1, a1.id)).toEqual([{ titel: 'Start', url: 'https://beispiel.test/a' }]);
     expect(fav(z1, a2.id)).toEqual([]);
-    const z2 = favoritUmschalten(z1, a1.id, { titel: 'x', url: 'https://beispiel.test/a#/seite' });
+    const z2 = favoritSetzen(z1, a1.id, { titel: 'x', url: 'https://beispiel.test/a#/seite', ordner: null }).z;
     expect(fav(z2, a1.id).map((f) => f.url)).toEqual(['https://beispiel.test/a', 'https://beispiel.test/a#/seite']);
-    expect(fav(favoritUmschalten(z2, a1.id, { titel: 'x', url: 'https://beispiel.test/a#/seite' }), a1.id).map((f) => f.url)).toEqual(['https://beispiel.test/a']);
-    const z3 = favoritUmschalten(z1, a1.id, { titel: 'x', url: 'https://BEISPIEL.test/a' });
-    expect(fav(z3, a1.id)).toEqual([]);
   });
 
   it('lehnt bei 50 Favoriten den 51. ab', () => {
     const { z, a1 } = basis();
     let s = z;
-    for (let i = 0; i < MAX_FAVORITEN; i++) s = favoritUmschalten(s, a1.id, { titel: 't', url: `https://beispiel.test/${i}` });
+    for (let i = 0; i < MAX_FAVORITEN; i++) s = favoritSetzen(s, a1.id, { titel: 't', url: `https://beispiel.test/${i}`, ordner: null }).z;
     expect(fav(s, a1.id)).toHaveLength(50);
-    expect(favoritUmschalten(s, a1.id, { titel: 't', url: 'https://beispiel.test/neu' })).toBe(s);
+    expect(favoritSetzen(s, a1.id, { titel: 't', url: 'https://beispiel.test/neu', ordner: null }).z).toBe(s);
   });
 
   it('lehnt ungültige Adressen ab', () => {
     const { z, a1 } = basis();
     for (const url of ['javascript:alert(1)', 'file:///x', 'https://u:p@beispiel.test/', 'ftp://beispiel.test/', 'kaputt', `https://beispiel.test/${'a'.repeat(2048)}`]) {
       expect(favoritAdresse(url)).toBeNull();
-      expect(favoritUmschalten(z, a1.id, { titel: 't', url })).toBe(z);
+      expect(favoritSetzen(z, a1.id, { titel: 't', url, ordner: null }).z).toBe(z);
     }
   });
 
@@ -314,24 +321,150 @@ describe('Favoriten (D-6)', () => {
 
   it('kürzt den Titel auf 200 Zeichen; leerer Titel wird der Host', () => {
     const { z, a1 } = basis();
-    const z1 = favoritUmschalten(z, a1.id, { titel: 'x'.repeat(300), url: 'https://beispiel.test/' });
+    const z1 = favoritSetzen(z, a1.id, { titel: 'x'.repeat(300), url: 'https://beispiel.test/', ordner: null }).z;
     expect(fav(z1, a1.id)[0].titel).toHaveLength(200);
-    const z2 = favoritUmschalten(z, a1.id, { titel: '  ', url: 'https://beispiel.test/p' });
+    const z2 = favoritSetzen(z, a1.id, { titel: '  ', url: 'https://beispiel.test/p', ordner: null }).z;
     expect(fav(z2, a1.id)[0].titel).toBe('beispiel.test');
   });
 
   it('unbekannter Anwender: Zustand unverändert', () => {
     const { z } = basis();
-    expect(favoritUmschalten(z, 'nix', { titel: 't', url: 'https://beispiel.test/' })).toBe(z);
+    expect(favoritSetzen(z, 'nix', { titel: 't', url: 'https://beispiel.test/', ordner: null }).z).toBe(z);
   });
 
   it('Favoriten bleiben bei anwenderAendern und kundeAendern; anwenderLoeschen entfernt sie mit dem Anwender', () => {
     const { z, kunde, a1 } = basis();
-    const z1 = favoritUmschalten(z, a1.id, { titel: 't', url: 'https://beispiel.test/' });
+    const z1 = favoritSetzen(z, a1.id, { titel: 't', url: 'https://beispiel.test/', ordner: null }).z;
     const z2 = anwenderAendern(z1, a1.id, { name: 'Neu', kuerzel: 'NE', startAdressen: [] });
     const z3 = kundeAendern(z2, kunde.id, { name: 'Neu', kuerzel: 'NE', farbe: '#000000', downloadOrdner: '' });
     expect(fav(z3, a1.id)).toHaveLength(1);
     const z4 = anwenderLoeschen(z3, a1.id);
     expect(z4.kunden[0].anwender.some((a) => a.id === a1.id)).toBe(false);
+  });
+});
+
+describe('Favoriten-Ordner', () => {
+  const an = (z: AppZustand, id: string) => z.kunden.flatMap((k) => k.anwender).find((a) => a.id === id)!;
+  const u = (n: number | string) => `https://beispiel.test/${n}`;
+  const setze = (z: AppZustand, id: string, n: number | string, ordner: string | null = null, titel = 't') =>
+    favoritSetzen(z, id, { titel, url: u(n), ordner }).z;
+
+  it('ordnerName', () => {
+    expect(ordnerName('  Test ')).toBe('Test');
+    for (const v of ['', '   ', 'x'.repeat(41), 3]) expect(ordnerName(v)).toBeNull();
+    expect(ordnerName('x'.repeat(40))).toBe('x'.repeat(40));
+  });
+
+  it('ordnerAnlegen: legt an, lehnt Doppelte (ohne Groß/Klein) und den 21. ab', () => {
+    const { z, a1 } = basis();
+    expect(a1.favoritenOrdner).toEqual([]);
+    const r = ordnerAnlegen(z, a1.id, 'Test');
+    expect(r.hinweis).toBeNull();
+    expect(an(r.z, a1.id).favoritenOrdner).toEqual(['Test']);
+    const d = ordnerAnlegen(r.z, a1.id, 'test');
+    expect(d.hinweis).toBe('Diesen Ordner gibt es schon');
+    expect(d.z).toBe(r.z);
+    let s = z;
+    for (let i = 0; i < 20; i++) s = ordnerAnlegen(s, a1.id, `O${i}`).z;
+    const v = ordnerAnlegen(s, a1.id, 'Neu');
+    expect(v.hinweis).toBe('Höchstens 20 Ordner');
+    expect(v.z).toBe(s);
+  });
+
+  it('favoritSetzen legt fehlenden Ordner an und übernimmt dessen Schreibweise', () => {
+    const { z, a1 } = basis();
+    const r = favoritSetzen(z, a1.id, { titel: 'A', url: u(1), ordner: 'Test' });
+    expect(r.hinweis).toBeNull();
+    expect(an(r.z, a1.id).favoritenOrdner).toEqual(['Test']);
+    expect(an(r.z, a1.id).favoriten).toEqual([{ titel: 'A', url: u(1), ordner: 'Test' }]);
+    const r2 = favoritSetzen(r.z, a1.id, { titel: 'B', url: u(2), ordner: 'test' });
+    expect(an(r2.z, a1.id).favoriten[1].ordner).toBe('Test');
+    expect(an(r2.z, a1.id).favoritenOrdner).toEqual(['Test']);
+  });
+
+  it('favoritSetzen auf vorhandene Adresse: Titel ändern bleibt am Platz, anderer Ordner geht ans Ende', () => {
+    const { z, a1 } = basis();
+    let s = setze(setze(setze(z, a1.id, 1), a1.id, 2), a1.id, 3);
+    s = setze(s, a1.id, 1, null, 'Neu');
+    expect(an(s, a1.id).favoriten.map((f) => f.url)).toEqual([u(1), u(2), u(3)]);
+    expect(an(s, a1.id).favoriten[0].titel).toBe('Neu');
+    s = setze(s, a1.id, 1, 'Test');
+    expect(an(s, a1.id).favoriten.map((f) => f.url)).toEqual([u(2), u(3), u(1)]);
+    expect(an(s, a1.id).favoriten[2].ordner).toBe('Test');
+  });
+
+  it('favoritSetzen: 51. Favorit und ungültige Adresse liefern Hinweis und z unverändert', () => {
+    const { z, a1 } = basis();
+    let s = z;
+    for (let i = 0; i < MAX_FAVORITEN; i++) s = setze(s, a1.id, i);
+    const r = favoritSetzen(s, a1.id, { titel: 't', url: u('neu'), ordner: null });
+    expect(r.hinweis).toBe('Höchstens 50 Favoriten');
+    expect(r.z).toBe(s);
+    const x = favoritSetzen(z, a1.id, { titel: 't', url: 'https://beispiel.test/p?code=fake', ordner: null });
+    expect(x.hinweis).toBe('Diese Seite lässt sich nicht als Favorit speichern');
+    expect(x.z).toBe(z);
+  });
+
+  it('favoritUmbenennen ändert nur den Titel; leer = Host', () => {
+    const { z, a1 } = basis();
+    const s = setze(z, a1.id, 1);
+    const r = favoritUmbenennen(s, a1.id, u(1), 'Neu');
+    expect(an(r, a1.id).favoriten[0]).toEqual({ titel: 'Neu', url: u(1) });
+    expect(an(favoritUmbenennen(s, a1.id, u(1), '  '), a1.id).favoriten[0].titel).toBe('beispiel.test');
+  });
+
+  it('favoritVerschieben hängt ans Ende; unbekannter Ordner = unverändert', () => {
+    const { z, a1 } = basis();
+    let s = setze(setze(z, a1.id, 1), a1.id, 2);
+    s = ordnerAnlegen(s, a1.id, 'Test').z;
+    const r = favoritVerschieben(s, a1.id, u(1), 'Test');
+    expect(an(r, a1.id).favoriten.map((f) => [f.url, f.ordner])).toEqual([[u(2), undefined], [u(1), 'Test']]);
+    const b = favoritVerschieben(r, a1.id, u(2), 'Test');
+    const c = favoritVerschieben(b, a1.id, u(1), null);
+    expect(an(c, a1.id).favoriten.map((f) => f.url)).toEqual([u(2), u(1)]);
+    expect(an(c, a1.id).favoriten[1].ordner).toBeUndefined();
+    expect(favoritVerschieben(s, a1.id, u(1), 'Nix')).toBe(s);
+  });
+
+  it('ordnerUmbenennen: nur Schreibweise erlaubt, Doppelte nicht', () => {
+    const { z, a1 } = basis();
+    let s = setze(z, a1.id, 1, 'Test');
+    s = ordnerAnlegen(s, a1.id, 'prod').z;
+    const r = ordnerUmbenennen(s, a1.id, 'Test', 'TEST');
+    expect(r.hinweis).toBeNull();
+    expect(an(r.z, a1.id).favoritenOrdner).toEqual(['TEST', 'prod']);
+    expect(an(r.z, a1.id).favoriten[0].ordner).toBe('TEST');
+    const d = ordnerUmbenennen(s, a1.id, 'Test', 'Prod');
+    expect(d.hinweis).toBe('Diesen Ordner gibt es schon');
+    expect(d.z).toBe(s);
+  });
+
+  it('ordnerEntfernen: Favoriten in alter Reihenfolge ans Ende der Leiste', () => {
+    const { z, a1 } = basis();
+    let s = setze(z, a1.id, 1, 'Test');
+    s = setze(setze(setze(s, a1.id, 2), a1.id, 3, 'Test'), a1.id, 4);
+    const r = ordnerEntfernen(s, a1.id, 'Test');
+    expect(an(r, a1.id).favoritenOrdner).toEqual([]);
+    expect(an(r, a1.id).favoriten.map((f) => f.url)).toEqual([u(2), u(4), u(1), u(3)]);
+    expect(an(r, a1.id).favoriten.every((f) => f.ordner === undefined)).toBe(true);
+  });
+
+  it('favoritEntfernen entfernt genau einen; unbekannt = unverändert', () => {
+    const { z, a1 } = basis();
+    const s = setze(setze(z, a1.id, 1), a1.id, 2);
+    expect(an(favoritEntfernen(s, a1.id, u(1)), a1.id).favoriten.map((f) => f.url)).toEqual([u(2)]);
+    expect(favoritEntfernen(s, a1.id, u(9))).toBe(s);
+  });
+
+  it('favoritenBereinigen mit Ordnerliste', () => {
+    expect(favoritenBereinigen([{ titel: 'a', url: u(1), ordner: 'Weg' }], ['Test'])).toEqual([{ titel: 'a', url: u(1) }]);
+    expect(favoritenBereinigen([{ titel: 'a', url: u(1), ordner: 'test' }], ['Test'])[0].ordner).toBe('Test');
+  });
+
+  it('ordnerBereinigen', () => {
+    const viele = Array.from({ length: 21 }, (_, i) => `O${i}`);
+    expect(ordnerBereinigen(['Test', 'test', ' ', 'x'.repeat(41), 5, 'Zwei'])).toEqual(['Test', 'Zwei']);
+    expect(ordnerBereinigen(viele)).toHaveLength(20);
+    expect(ordnerBereinigen('x')).toEqual([]);
   });
 });

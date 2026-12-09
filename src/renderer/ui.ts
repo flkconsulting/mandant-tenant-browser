@@ -1,7 +1,7 @@
-import type { Befehl, KbApi, OberflaechenStand } from '../shared/api';
+import type { Aufforderung, Befehl, KbApi, MenueZiel, OberflaechenStand } from '../shared/api';
 import { favoritAdresse } from '../shared/adresse';
-import type { Kunde, Tab } from '../shared/model';
-import { anwenderDialog, kundeDialog, loeschenDialog, ordnerAktualisieren } from './dialoge';
+import type { Anwender, Kunde, Tab } from '../shared/model';
+import { anwenderDialog, favoritDialog, kundeDialog, loeschenDialog, namensDialog, ordnerAktualisieren } from './dialoge';
 
 declare global {
   interface Window {
@@ -53,6 +53,49 @@ function knopf(klasse: string, text: string, label: string, aktion: () => void):
 function ueberlagerung(offen: boolean): void {
   ueberlagert = Math.max(0, ueberlagert + (offen ? 1 : -1));
   bereichMelden();
+}
+
+function menueOeffnen(ev: MouseEvent, anwenderId: string, ziel: MenueZiel): void {
+  ev.preventDefault();
+  ev.stopPropagation();
+  senden({ art: 'favoritenMenue', anwenderId, ziel, x: ev.clientX, y: ev.clientY });
+}
+
+/** Fenster zum Setzen, Ändern oder Entfernen des Favoriten der aktuellen Seite. */
+function favoritFenster(tab: Tab, anw: Anwender, farbe: string): void {
+  const href = favoritAdresse(tab.url);
+  const vorhanden = href === null ? undefined : anw.favoriten.find((f) => f.url === href);
+  void favoritDialog(ueberlagerung, farbe, {
+    titel: vorhanden ? vorhanden.titel : tab.titel,
+    ordner: vorhanden?.ordner ?? null,
+    ordnerListe: anw.favoritenOrdner,
+    vorhanden: vorhanden !== undefined,
+  }).then((r) => {
+    if (r === 'entfernen') {
+      if (vorhanden) senden({ art: 'favoritEntfernen', anwenderId: anw.id, url: vorhanden.url });
+    } else if (r) {
+      senden({ art: 'favoritSetzen', tabId: tab.id, titel: r.titel, ordner: r.ordner });
+    }
+  });
+}
+
+/** Main bittet um einen Namen (Umbenennen, neuer Ordner). */
+function aufforderungBehandeln(a: Aufforderung): void {
+  const s = stand;
+  const farbe = s?.kunden.find((k) => k.anwender.some((x) => x.id === a.anwenderId))?.farbe ?? '#888';
+  if (a.art === 'favoritUmbenennen') {
+    void namensDialog(ueberlagerung, farbe, 'Favorit umbenennen', a.titel, 200).then((n) => {
+      if (n !== null) senden({ art: 'favoritUmbenennen', anwenderId: a.anwenderId, url: a.url, titel: n });
+    });
+  } else if (a.art === 'ordnerUmbenennen') {
+    void namensDialog(ueberlagerung, farbe, 'Ordner umbenennen', a.name).then((n) => {
+      if (n !== null) senden({ art: 'ordnerUmbenennen', anwenderId: a.anwenderId, alt: a.name, neu: n });
+    });
+  } else {
+    void namensDialog(ueberlagerung, farbe, 'Neuer Ordner', '').then((n) => {
+      if (n !== null) senden({ art: 'ordnerAnlegen', anwenderId: a.anwenderId, name: n });
+    });
+  }
 }
 
 function bereichMelden(): void {
@@ -325,19 +368,35 @@ function render(s: OberflaechenStand): void {
       const href = favoritAdresse(normal.url);
       const ist = href !== null && anw.favoriten.some((f) => f.url === href);
       const label = ist ? 'Favorit entfernen' : 'Favorit setzen';
-      omni.appendChild(knopf(`star${ist ? ' on' : ''}`, ist ? '★' : '☆', label, () => senden({ art: 'favoritUmschalten', tabId: normal.id })));
+      omni.appendChild(knopf(`star${ist ? ' on' : ''}`, ist ? '★' : '☆', label, () => favoritFenster(normal, anw, aktiv.farbe)));
+    }
+    const leisteMoeglich = !aktiv.ruhend && !!anw && (anw.favoriten.length > 0 || anw.favoritenOrdner.length > 0) && !weg;
+    if (leisteMoeglich) {
+      const sichtbar = !s.favoritenleisteAusgeblendet;
+      const sym = knopf('star lsym', '▤', sichtbar ? 'Favoritenleiste ausblenden' : 'Favoritenleiste einblenden', () => senden({ art: 'favoritenleisteUmschalten' }));
+      sym.setAttribute('aria-pressed', String(sichtbar));
+      omni.appendChild(sym);
     }
     const werkzeug = el('div', 'toolbar', undefined, [nav, omni]);
     main.append(leiste, werkzeug);
 
-    if (!aktiv.ruhend && anw && anw.favoriten.length > 0 && !weg) {
+    if (leisteMoeglich && !s.favoritenleisteAusgeblendet && anw) {
       const fl = el('div', 'favleiste');
       fl.setAttribute('aria-label', 'Favoriten');
-      for (const f of anw.favoriten) {
+      fl.oncontextmenu = (ev) => menueOeffnen(ev, anw.id, { art: 'leiste' });
+      for (const name of anw.favoritenOrdner) {
+        const chip = knopf('ordner', `${name} ▾`, `Ordner ${name}`, () => {
+          const r = chip.getBoundingClientRect();
+          senden({ art: 'favoritenMenue', anwenderId: anw.id, ziel: { art: 'ordnerOeffnen', name }, x: r.left, y: r.bottom });
+        });
+        chip.oncontextmenu = (ev) => menueOeffnen(ev, anw.id, { art: 'ordner', name });
+        fl.appendChild(chip);
+      }
+      for (const f of anw.favoriten.filter((x) => x.ordner === undefined)) {
         const fav = knopf('fav', f.titel || f.url, f.url, () => normal && senden({ art: 'navigieren', tabId: normal.id, eingabe: f.url }));
         fav.setAttribute('aria-label', f.titel || f.url);
-        const entf = knopf('mini', '×', `${f.titel || f.url} entfernen`, () => senden({ art: 'favoritEntfernen', anwenderId: anw.id, url: f.url }));
-        fl.appendChild(el('span', 'favz', undefined, [fav, entf]));
+        fav.oncontextmenu = (ev) => menueOeffnen(ev, anw.id, { art: 'favorit', url: f.url });
+        fl.appendChild(el('span', 'favz', undefined, [fav]));
       }
       main.appendChild(fl);
     }
@@ -399,6 +458,7 @@ export function starten(): void {
     if (!s.hinweis) hinweisWeg = null;
     render(s);
   });
+  window.kb.beiAufforderung(aufforderungBehandeln);
   window.addEventListener('resize', () => bereichMelden());
   void stand;
 }

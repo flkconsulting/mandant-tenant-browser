@@ -2,7 +2,7 @@ import { chmod, mkdtemp, readdir, readFile, rm, writeFile, stat } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { anwenderAnlegen, favoritUmschalten, kundeAnlegen, leererZustand } from '../../src/main/model';
+import { anwenderAnlegen, favoritSetzen, kundeAnlegen, leererZustand } from '../../src/main/model';
 import { ZustandsSpeicher, type Verschluesselung } from '../../src/main/store';
 
 const PRAEFIX = 'FAKE:';
@@ -249,12 +249,45 @@ describe('ZustandsSpeicher', () => {
     };
     const ablegen = (z: unknown) => writeFile(datei, Buffer.from(PRAEFIX + Buffer.from(JSON.stringify(z)).toString('base64')));
 
+    it('altes Format ohne favoritenleisteAusgeblendet: lädt mit false, kein Hinweis', async () => {
+      const alt = mitAnwender([]);
+      delete (alt as Partial<typeof alt>).favoritenleisteAusgeblendet;
+      await ablegen(alt);
+      const r = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r.hinweis).toBeNull();
+      expect(r.zustand.favoritenleisteAusgeblendet).toBe(false);
+      expect(r.zustand.kunden).toHaveLength(1);
+    });
+
+    it('favoritenleisteAusgeblendet bleibt beim Speichern und Laden erhalten', async () => {
+      const z = leererZustand();
+      z.favoritenleisteAusgeblendet = true;
+      await new ZustandsSpeicher(datei, fake()).speichern(z);
+      const r = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r.zustand.favoritenleisteAusgeblendet).toBe(true);
+    });
+
     it('altes Format ohne favoriten: wird zu [], kein Hinweis, Datei bleibt', async () => {
       await ablegen(mitAnwender(undefined));
       const r = await new ZustandsSpeicher(datei, fake()).laden();
       expect(r.hinweis).toBeNull();
       expect(r.zustand.kunden[0].anwender[0].favoriten).toEqual([]);
       expect(await readdir(ordner)).toEqual(['zustand.bin']);
+    });
+
+    it('Ordner: fehlendes Feld wird [], ungültige/doppelte entfallen, unbekannter Ordner am Favorit entfällt', async () => {
+      const alt = mitAnwender([{ titel: 'a', url: 'https://beispiel.test/1' }]);
+      delete alt.kunden[0].anwender[0].favoritenOrdner;
+      await ablegen(alt);
+      const r = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r.zustand.kunden[0].anwender[0].favoritenOrdner).toEqual([]);
+      expect(r.zustand.kunden[0].anwender[0].favoriten).toEqual([{ titel: 'a', url: 'https://beispiel.test/1' }]);
+      const z = mitAnwender([{ titel: 'a', url: 'https://beispiel.test/1', ordner: 'Weg' }]);
+      z.kunden[0].anwender[0].favoritenOrdner = ['Test', 'test', 5];
+      await ablegen(z);
+      const r2 = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r2.zustand.kunden[0].anwender[0].favoritenOrdner).toEqual(['Test']);
+      expect(r2.zustand.kunden[0].anwender[0].favoriten).toEqual([{ titel: 'a', url: 'https://beispiel.test/1' }]);
     });
 
     it('bereinigt Nicht-Array, Einträge ohne gültige URL und kappt auf 50', async () => {
@@ -278,7 +311,7 @@ describe('ZustandsSpeicher', () => {
     it('speichern, dann laden ergibt dieselben Favoriten', async () => {
       const k = kundeAnlegen(leererZustand(), { name: 'Contoso', farbe: '#123456', downloadOrdner: '' });
       const a = anwenderAnlegen(k.z, k.kunde.id, { name: 'Admin', kuerzel: 'AD', startAdressen: [] });
-      const z = favoritUmschalten(a.z, a.anwender.id, { titel: 'Start', url: 'https://beispiel.test/a' });
+      const z = favoritSetzen(a.z, a.anwender.id, { titel: 'Start', url: 'https://beispiel.test/a', ordner: null }).z;
       await new ZustandsSpeicher(datei, fake()).speichern(z);
       const r = await new ZustandsSpeicher(datei, fake()).laden();
       expect(r.zustand).toEqual(z);

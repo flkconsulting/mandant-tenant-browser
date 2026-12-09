@@ -7,8 +7,21 @@ export interface OberflaechenStand {
   aktiverKundeId: Id | null;
   aktiverTabId: string | null;
   seitenleisteEingeklappt: boolean;
+  favoritenleisteAusgeblendet: boolean;
   hinweis: string | null;
 }
+
+export type MenueZiel =
+  | { art: 'favorit'; url: string }
+  | { art: 'ordner'; name: string }
+  | { art: 'ordnerOeffnen'; name: string }
+  | { art: 'leiste' };
+
+/** Main bittet die Oberfläche um eine Texteingabe (Umbenennen, neuer Ordner). */
+export type Aufforderung =
+  | { art: 'favoritUmbenennen'; anwenderId: string; url: string; titel: string }
+  | { art: 'ordnerUmbenennen'; anwenderId: string; name: string }
+  | { art: 'ordnerAnlegen'; anwenderId: string };
 
 export type Befehl =
   | { art: 'kundeAnlegen'; name: string; farbe: string; kuerzel?: string }
@@ -19,11 +32,18 @@ export type Befehl =
   | { art: 'navigieren'; tabId: string; eingabe: string }
   | { art: 'ruhenUmschalten'; kundeId: string }
   | { art: 'seitenleisteUmschalten' }
+  | { art: 'favoritenleisteUmschalten' }
   | { art: 'seitenBereich'; x: number; y: number; width: number; height: number }
   | { art: 'anwenderAendern'; anwenderId: string; name: string; kuerzel: string; startAdresse: string }
   | { art: 'kundeAendern'; kundeId: string; name: string; kuerzel: string; farbe: string; downloadOrdner?: '' }
   | { art: 'downloadOrdnerWaehlen'; kundeId: string }
-  | { art: 'favoritUmschalten'; tabId: string }
+  | { art: 'favoritSetzen'; tabId: string; titel: string; ordner: string | null }
+  | { art: 'favoritUmbenennen'; anwenderId: string; url: string; titel: string }
+  | { art: 'favoritVerschieben'; anwenderId: string; url: string; ordner: string | null }
+  | { art: 'ordnerAnlegen'; anwenderId: string; name: string }
+  | { art: 'ordnerUmbenennen'; anwenderId: string; alt: string; neu: string }
+  | { art: 'ordnerEntfernen'; anwenderId: string; name: string }
+  | { art: 'favoritenMenue'; anwenderId: string; ziel: MenueZiel; x: number; y: number }
   | { art: 'favoritEntfernen'; anwenderId: string; url: string }
   | { art: 'anwenderLoeschen'; anwenderId: string }
   | { art: 'kundeLoeschen'; kundeId: string }
@@ -33,7 +53,9 @@ export type Befehl =
 export interface KbApi {
   senden(b: Befehl): Promise<void>;
   beiStand(f: (s: OberflaechenStand) => void): void;
+  beiAufforderung(f: (a: Aufforderung) => void): void;
 }
 
 export const KANAL_BEFEHL = 'kb:befehl';
 export const KANAL_STAND = 'kb:stand';
+export const KANAL_AUFFORDERUNG = 'kb:aufforderung';
