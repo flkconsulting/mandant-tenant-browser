@@ -23,6 +23,18 @@
     <p class="hint">Der Anwender bekommt eigene Anmeldung, Cookies und Cache. Er sieht nichts von anderen Anwendern.</p>
     <div class="btns"><button type="button" data-x>Abbrechen</button><button class="pri" type="submit">Anwender anlegen</button></div>
   </form></dialog>
+  <dialog id="dlg-favorit"><form method="dialog">
+    <h3>Favorit</h3>
+    <label>Name<input name="name" maxlength="200" autocomplete="off"></label>
+    <label>Ordner<select name="ordner"><option value="">Leiste</option><option value="*neu">Neuer Ordner …</option></select></label>
+    <label data-neu hidden>Name des neuen Ordners<input name="neu" maxlength="40" autocomplete="off"></label>
+    <div class="btns"><button type="button" data-x>Abbrechen</button><button type="submit" class="gef" data-entf formnovalidate hidden>Entfernen</button><button class="pri" type="submit">Speichern</button></div>
+  </form></dialog>
+  <dialog id="dlg-name"><form method="dialog">
+    <h3>Umbenennen</h3>
+    <label>Name<input name="name" required maxlength="40" autocomplete="off"></label>
+    <div class="btns"><button type="button" data-x>Abbrechen</button><button class="pri" type="submit">Speichern</button></div>
+  </form></dialog>
   <dialog id="dlg-loeschen"><form method="dialog">
     <h3>Löschen bestätigen</h3>
     <p class="txt"></p>

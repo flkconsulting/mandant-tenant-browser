@@ -358,6 +358,10 @@ function ergebnisUebernehmen(e: FavoritErgebnis): void {
   zustandAendern(e.z);
 }
 
+const testHaken = (): boolean => process.env.KB_TESTSEED === '1' && app.isPackaged === false;
+/** Nur für E2E: letzter Menü-Befehl statt eines nativen Menüs. */
+let letztesMenueBefehl: Befehl | null = null;
+
 function aufforderungSenden(a: Aufforderung): void {
   if (ui && !ui.isDestroyed() && !ui.webContents.isDestroyed()) ui.webContents.send(KANAL_AUFFORDERUNG, a);
 }
@@ -520,6 +524,10 @@ function befehlAusfuehren(b: Befehl): void {
         },
       });
       if (vorlage.length === 0) return;
+      if (testHaken()) {
+        letztesMenueBefehl = b;
+        return;
+      }
       Menu.buildFromTemplate(vorlage).popup({ window: ui, x: Math.round(b.x), y: Math.round(b.y) });
       return;
     }
@@ -740,6 +748,8 @@ function testhakenInstallieren(tm: TabManager): void {
     favoritenFuellen(anwenderId: string, n: number): void {
       for (let i = 0; i < n; i++) zustand = favoritSetzen(zustand, anwenderId, { titel: `F${i}`, url: `https://f${i}.example.test/`, ordner: null }).z;
     },
+    letztesMenue: (): Befehl | null => letztesMenueBefehl,
+    auffordern: (a: Aufforderung): void => aufforderungSenden(a),
     ansichtLage: (tabId: string) => tm.lage(tabId),
     kundenNamen: (): string[] => zustand.kunden.map((k) => k.name),
     hinweis: (): string | null => meldung,

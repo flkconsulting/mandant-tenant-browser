@@ -89,12 +89,15 @@ Der MTB wird nicht als Standardbrowser registriert; Links aus anderen Programmen
 
 ## 6. Favoriten
 
-Favoriten gehören zum Anwender (D-6), nicht zum Kunden. Sie erscheinen als Leiste unter der Adresszeile, sobald der aktive Anwender mindestens einen hat. Im Wegwerf-Tab gibt es keine Favoriten-Leiste.
+Favoriten gehören zum Anwender (D-6), nicht zum Kunden. Sie erscheinen als Leiste unter der Adresszeile, sobald der aktive Anwender mindestens einen Favoriten oder einen Ordner hat. Im Wegwerf-Tab gibt es keine Favoriten-Leiste.
 
-- Favorit setzen oder entfernen: Stern „☆“/„★“ am Ende der Adresszeile. Gespeichert werden Titel und Adresse der aktuellen Seite.
+- Favorit setzen oder ändern: Stern „☆“/„★“ am Ende der Adresszeile öffnet das Fenster „Favorit“. Dort Name (Standard: Seitentitel, höchstens 200 Zeichen; leer = Adresse) und Ordner wählen, dann „Speichern“. Bei einem vorhandenen Favoriten zeigt das Fenster dessen Name und Ordner und einen Knopf „Entfernen“.
+- Neuer Ordner: im Fenster bei „Ordner“ „Neuer Ordner …“ wählen und den Namen eintragen (1 bis 40 Zeichen). Ohne Namen lässt sich nicht speichern.
 - Favorit öffnen: Klick auf den Eintrag; die Seite lädt im aktiven Tab.
-- Favorit entfernen: „×“ am Eintrag.
-- Höchstens 50 Favoriten je Anwender; darüber erscheint der Hinweis „Höchstens 50 Favoriten“.
+- Ordner: erscheinen links in der Leiste als „Name ▾“. Ein Klick öffnet ein Menü mit den Favoriten des Ordners; ein Eintrag öffnet die Seite im aktiven Tab. Favoriten in Ordnern werden über das Ordnermenü bearbeitet (Rechtsklick auf den Ordner, dann den Favoriten wählen).
+- Rechtsklick: auf einen losen Favoriten (Umbenennen, Verschieben nach Leiste oder Ordner, Entfernen), auf einen Ordner (Umbenennen, Neuer Ordner, Ordner entfernen, darunter die Favoriten des Ordners mit Umbenennen, Verschieben und Entfernen) und auf die freie Leiste (Neuer Ordner …). Ein Ordner lässt sich auch leer behalten; beim Entfernen eines Favoriten bleibt sein Ordner bestehen.
+- Das frühere „×“ am Eintrag entfällt; Entfernen geht über Stern-Fenster oder Rechtsklickmenü.
+- Grenzen je Anwender: höchstens 50 Favoriten und 20 Ordner; Ordnername 1 bis 40 Zeichen. Darüber erscheint ein Hinweis.
 - Leere Seiten (`about:blank`) lassen sich nicht als Favorit speichern.
 
 Adressen mit Token-Parametern (D-8): Eine Adresse wird als Favorit abgelehnt (Hinweis „Diese Seite lässt sich nicht als Favorit speichern“), wenn in der Query oder im `#`-Teil Parameter wie `access_token`, `id_token`, `refresh_token`, `code`, `token`, `client_secret` oder `SAMLResponse` stehen. Dasselbe gilt für Adressen mit Zugangsdaten (`https://name:kennwort@…`), für andere Schemata als http/https und für Adressen über 2048 Zeichen. Die Prüfung greift auch beim Laden und beim Import gespeicherter Listen. Der übrige `#`-Teil bleibt erhalten.

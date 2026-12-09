@@ -163,3 +163,71 @@ export async function loeschenDialog(ueber: Ueber, name: string, tabs: number, f
   });
   return r === true;
 }
+
+export interface FavoritVorgabe {
+  titel: string;
+  ordner: string | null;
+  ordnerListe: string[];
+  vorhanden: boolean;
+}
+
+export function favoritDialog(
+  ueber: Ueber,
+  farbe: string,
+  v: FavoritVorgabe,
+): Promise<{ titel: string; ordner: string | null } | 'entfernen' | null> {
+  return zeigen<{ titel: string; ordner: string | null } | 'entfernen'>('dlg-favorit', farbe, ueber, (f) => {
+    f.reset();
+    const auswahl = f.elements.namedItem('ordner') as HTMLSelectElement;
+    const neu = eingabe(f, 'neu');
+    const zeile = f.querySelector('[data-neu]') as HTMLElement;
+    const entf = f.querySelector('[data-entf]') as HTMLButtonElement;
+    // Nur „Leiste“ und „Neuer Ordner …“ bleiben stehen; die Ordner dazwischen neu aufbauen.
+    while (auswahl.options.length > 2) auswahl.remove(1);
+    for (const o of v.ordnerListe) {
+      const opt = document.createElement('option');
+      opt.value = o;
+      opt.textContent = o;
+      auswahl.add(opt, auswahl.options.length - 1);
+    }
+    auswahl.value = v.ordner ?? '';
+    eingabe(f, 'name').value = v.titel;
+    neu.value = '';
+    const umschalten = (): void => {
+      const istNeu = auswahl.value === '*neu';
+      zeile.hidden = !istNeu;
+      neu.required = istNeu;
+      neu.pattern = istNeu ? '.*\\S.*' : '.*';
+    };
+    auswahl.onchange = umschalten;
+    umschalten();
+    (f.parentElement?.querySelector('h3') as HTMLElement).textContent = v.vorhanden ? 'Favorit ändern' : 'Favorit setzen';
+    entf.hidden = !v.vorhanden;
+    // Entfernen ist ein Absenden ohne Prüfung der Pflichtfelder (formnovalidate).
+    let entfernt = false;
+    entf.onclick = () => {
+      entfernt = true;
+    };
+    return () => {
+      if (entfernt) {
+        entfernt = false;
+        return 'entfernen';
+      }
+      const wahl = auswahl.value;
+      const ordner = wahl === '*neu' ? neu.value.trim() : wahl || null;
+      if (wahl === '*neu' && !ordner) return null;
+      return { titel: eingabe(f, 'name').value.trim(), ordner };
+    };
+  });
+}
+
+export function namensDialog(ueber: Ueber, farbe: string, ueberschrift: string, wert: string, maxLaenge = 40): Promise<string | null> {
+  return zeigen('dlg-name', farbe, ueber, (f) => {
+    f.reset();
+    titel(f, ueberschrift, 'Speichern');
+    const feld = eingabe(f, 'name');
+    feld.maxLength = maxLaenge;
+    feld.value = wert;
+    return () => feld.value.trim() || null;
+  });
+}
