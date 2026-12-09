@@ -1,0 +1,22 @@
+appId: de.flk.kunden-browser
+productName: Kunden-Browser
+# Nur das Gebaute und package.json; kein Quellcode, keine Tests, keine Planung.
+files:
+  - package.json
+  - dist/**/*
+  - '!dist/**/*.map'
+directories:
+  output: out
+asar: true
+# Fuses setzen (Cookie-Verschlüsselung u. a.), bevor signiert wird.
+afterPack: scripts/fuses.mjs
+# Kein Auto-Update, keine protocols, kein Standardbrowser-Eintrag.
+# Signatur-Name kommt aus KB_MAC_IDENTITY (scripts/paket.mjs), nie aus dem Repo.
+mac:
+  target: zip
+  category: public.app-category.productivity
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true

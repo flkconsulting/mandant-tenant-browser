@@ -1,0 +1,31 @@
+# Installation und Paketierung
+
+Das Paket entsteht lokal auf Franks Rechnern (Mac, Windows), nicht auf dem Server. Spezifikation: `docs/superpowers/specs/2026-12-09-kunden-browser-design.md` §2, §6, §8, §11.
+
+## Was im Paket steckt
+
+Nur `dist/` und `package.json` (als `app.asar`). Kein Quellcode, keine Tests, keine Planung. Beim Bauen setzt `scripts/fuses.mjs` die Electron-Fuses: Cookie-Verschlüsselung an, `RunAsNode`, `NODE_OPTIONS` und `--inspect` aus, App wird nur aus der asar geladen und deren Prüfsumme geprüft. Misslingt das, bricht der Build ab. Kein Auto-Update, keine Protokoll- oder Standardbrowser-Einträge.
+
+## Mac
+
+1. Zertifikat einmal erstellen: Schlüsselbundverwaltung → Menü „Schlüsselbundverwaltung“ → Zertifikatsassistent → Zertifikat erstellen. Name frei wählen, Identitätstyp „Selbstsigniert“, Zertifikatstyp „Code-Signatur“.
+2. Den Namen des Zertifikats als Umgebungsvariable setzen (nie ins Repo schreiben):
+   `export KB_MAC_IDENTITY="<Name des Zertifikats>"`
+3. Bauen: `npm ci` und `npm run paket:mac`. Ergebnis: `out/Kunden-Browser-<version>-arm64-mac.zip`. Ohne `KB_MAC_IDENTITY` entsteht ein unsigniertes Paket (nur zum Testen). Es gibt keine Notarisierung und kein Apple-Konto.
+4. Entpacken, in „Programme“ ablegen. Beim ersten Start Gatekeeper bestätigen (Rechtsklick → Öffnen, oder Systemeinstellungen → Datenschutz & Sicherheit → „Trotzdem öffnen“).
+
+Fuses prüfen (ohne Signatur, nur Verzeichnispaket): `npm run paket:mac -- --dir`, dann `KB_PAKET_TEST=1 npx vitest run fuses`.
+
+## Windows
+
+Auf dem Windows-Rechner: `npm ci`, `npm run paket:win`. Ergebnis: `out/Kunden-Browser Setup <version>.exe` (NSIS, unsigniert). Beim ersten Start SmartScreen bestätigen („Weitere Informationen“ → „Trotzdem ausführen“).
+
+## Wichtig: Zertifikat nicht wechseln
+
+Die gespeicherten Anmeldungen sind mit einem Schlüssel aus dem Schlüsselbund verschlüsselt, der an die Signatur der App gebunden ist. Ein neues Zertifikat macht bereits gespeicherte Anmeldungen unlesbar (Anwender müssen sich neu anmelden). Immer dasselbe Zertifikat verwenden, es sichern und nicht ablaufen lassen.
+
+## Abnahme (lokal, Frank)
+
+1. Mac-Paket bauen und installieren, Anwender anmelden, App beenden und neu starten: weiterhin angemeldet.
+2. Zweite Fassung mit demselben Zertifikat bauen und darüber installieren: weiterhin angemeldet, keine Schlüsselbund-Abfrage.
+3. Windows-Paket auf dem Windows-Rechner bauen und genauso prüfen.
