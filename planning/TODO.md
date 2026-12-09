@@ -9,6 +9,7 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] Lokal (Frank): Plan Task 11 Step 5 – Netzmitschnitt (Start + Anmeldung an Test-Tenant), Befehl in `docs/google-frei.md`
 - [x] Lokal (Frank): Plan Task 12 Step 6, Mac – signiert gebaut, installiert, Neustart und zweite Fassung angemeldet; eine Schlüsselbund-Abfrage je Fassung (F-5, Q-9)
 - [ ] Lokal (Frank): Plan Task 12 Step 6, Windows – Paket auf dem Windows-Rechner bauen und prüfen (inkl. Start mit Asar-Integrität), siehe `docs/installation.md`
+- [ ] Lokal (Frank): Zertifikat „MTB Code Signing“ als `.p12` sichern (nicht ins Repo), siehe `docs/installation.md` Abschnitt Mac
 - [x] Q-9: Schlüsselbund-Abfrage je Mac-Fassung wird hingenommen, D-10
 - [x] Lokal (Frank): Plan Task 9 Step 5 – echte Microsoft-Anmeldung und vm-test (direkt + Entra-SSO), Neustart, beide bleiben angemeldet
 - [x] Q-1 (Passkey-only-Tenants): akzeptiert, D-1
