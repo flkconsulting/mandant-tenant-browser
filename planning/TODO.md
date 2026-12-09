@@ -13,4 +13,6 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] Q-3 (Rechte): v1 bleibt so, Freigabe je Recht bei Bedarf, D-4
 - [x] F-2 (c): Anwender ohne Start-Adresse öffnet eine leere Seite
 - [x] D-5 Ändern von Anwender und Kunde, D-6 Favoriten je Anwender: Plan `docs/superpowers/plans/2026-12-09-mtb-aendern-favoriten.md` umgesetzt 09.12. (Q-4, Q-5 beantwortet)
+- [ ] D-8 Favoriten ohne Token-Parameter: umsetzen (nach der Nacharbeit der Schlussprüfung D-5/D-6)
+- [ ] D-7 DevTools im aktiven Tab: umsetzen (nach der Schlussprüfung D-5/D-6); Google-frei: Netzverkehr der DevTools im Mitschnitt prüfen
 - [ ] Nach der ersten Fassung: Erweiterungen je Anwender prüfen (D-2)
