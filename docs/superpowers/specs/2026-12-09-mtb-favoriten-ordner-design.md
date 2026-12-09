@@ -1,6 +1,6 @@
 # Favoritenleiste: Umbenennen und Ordner – Konzept
 
-Stand: 09.12.2026 · Status: **Entwurf**, wartet auf Franks Freigabe
+Stand: 09.12.2026 · Status: **Freigegeben** von Frank am 09.12.2026 („Freigegeben, schreib den Umsetzungsplan“)
 Grundlage: Gespräch mit Frank vom 09.12.2026. Festlegungen, die nicht von Frank stammen, sind als **Annahme (Claude)** markiert.
 
 ## 1. Zweck und Warum
