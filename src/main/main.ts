@@ -1,4 +1,5 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, dialog } from 'electron';
+import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { KANAL_STAND, type Befehl, type OberflaechenStand } from '../shared/api';
@@ -18,10 +19,11 @@ import {
   tabSchliessen,
   tabWaehlen,
 } from './model';
+import { exportieren, importieren } from './austausch';
 import { ausstehendeEntfernen, sofortLeeren } from './loeschen';
 import { partitionFuer, wegwerfPartition } from './partition';
 import { zuSchlafen } from './schlaf';
-import { sitzungenSpuelen, sitzungFuer } from './sitzung';
+import { downloadAufloeserSetzen, sitzungenSpuelen, sitzungFuer } from './sitzung';
 import {
   partitionenEntfernen as cookiesEntfernen,
   sichern as cookiesSichern,
@@ -412,10 +414,85 @@ function befehlAusfuehren(b: Befehl): void {
       return;
     }
     case 'exportieren':
+      void exportDialog();
+      return;
     case 'importieren':
-      // Folgt mit dem Export/Import (spätere Aufgabe).
+      void importDialog();
       return;
   }
+}
+
+// ---------- Export und Import ----------
+
+const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
+const JSON_FILTER = [{ name: 'Kundenliste (JSON)', extensions: ['json'] }];
+
+/** Schreibt die Kundenliste; Rückgabe: Fehlertext oder null. Keine Dateiinhalte in Logs. */
+function exportSchreiben(pfad: string): string | null {
+  try {
+    fs.writeFileSync(pfad, exportieren(zustand), 'utf8');
+    hinweisZeigen('Kundenliste exportiert.');
+    return null;
+  } catch {
+    const t = 'Die Kundenliste konnte nicht geschrieben werden.';
+    hinweisZeigen(t);
+    return t;
+  }
+}
+
+/** Liest und übernimmt eine Kundenliste; Rückgabe: Meldung für die Oberfläche. */
+function importLesen(pfad: string): string {
+  let text: string;
+  try {
+    if (fs.statSync(pfad).size > IMPORT_MAX_BYTES) throw new Error('zu groß');
+    text = fs.readFileSync(pfad, 'utf8');
+  } catch {
+    const t = 'Die Datei konnte nicht gelesen werden.';
+    hinweisZeigen(t);
+    return t;
+  }
+  try {
+    const r = importieren(zustand, text);
+    zustand = r.z;
+    if (!zustand.kunden.some((k) => k.id === zustand.aktiverKundeId)) zustand = { ...zustand, aktiverKundeId: zustand.kunden[0]?.id ?? null };
+    aenderung();
+    const t = `Import: ${r.neu} neu, ${r.uebersprungen} übersprungen.`;
+    hinweisZeigen(t);
+    return t;
+  } catch (e) {
+    const t = e instanceof Error ? e.message : 'Import fehlgeschlagen.';
+    hinweisZeigen(t);
+    return t;
+  }
+}
+
+async function exportDialog(): Promise<void> {
+  try {
+    const opt = { title: 'Kundenliste exportieren', defaultPath: 'kundenliste.json', filters: JSON_FILTER };
+    const r = ui ? await dialog.showSaveDialog(ui, opt) : await dialog.showSaveDialog(opt);
+    if (r.canceled || !r.filePath) return;
+    exportSchreiben(r.filePath);
+  } catch {
+    hinweisZeigen('Der Dialog zum Exportieren konnte nicht geöffnet werden.');
+  }
+}
+
+async function importDialog(): Promise<void> {
+  try {
+    const opt = { title: 'Kundenliste importieren', filters: JSON_FILTER, properties: ['openFile' as const] };
+    const r = ui ? await dialog.showOpenDialog(ui, opt) : await dialog.showOpenDialog(opt);
+    if (r.canceled || r.filePaths.length === 0) return;
+    importLesen(r.filePaths[0]);
+  } catch {
+    hinweisZeigen('Der Dialog zum Importieren konnte nicht geöffnet werden.');
+  }
+}
+
+/** Kunde einer Sitzung: Anwender-Partition oder Wegwerf-Partition eines offenen Tabs; sonst null. */
+function kundeFuerPartition(partition: string) {
+  for (const k of zustand.kunden) if (k.anwender.some((a) => partitionFuer(k.id, a.id) === partition)) return k;
+  for (const w of wegwerfTabs.values()) if (w.partition === partition) return zustand.kunden.find((k) => k.id === w.kundeId) ?? null;
+  return null;
 }
 
 function testhakenInstallieren(tm: TabManager): void {
@@ -486,6 +563,11 @@ function testhakenInstallieren(tm: TabManager): void {
     downloadOrdnerSetzen(kundeId: string, ordner: string): void {
       zustand = { ...zustand, kunden: zustand.kunden.map((k) => (k.id === kundeId ? { ...k, downloadOrdner: ordner } : k)) };
     },
+    /** Wie der Befehl, aber mit festem Pfad statt Dialog. */
+    exportNach: async (pfad: string): Promise<string | null> => exportSchreiben(pfad),
+    importVon: async (pfad: string): Promise<string> => importLesen(pfad),
+    kundenNamen: (): string[] => zustand.kunden.map((k) => k.name),
+    hinweis: (): string | null => meldung,
     popupAnzahl: (): number => tm.popups().length,
     popupAuswerten(index: number, code: string): Promise<unknown> {
       const wc = tm.popups()[index];
@@ -565,6 +647,11 @@ async function abschliessen(): Promise<void> {
     console.error('Zustand konnte beim Beenden nicht gespeichert werden.');
   }
   sitzungenSpuelen();
+}
+
+downloadAufloeserSetzen(kundeFuerPartition);
+if (process.env.KB_TESTSEED === '1' && app.isPackaged === false && process.env.KB_TEST_DOWNLOADS) {
+  app.setPath('downloads', process.env.KB_TEST_DOWNLOADS);
 }
 
 if (unsichtbarModus() && process.platform === 'darwin') {

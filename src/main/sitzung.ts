@@ -1,4 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { session, type Session } from 'electron';
+import type { Kunde } from '../shared/model';
+import { downloadZiel } from './downloads';
 
 const eingerichtet = new WeakSet<Session>();
 const persistente = new Set<Session>();
@@ -8,13 +12,33 @@ export function bereinigterUserAgent(ua: string): string {
   return ua.replace(/\s(?:Electron|kunden-browser)\/\S+/gi, '');
 }
 
-/** Richtet jede Session einmal ein: User-Agent wie Chrome, Rechtschreibprüfung aus (Downloads: Task 10). */
+type KundeFuerPartition = (partition: string) => Kunde | null;
+let kundeAufloeser: KundeFuerPartition = () => null;
+
+/** Main legt fest, wie eine Partition (Anwender oder Wegwerf-Tab) zu ihrem Kunden aufgelöst wird. */
+export function downloadAufloeserSetzen(f: KundeFuerPartition): void {
+  kundeAufloeser = f;
+}
+
+/** Richtet jede Session einmal ein: User-Agent wie Chrome, Rechtschreibprüfung aus und Downloads in den Ordner des Kunden. */
 export function sitzungFuer(partition: string): Session {
   const s = session.fromPartition(partition);
   if (!eingerichtet.has(s)) {
     eingerichtet.add(s);
     s.setUserAgent(bereinigterUserAgent(s.getUserAgent()));
     s.setSpellCheckerEnabled(false);
+    s.on('will-download', (_e, item) => {
+      try {
+        const kunde = kundeAufloeser(partition);
+        if (!kunde) console.error('Download aus unbekannter Sitzung: Standardordner.');
+        const ziel = downloadZiel(kunde, item.getFilename(), fs.existsSync);
+        fs.mkdirSync(path.dirname(ziel), { recursive: true });
+        item.setSavePath(ziel);
+      } catch {
+        item.cancel();
+        console.error('Download-Ziel konnte nicht angelegt werden.');
+      }
+    });
     if (partition.startsWith('persist:')) persistente.add(s);
   }
   return s;

@@ -22,6 +22,12 @@ export async function starteTestserver(): Promise<{ basis: string; stop: () => P
       res.end(`<html><body>cookie:${req.headers.cookie ?? ''}</body></html>`);
       return;
     }
+    if (url.pathname === '/datei.txt') {
+      res.setHeader('Content-Type', 'text/plain');
+      res.setHeader('Content-Disposition', 'attachment; filename="datei.txt"');
+      res.end('synthetischer Inhalt');
+      return;
+    }
     if (url.pathname === '/xss') {
       res.end('<html><head><title>&lt;img src=x onerror=window.__xss=1&gt;</title></head><body>xss</body></html>');
       return;
