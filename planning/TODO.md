@@ -12,5 +12,5 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] Q-1 (Passkey-only-Tenants): akzeptiert, D-1
 - [x] Q-3 (Rechte): v1 bleibt so, Freigabe je Recht bei Bedarf, D-4
 - [x] F-2 (c): Anwender ohne Start-Adresse öffnet eine leere Seite
-- [ ] Q-4 Ändern von Anwender und Kunde, Q-5 Favoriten: nach Franks Antwort planen
+- [ ] D-5 Ändern von Anwender und Kunde, D-6 Favoriten je Anwender: Plan schreiben und umsetzen
 - [ ] Nach der ersten Fassung: Erweiterungen je Anwender prüfen (D-2)
