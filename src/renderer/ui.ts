@@ -255,6 +255,12 @@ function render(s: OberflaechenStand): void {
     neu.setAttribute('aria-label', 'Kunde anlegen');
     neu.onclick = () => kundenDialog(s);
     seitenleiste.appendChild(neu);
+    seitenleiste.appendChild(
+      el('div', 'listek', undefined, [
+        knopf('liste', 'Kundenliste exportieren …', 'Kundenliste exportieren', () => senden({ art: 'exportieren' })),
+        knopf('liste', 'Kundenliste importieren …', 'Kundenliste importieren', () => senden({ art: 'importieren' })),
+      ]),
+    );
   }
 
   const main = el('div', 'main');

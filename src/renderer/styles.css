@@ -96,6 +96,9 @@ dialog .row label:last-child{width:90px}
 .A .urow.add,.A .crow.addk{cursor:pointer}
 .A .addk{display:flex;align-items:center;gap:8px;width:100%;margin-top:14px;padding:6px 8px;color:#4b5260;text-align:left;border-radius:6px}
 .A .addk:hover{background:#e8eaee}
+.A .listek{display:flex;flex-direction:column;margin-top:2px}
+.A .liste{width:100%;padding:4px 8px;color:#5d6572;font-size:12px;text-align:left;border-radius:6px}
+.A .liste:hover{background:#e8eaee}
 .A .kadd{width:36px;height:36px;border-radius:8px;background:#fff;color:#444;border:1px solid #bbb;font-size:18px;flex:none}
 .A .hinweis{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#fff4d6;border-bottom:1px solid #e6cf8d;color:#5b4500}
 .A .hinweis span{flex:1}

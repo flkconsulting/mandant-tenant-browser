@@ -110,7 +110,9 @@ Downloads starten ohne Rückfrage und landen im Ordner des Kunden, aus dessen An
 
 ## 8. Kundenliste exportieren und importieren
 
-Die Programmlogik für Export und Import ist vorhanden. **Stand der Oberfläche:** Im Code gibt es derzeit weder eine Schaltfläche noch einen Menüeintrag, der Export oder Import auslöst.
+Exportieren: in der ausgeklappten Seitenleiste unten „Kundenliste exportieren …“, Speicherort wählen. Die Rückmeldung lautet „Kundenliste exportiert.“
+
+Importieren: „Kundenliste importieren …“ darunter, Datei wählen. In der eingeklappten Leiste gibt es beide Einträge nicht.
 
 Das Format ist eine JSON-Datei (`mandant-tenant-browser-liste`, Version 1). Sie enthält je Kunde Name, Kürzel und Farbe; je Anwender Name, Kürzel, Start-Adressen und Favoriten (Titel, Adresse).
 

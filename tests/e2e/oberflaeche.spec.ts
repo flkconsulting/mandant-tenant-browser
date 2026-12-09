@@ -316,3 +316,19 @@ test('Kunde ändern: Name und Farbe; Download-Ordner wählen, abbrechen, Standar
     }
   });
 });
+
+test('Kundenliste exportieren und importieren über die Seitenleiste (Q-8)', async () => {
+  await mitApp(null, async ({ app, fenster, dir }) => {
+    const datei = path.join(dir, 'liste-ui.json');
+    await app.evaluate(({ dialog }, p) => {
+      dialog.showSaveDialog = (async () => ({ canceled: false, filePath: p })) as unknown as typeof dialog.showSaveDialog;
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: [p] })) as unknown as typeof dialog.showOpenDialog;
+    }, datei);
+    await fenster.getByRole('button', { name: 'Kundenliste exportieren' }).click();
+    await expect.poll(() => fs.existsSync(datei)).toBe(true);
+    expect(JSON.parse(fs.readFileSync(datei, 'utf8')).format).toBe('mandant-tenant-browser-liste');
+    await expect(fenster.getByText('Kundenliste exportiert.')).toBeVisible();
+    await fenster.getByRole('button', { name: 'Kundenliste importieren' }).click();
+    await expect(fenster.getByText(/Import: 0 neu, \d+ übersprungen\./)).toBeVisible();
+  });
+});
