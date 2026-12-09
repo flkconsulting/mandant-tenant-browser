@@ -1,0 +1,148 @@
+import { mkdtemp, readdir, readFile, rm, writeFile, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { leererZustand } from '../../src/main/model';
+import { ZustandsSpeicher, type Verschluesselung } from '../../src/main/store';
+
+const PRAEFIX = 'FAKE:';
+function fake(opts: { verfuegbar?: boolean; neu?: boolean } = {}): Verschluesselung {
+  return {
+    verfuegbar: async () => opts.verfuegbar ?? true,
+    verschluesseln: async (t) => Buffer.from(PRAEFIX + Buffer.from(t).toString('base64')),
+    entschluesseln: async (b) => {
+      const s = b.toString();
+      if (!s.startsWith(PRAEFIX)) throw new Error('kaputt');
+      return {
+        text: Buffer.from(s.slice(PRAEFIX.length), 'base64').toString(),
+        neuVerschluesseln: opts.neu ?? false,
+      };
+    },
+  };
+}
+
+let ordner: string;
+let datei: string;
+beforeEach(async () => {
+  ordner = await mkdtemp(join(tmpdir(), 'store-'));
+  datei = join(ordner, 'zustand.bin');
+});
+afterEach(async () => {
+  vi.useRealTimers();
+  await rm(ordner, { recursive: true, force: true });
+});
+
+function beispiel() {
+  const z = leererZustand();
+  z.seitenleisteEingeklappt = true;
+  z.einstellungen.tabSchlafMinuten = 12;
+  return z;
+}
+
+describe('ZustandsSpeicher', () => {
+  it('speichern, dann laden ergibt denselben Zustand ohne Hinweis', async () => {
+    const s = new ZustandsSpeicher(datei, fake());
+    await s.speichern(beispiel());
+    const r = await new ZustandsSpeicher(datei, fake()).laden();
+    expect(r.zustand).toEqual(beispiel());
+    expect(r.hinweis).toBeNull();
+  });
+
+  it('fehlende Datei ergibt leeren Zustand ohne Hinweis', async () => {
+    const r = await new ZustandsSpeicher(datei, fake()).laden();
+    expect(r.zustand).toEqual(leererZustand());
+    expect(r.hinweis).toBeNull();
+  });
+
+  it('beschädigte Datei wird beiseitegelegt', async () => {
+    await writeFile(datei, 'müll');
+    const r = await new ZustandsSpeicher(datei, fake()).laden();
+    expect(r.zustand).toEqual(leererZustand());
+    expect(r.hinweis).toContain('konnte nicht gelesen werden');
+    const namen = await readdir(ordner);
+    expect(namen).not.toContain('zustand.bin');
+    const defekt = namen.filter((n) => n.startsWith('zustand.bin.defekt-'));
+    expect(defekt).toHaveLength(1);
+    expect(defekt[0]).not.toContain(':');
+  });
+
+  it('entschluesseln wirft: wie beschädigt', async () => {
+    await new ZustandsSpeicher(datei, fake()).speichern(beispiel());
+    const v = fake();
+    v.entschluesseln = async () => {
+      throw new Error('geheim-inhalt');
+    };
+    const r = await new ZustandsSpeicher(datei, v).laden();
+    expect(r.hinweis).toContain('konnte nicht gelesen werden');
+    expect(r.hinweis).not.toContain('geheim-inhalt');
+    expect((await readdir(ordner)).some((n) => n.startsWith('zustand.bin.defekt-'))).toBe(true);
+  });
+
+  it('gültiges JSON, aber kein AppZustand, zählt als nicht lesbar', async () => {
+    const v = fake();
+    await writeFile(datei, await v.verschluesseln(JSON.stringify({ version: 2, kunden: [] })));
+    const r = await new ZustandsSpeicher(datei, v).laden();
+    expect(r.zustand).toEqual(leererZustand());
+    expect(r.hinweis).toContain('konnte nicht gelesen werden');
+  });
+
+  it('Verschlüsselung nicht verfügbar: speichern wirft ohne Inhalt', async () => {
+    const z = beispiel();
+    z.kunden.push({ id: 'k', name: 'GEHEIMER-KUNDE' } as never);
+    const s = new ZustandsSpeicher(datei, fake({ verfuegbar: false }));
+    const err = await s.speichern(z).catch((e: Error) => e);
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).not.toContain('GEHEIMER-KUNDE');
+    await expect(stat(datei)).rejects.toThrow();
+  });
+
+  it('neuVerschluesseln schreibt die Datei neu', async () => {
+    await new ZustandsSpeicher(datei, fake()).speichern(beispiel());
+    const vorher = await readFile(datei);
+    let aufrufe = 0;
+    const v = fake({ neu: true });
+    const orig = v.verschluesseln;
+    v.verschluesseln = async (t) => {
+      aufrufe++;
+      return Buffer.concat([await orig(t), Buffer.from('')]);
+    };
+    const r = await new ZustandsSpeicher(datei, v).laden();
+    expect(r.zustand).toEqual(beispiel());
+    expect(aufrufe).toBe(1);
+    expect((await readFile(datei)).equals(vorher)).toBe(true); // fake ist deterministisch, Datei intakt
+  });
+
+  it('liegengebliebene .tmp wird beim Laden gelöscht', async () => {
+    await new ZustandsSpeicher(datei, fake()).speichern(beispiel());
+    await writeFile(datei + '.tmp', 'halb');
+    const r = await new ZustandsSpeicher(datei, fake()).laden();
+    expect(r.zustand).toEqual(beispiel());
+    expect(await readdir(ordner)).not.toContain('zustand.bin.tmp');
+  });
+
+  it('speichernVerzoegert entprellt auf 500 ms, nur der letzte Stand wird geschrieben', async () => {
+    vi.useFakeTimers();
+    const s = new ZustandsSpeicher(datei, fake());
+    const a = beispiel();
+    s.speichernVerzoegert(a);
+    await vi.advanceTimersByTimeAsync(300);
+    const b = beispiel();
+    b.einstellungen.tabSchlafMinuten = 99;
+    s.speichernVerzoegert(b);
+    await vi.advanceTimersByTimeAsync(300);
+    await expect(stat(datei)).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(300);
+    await s.leeren();
+    const r = await new ZustandsSpeicher(datei, fake()).laden();
+    expect(r.zustand.einstellungen.tabSchlafMinuten).toBe(99);
+  });
+
+  it('leeren schließt eine ausstehende verzögerte Speicherung ab', async () => {
+    vi.useFakeTimers();
+    const s = new ZustandsSpeicher(datei, fake());
+    s.speichernVerzoegert(beispiel());
+    await s.leeren();
+    const r = await new ZustandsSpeicher(datei, fake()).laden();
+    expect(r.zustand).toEqual(beispiel());
+  });
+});
