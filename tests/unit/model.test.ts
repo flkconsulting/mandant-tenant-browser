@@ -285,6 +285,26 @@ describe('Favoriten (D-6)', () => {
     }
   });
 
+  describe('Token-Parameter (D-8)', () => {
+    const namen = ['access_token', 'id_token', 'refresh_token', 'code', 'token', 'client_secret', 'SAMLResponse'];
+    it.each(namen)('%s in Query, #-Teil und #/pfad?… ergibt null', (n) => {
+      expect(favoritAdresse(`https://beispiel.test/p?${n}=fake`)).toBeNull();
+      expect(favoritAdresse(`https://beispiel.test/p?a=1&${n}=fake`)).toBeNull();
+      expect(favoritAdresse(`https://beispiel.test/p#${n}=fake`)).toBeNull();
+      expect(favoritAdresse(`https://beispiel.test/p#a=1&${n}=fake`)).toBeNull();
+      expect(favoritAdresse(`https://beispiel.test/p#/pfad?${n}=fake`)).toBeNull();
+    });
+    it('Name ohne Groß/Klein', () => {
+      expect(favoritAdresse('https://beispiel.test/p?Code=x')).toBeNull();
+      expect(favoritAdresse('https://beispiel.test/p#SAMLRESPONSE=x')).toBeNull();
+    });
+    it('harmlose Adressen bleiben gültig und unverändert', () => {
+      expect(favoritAdresse('https://beispiel.test/p#/users/123')).toBe('https://beispiel.test/p#/users/123');
+      expect(favoritAdresse('https://beispiel.test/p?view=code-review')).toBe('https://beispiel.test/p?view=code-review');
+      expect(favoritAdresse('https://beispiel.test/p#/a?view=x&b=2')).toBe('https://beispiel.test/p#/a?view=x&b=2');
+    });
+  });
+
   it('lehnt Adressen ab, deren normalisierte Form über 2048 wächst', () => {
     const url = `https://beispiel.test/${'ä'.repeat(500)}`;
     expect(url.length).toBeLessThanOrEqual(2048);

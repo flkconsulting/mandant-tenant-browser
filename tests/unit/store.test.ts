@@ -267,6 +267,14 @@ describe('ZustandsSpeicher', () => {
       expect(f[0]).toEqual({ titel: 'g', url: 'https://beispiel.test/ok' });
     });
 
+    it('entfernt Favoriten mit Token-Parameter beim Laden, ohne Hinweis (D-8)', async () => {
+      await ablegen(mitAnwender([{ titel: 'a', url: 'https://beispiel.test/p?access_token=fake' }, { titel: 'b', url: 'https://beispiel.test/p#/x?code=fake' }, { titel: 'g', url: 'https://beispiel.test/ok' }]));
+      const r = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r.hinweis).toBeNull();
+      expect(r.zustand.kunden[0].anwender[0].favoriten).toEqual([{ titel: 'g', url: 'https://beispiel.test/ok' }]);
+      expect(await readdir(ordner)).toEqual(['zustand.bin']);
+    });
+
     it('speichern, dann laden ergibt dieselben Favoriten', async () => {
       const k = kundeAnlegen(leererZustand(), { name: 'Contoso', farbe: '#123456', downloadOrdner: '' });
       const a = anwenderAnlegen(k.z, k.kunde.id, { name: 'Admin', kuerzel: 'AD', startAdressen: [] });

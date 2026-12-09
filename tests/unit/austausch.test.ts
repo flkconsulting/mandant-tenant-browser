@@ -205,6 +205,18 @@ describe('Favoriten im Austausch (D-6)', () => {
     expect(new Set(f.map((x) => x.url)).size).toBe(f.length);
   });
 
+  it('Import verwirft Favoriten mit Token-Parameter (D-8)', () => {
+    const r = importieren(
+      leererZustand(),
+      liste([
+        { titel: 'a', url: 'https://beispiel.test/p?id_token=fake' },
+        { titel: 'b', url: 'https://beispiel.test/p#access_token=fake&x=1' },
+        { titel: 'g', url: 'https://beispiel.test/ok' },
+      ]),
+    );
+    expect(r.z.kunden[0].anwender[0].favoriten.map((x) => x.url)).toEqual(['https://beispiel.test/ok']);
+  });
+
   it('Import ohne favoriten funktioniert wie bisher', () => {
     expect(importieren(leererZustand(), liste(undefined)).z.kunden[0].anwender[0].favoriten).toEqual([]);
   });
