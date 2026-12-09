@@ -24,10 +24,10 @@ button:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:2px so
 .sk i{height:64px;background:#d3d6dc;border-radius:6px}
 .sk2 b{display:block;height:12px;background:#d3d6dc;border-radius:6px;margin-bottom:8px}
 .sk2 b+b{width:70%}
-.rest{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;padding:30px}
-.rest h2{font-size:20px}
-.rest p{max-width:420px;opacity:.75}
-.rest .go{padding:8px 16px;border-radius:6px;background:var(--c);color:#fff;font-weight:600}
+.restpanel{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;padding:30px}
+.restpanel h2{font-size:20px}
+.restpanel p{max-width:420px;opacity:.75}
+.restpanel .go{padding:8px 16px;border-radius:6px;background:var(--c);color:#fff;font-weight:600}
 .menu{position:fixed;z-index:50;min-width:230px;background:#fff;color:#1f2328;border:1px solid #cfd3da;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:4px;font:13px system-ui,sans-serif}
 .menu button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;padding:7px 10px;border-radius:5px}
 .menu button:hover{background:#eef1f5}
@@ -120,7 +120,7 @@ dialog .btns button.pri{background:var(--c);border-color:var(--c);color:#fff;fon
 .B .band button{padding:4px 11px;border-radius:6px;background:rgba(255,255,255,.18);font-size:12px;font-weight:600}
 .B .band button:hover{background:rgba(255,255,255,.3)}
 .B .band button:disabled{opacity:.4;cursor:default}
-.B .tabs{display:flex;align-items:flex-end;gap:2px;padding:8px 10px 0;background:#1c2026;overflow:hidden}
+.B .tabs{display:flex;align-items:flex-end;gap:2px;padding:8px 10px 0;background:#1c2026;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#464d58 transparent}
 .B .grp{display:flex;align-items:flex-end;gap:2px;border-bottom:3px solid var(--g);margin-right:10px;padding-right:2px}
 .B .glab{align-self:center;margin-bottom:5px;padding:3px 9px;border-radius:7px;background:var(--g);color:var(--gt);font-size:12px;font-weight:700;white-space:nowrap}
 .B .grp.w{border-bottom-style:dashed}
@@ -147,7 +147,7 @@ dialog .btns button.pri{background:var(--c);border-color:var(--c);color:#fff;fon
 .B .page{background:#272c34;color:#9aa2af}
 .B .pg-h{color:#e4e7ec}
 .B .sk i,.B .sk2 b{background:#343a44}
-.B .rest .go{color:#fff}
+.B .restpanel .go{color:#fff}
 
 /* ===== C: Nebeneinander ===== */
 .C{display:flex;flex-direction:column;font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#17211d;background:#d9dfdb}
@@ -197,7 +197,7 @@ dialog .btns button.pri{background:var(--c);border-color:var(--c);color:#fff;fon
 .C .chip.k{background:var(--c);color:#fff}
 .C .chip.u{background:#fff;border:1px solid #c3cbc6}
 .C .url{color:#47524c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.C .rest{background:#e9edea}
+.C .restpanel{background:#e9edea}
 .C .pane .page{min-height:0}
 .C .pane .pg-h{font-size:18px}
 .C .addpane{width:44px;border:2px dashed #aab5ae;border-radius:8px;font-size:22px;color:#58655e}
@@ -301,7 +301,7 @@ function page(c,t){
   return `<div class="page"><div class="pg-in"><div class="pg-h">${esc(t.title)}</div><div class="pg-s">Attrappe der Seite. ${who}</div><div class="sk"><i></i><i></i><i></i></div><div class="sk2"><b></b><b></b></div></div></div>`;
 }
 function restPanel(k,c){
-  return `<div class="rest" style="--c:${c.color}"><h2>${esc(c.name)} ruht</h2><p>${c.tabs.length} Tabs sind entladen und belegen keinen Speicher. Anmeldungen und Tab-Liste bleiben erhalten.</p><button class="go" data-a="rest" data-k="${k}">Fortsetzen</button></div>`;
+  return `<div class="restpanel" style="--c:${c.color}"><h2>${esc(c.name)} ruht</h2><p>${c.tabs.length} Tabs sind entladen und belegen keinen Speicher. Anmeldungen und Tab-Liste bleiben erhalten.</p><button class="go" data-a="rest" data-k="${k}">Fortsetzen</button></div>`;
 }
 const tabTitles=c=>c.tabs.map(t=>esc(t.title)).join(', ');
 

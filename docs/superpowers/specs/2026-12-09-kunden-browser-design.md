@@ -123,7 +123,13 @@ Ob Anmeldungen nach dem Ruhen noch gültig sind, entscheidet der Microsoft-Diens
 
 Entwürfe: `docs/superpowers/specs/2026-12-09-kunden-browser-entwuerfe/`
 
-Approved draft: (folgt nach Franks Wahl)
+Approved draft: docs/superpowers/specs/2026-12-09-kunden-browser-entwuerfe/hauptfenster.html#B
+
+Frank hat am 09.12.2026 Variante B gewählt (Kundenleiste links, Anwender als farbige Tab-Gruppen, Farbband mit Kundenname und Schaltern). Die Varianten A und C bleiben in der Datei nur zum Vergleich.
+
+Offen für die Umsetzung von B:
+- **Volle Tab-Leiste:** Bei drei Anwendern und einem Wegwerf-Tab ist die Leiste schon bei 1440 px breiter als das Fenster. Im Entwurf scrollt sie waagerecht. Wie volle Gruppen dargestellt werden (Scrollen, Gruppe einklappen, schmalere Tabs), entscheidet der Umsetzer; kein Tab darf unsichtbar abgeschnitten werden (Annahme Claude).
+- **Ruhen:** Der Schalter im Farbband gilt für den gewählten Kunden. Ob die Kundenleiste zusätzlich ein Kontextmenü „Ruhen/Fortsetzen“ bekommt, entscheidet der Umsetzer (Annahme Claude).
 
 Von Frank angenommene Vorgaben für die Oberfläche:
 - Farbe je Kunde.
@@ -136,7 +142,9 @@ Von Frank angenommene Vorgaben für die Oberfläche:
 
 - Kein Google-Konto, kein Sync, keine Google-Dienste.
 - Rechtschreibprüfung: Der Wörterbuch-Download geht sonst an ein Google-CDN. Entweder abschalten oder mit `setSpellCheckerDictionaryDownloadURL` auf eine andere Quelle umleiten.
-- Weitere Chromium-Dienste mit Google-Bezug (Sicherheitsabfragen, Updates, Fehlerberichte u. a.) sind vom Umsetzer zu prüfen und abzuschalten, soweit Electron das zulässt (Annahme Claude). Das Ergebnis wird dokumentiert.
+- Weitere Chromium-Dienste mit Google-Bezug (Sicherheitsabfragen, Updates, Fehlerberichte u. a.) schaltet der Umsetzer ab, soweit Electron das zulässt.
+- **Strenge (Frank, 09.12.2026):** Abschalten, was Electron erlaubt, und den Rest einmal nachweisen. Keine Sperrliste für Google-Domains, damit Kundenseiten, die selbst Google-Dienste einbinden (z. B. Schriften), nicht brechen.
+- **Nachweis:** Einmal den Netzverkehr mitschneiden, beim Start und bei einer Anmeldung an einem Test-Tenant, und alle Verbindungen zu Google-Adressen auflisten, die der Browser selbst aufbaut (nicht die Kundenseite). Ergebnis und abgeschaltete Dienste stehen in `docs/`. Bleibt ein Restverkehr, der sich nicht abschalten lässt, wird er dort mit Grund genannt.
 - Keine Erweiterungen.
 
 ## 11. Bekannte Grenzen und Risiken
@@ -163,7 +171,7 @@ Bevor Oberfläche und Datenhaltung gebaut werden, klärt eine kurze, wegwerfbare
 - Schwelle und Ablauf des Tab-Schlafs.
 - Dateiformat und Ablageort der eigenen Daten; Format der Export-/Importdatei.
 - Aufbau der Partitions-Namen im Detail (Abschnitt 6).
-- Prüfung und Abschalten weiterer Google-Bezüge (Abschnitt 10).
+- Welche Google-Bezüge sich wie abschalten lassen, und das Werkzeug für den Mitschnitt (Abschnitt 10).
 - Wiederherstellung nach Absturz, Umgang mit Pop-ups, Downloads und Datei-Dialogen im Detail.
 - Teststrategie: mindestens ein Test, dass zwei Anwender desselben Tenants sich nicht gegenseitig sehen, und dass ein Wegwerf-Tab nach dem Schließen nichts hinterlässt (Annahme Claude).
 - Projektaufbau, Build und Paketierung für Mac und Windows.

@@ -22,3 +22,7 @@ Datei: `hauptfenster.html`, Varianten über `#A`, `#B`, `#C` (Umschalter oben). 
 
 ## Bedienung (in allen Varianten)
 Kunde wechseln, Ruhen/Fortsetzen, neuer Tab für Anwender (+), Wegwerf-Tab, Anwender anlegen (Dialog), Tab schließen. Ruhen verwirft Wegwerf-Tabs, die übrigen Tabs bleiben als entladene Liste.
+
+## Wahl und Prüfung (09.12.2026)
+- Frank hat **Variante B** gewählt (siehe Konzept, Abschnitt 9).
+- Bildprüfung mit Playwright bei 1440 × 900 px über einen lokalen Server: Die Klasse `rest` des Ruhe-Panels griff auch auf die ruhenden Kunden in der Liste (ruhende Kachel 580 px hoch, in allen drei Varianten); das Panel heißt jetzt `restpanel`. In B scrollt die volle Tab-Leiste jetzt waagerecht, statt rechts abzuschneiden.
