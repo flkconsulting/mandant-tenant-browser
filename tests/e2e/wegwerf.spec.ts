@@ -26,6 +26,7 @@ const H = (app: ElectronApplication) => ({
     app.evaluate((_e, t2) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.istGeladen(t2), t),
   kundeRuhen: (k: string) =>
     app.evaluate((_e, k2) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.kundeRuhen(k2), k),
+  popupAnzahl: () => app.evaluate(() => (globalThis as unknown as { __kbTest: { popupAnzahl(): number } }).__kbTest.popupAnzahl()),
   auswerten: (t: string, c: string) =>
     app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.auswerten(p.t, p.c), { t, c }),
 });
@@ -74,6 +75,24 @@ test('Wegwerf-Tab: getrennt, nur im RAM, Ruhen schließt ihn', async () => {
     ({ app } = await starteApp(userDataDir, umgebung));
     h = H(app);
     expect(await h.wegwerfTabIds()).toHaveLength(0);
+  } finally {
+    await app.close().catch(() => undefined);
+    await server.stop();
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
+
+test('Ruhen schließt auch Pop-ups eines Wegwerf-Tabs', async () => {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-e2e-'));
+  const server = await starteTestserver();
+  const { app } = await starteApp(userDataDir, { KB_TESTSEED: '1' });
+  try {
+    const h = H(app);
+    const w = await h.oeffneWegwerfTab(K1, `${server.basis}/zeige`);
+    await h.auswerten(w, "void window.open('/zeige','p','width=400,height=500')");
+    await expect.poll(() => h.popupAnzahl(), { timeout: 5000 }).toBe(1);
+    await h.kundeRuhen(K1);
+    await expect.poll(() => h.popupAnzahl(), { timeout: 5000 }).toBe(0);
   } finally {
     await app.close().catch(() => undefined);
     await server.stop();

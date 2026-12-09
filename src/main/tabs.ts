@@ -28,6 +28,7 @@ export function adresseAus(eingabe: string): string | null {
 export class TabManager {
   private readonly tabs = new Map<string, Eintrag>();
   private readonly popupFenster: BrowserWindow[] = [];
+  private readonly popupTab = new Map<BrowserWindow, string>();
   private bereich: Rectangle = { x: 0, y: 0, width: 800, height: 600 };
   private aktiv: string | null = null;
 
@@ -116,6 +117,7 @@ export class TabManager {
     if (!eintrag?.view) return;
     this.abbauen(eintrag.view);
     eintrag.view = null;
+    this.popupsSchliessen(tabId);
     if (this.aktiv === tabId) this.aktiv = null;
   }
 
@@ -136,6 +138,14 @@ export class TabManager {
 
   popups(): WebContents[] {
     return this.popupFenster.filter((f) => !f.isDestroyed()).map((f) => f.webContents);
+  }
+
+  private popupsSchliessen(tabId: string): void {
+    for (const [f, t] of [...this.popupTab]) {
+      if (t !== tabId) continue;
+      this.popupTab.delete(f);
+      if (!f.isDestroyed()) f.destroy();
+    }
   }
 
   private abbauen(view: WebContentsView): void {
@@ -197,7 +207,9 @@ export class TabManager {
     });
     wc.on('did-create-window', (fenster) => {
       this.popupFenster.push(fenster);
+      this.popupTab.set(fenster, tabId);
       fenster.on('closed', () => {
+        this.popupTab.delete(fenster);
         const i = this.popupFenster.indexOf(fenster);
         if (i >= 0) this.popupFenster.splice(i, 1);
       });
