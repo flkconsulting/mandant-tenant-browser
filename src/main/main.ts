@@ -23,6 +23,7 @@ import { exportieren, importieren } from './austausch';
 import { ausstehendeEntfernen, sofortLeeren } from './loeschen';
 import { partitionFuer, wegwerfPartition } from './partition';
 import { zuSchlafen } from './schlaf';
+import { googleFreiNachStart } from './googlefrei';
 import { downloadAufloeserSetzen, sitzungenSpuelen, sitzungFuer } from './sitzung';
 import {
   partitionenEntfernen as cookiesEntfernen,
@@ -679,6 +680,7 @@ app.on('before-quit', (e) => {
 });
 
 app.whenReady().then(async () => {
+  googleFreiNachStart();
   speicher = new ZustandsSpeicher(path.join(app.getPath('userData'), 'zustand.bin'), safeStorageVerschluesselung());
   const geladen = await speicher.laden();
   zustand = geladen.zustand;

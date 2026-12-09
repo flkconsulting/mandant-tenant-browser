@@ -4,6 +4,8 @@ import { session, type Session } from 'electron';
 import type { Kunde } from '../shared/model';
 import { downloadZielReservieren } from './downloads';
 
+/** Loopback ohne Dienst: selbst wenn eine Prüfung aktiviert würde, geht kein Download ins Netz. */
+const KEIN_WOERTERBUCH_SERVER = 'http://127.0.0.1:9/';
 const eingerichtet = new WeakSet<Session>();
 const reservierteZiele = new Set<string>();
 const persistente = new Set<Session>();
@@ -27,7 +29,10 @@ export function sitzungFuer(partition: string): Session {
   if (!eingerichtet.has(s)) {
     eingerichtet.add(s);
     s.setUserAgent(bereinigterUserAgent(s.getUserAgent()));
+    // Keine Rechtschreibprüfung und kein Wörterbuch-Download (Standard wäre das Chromium-CDN); auf macOS ohnehin wirkungslos.
     s.setSpellCheckerEnabled(false);
+    s.setSpellCheckerLanguages([]);
+    s.setSpellCheckerDictionaryDownloadURL(KEIN_WOERTERBUCH_SERVER);
     s.on('will-download', (_e, item) => {
       try {
         const kunde = kundeAufloeser(partition);
