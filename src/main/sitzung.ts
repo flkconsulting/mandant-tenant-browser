@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { session, type Session } from 'electron';
 import type { Kunde } from '../shared/model';
+import { berechtigungEntscheiden, externesSchema } from './berechtigung';
 import { downloadZielReservieren } from './downloads';
 
 /** Loopback ohne Dienst: selbst wenn eine Prüfung aktiviert würde, geht kein Download ins Netz. */
@@ -18,9 +19,49 @@ export function bereinigterUserAgent(ua: string): string {
 type KundeFuerPartition = (partition: string) => Kunde | null;
 let kundeAufloeser: KundeFuerPartition = () => null;
 
-/** Main legt fest, wie eine Partition (Anwender oder Wegwerf-Tab) zu ihrem Kunden aufgelöst wird. */
-export function downloadAufloeserSetzen(f: KundeFuerPartition): void {
+let alleKundenListe: () => readonly Kunde[] = () => [];
+
+/** Main legt fest, wie eine Partition (Anwender oder Wegwerf-Tab) zu ihrem Kunden aufgelöst wird; `alle` dient der Ordnerbenennung. */
+export function downloadAufloeserSetzen(f: KundeFuerPartition, alle: () => readonly Kunde[] = () => []): void {
   kundeAufloeser = f;
+  alleKundenListe = alle;
+}
+
+type ExternFrager = (schema: string) => Promise<boolean>;
+let externFrager: ExternFrager = async () => false;
+
+/** Main legt fest, wie der Anwender gefragt wird, ob ein externes Programm geöffnet werden darf (nur das Schema wird übergeben). */
+export function externFragerSetzen(f: ExternFrager): void {
+  externFrager = f;
+}
+
+/** Verwirft alle Daten einer Sitzung (Wegwerf-Tab geschlossen); best effort, ohne Inhalte zu loggen. */
+export async function sitzungLeeren(partition: string): Promise<void> {
+  try {
+    const s = session.fromPartition(partition);
+    await s.clearStorageData();
+    await s.clearCache();
+  } catch {
+    console.error('Wegwerf-Sitzung konnte nicht geleert werden.');
+  }
+}
+
+/** Berechtigungen: Standard ist Ablehnen (Kamera, Mikrofon, Benachrichtigungen, Standort usw.). */
+function berechtigungenEinrichten(s: Session): void {
+  s.setPermissionCheckHandler((_wc, permission) => berechtigungEntscheiden(permission) === 'erlauben');
+  s.setPermissionRequestHandler((_wc, permission, callback, details) => {
+    const e = berechtigungEntscheiden(permission);
+    if (e !== 'fragen') {
+      callback(e === 'erlauben');
+      return;
+    }
+    const schema = externesSchema((details as { externalURL?: string }).externalURL);
+    if (!schema) {
+      callback(false);
+      return;
+    }
+    externFrager(schema).then(callback, () => callback(false));
+  });
 }
 
 /** Richtet jede Session einmal ein: User-Agent wie Chrome, Rechtschreibprüfung aus und Downloads in den Ordner des Kunden. */
@@ -29,6 +70,7 @@ export function sitzungFuer(partition: string): Session {
   if (!eingerichtet.has(s)) {
     eingerichtet.add(s);
     s.setUserAgent(bereinigterUserAgent(s.getUserAgent()));
+    berechtigungenEinrichten(s);
     // Keine Rechtschreibprüfung und kein Wörterbuch-Download (Standard wäre das Chromium-CDN); auf macOS ohnehin wirkungslos.
     s.setSpellCheckerEnabled(false);
     s.setSpellCheckerLanguages([]);
@@ -37,7 +79,7 @@ export function sitzungFuer(partition: string): Session {
       try {
         const kunde = kundeAufloeser(partition);
         if (!kunde) console.error('Download aus unbekannter Sitzung: Standardordner.');
-        const { ziel, freigeben } = downloadZielReservieren(kunde, item.getFilename(), fs.existsSync, reservierteZiele);
+        const { ziel, freigeben } = downloadZielReservieren(kunde, item.getFilename(), fs.existsSync, reservierteZiele, undefined, alleKundenListe());
         item.once('done', freigeben);
         try {
           fs.mkdirSync(path.dirname(ziel), { recursive: true });

@@ -16,12 +16,24 @@ export function ordnerNameBereinigen(name: string, ersatz = 'Kunde', maxLaenge =
   return n;
 }
 
+/**
+ * Ordnername eines Kunden: der bereinigte Name, solange kein anderer Kunde auf denselben Namen
+ * (ohne Beachtung der Groß-/Kleinschreibung, wegen Mac und Windows) abgebildet wird; sonst für jeden
+ * Beteiligten `<bereinigt>-<erste 8 Zeichen der ID>`.
+ */
+export function kundenOrdnerName(kunde: Kunde, alle: readonly Kunde[]): string {
+  const name = ordnerNameBereinigen(kunde.name);
+  const schluessel = name.toLowerCase();
+  const kollision = alle.some((k) => k.id !== kunde.id && ordnerNameBereinigen(k.name).toLowerCase() === schluessel);
+  return kollision ? `${name}-${kunde.id.slice(0, 8)}` : name;
+}
+
 function downloadsWurzel(): string {
   return (require('electron') as typeof import('electron')).app.getPath('downloads');
 }
 
 /**
- * Zielpfad eines Downloads: Ordner des Kunden (eigener Ordner oder `<Downloads>/Kunden-Browser/<Name>`),
+ * Zielpfad eines Downloads: Ordner des Kunden (eigener Ordner oder `<Downloads>/Kunden-Browser/<Name>`, bei Namenskollision mit Kürzel der ID),
  * bei unbekanntem Kunden `<Downloads>/Kunden-Browser/`; bei Namensgleichheit `name (2).ext`.
  */
 export function downloadZiel(
@@ -29,9 +41,10 @@ export function downloadZiel(
   dateiname: string,
   vorhanden: (p: string) => boolean,
   downloads: string = downloadsWurzel(),
+  alleKunden: readonly Kunde[] = [],
 ): string {
   const basis = path.join(downloads, 'Kunden-Browser');
-  const ordner = !kunde ? basis : kunde.downloadOrdner !== '' ? kunde.downloadOrdner : path.join(basis, ordnerNameBereinigen(kunde.name));
+  const ordner = !kunde ? basis : kunde.downloadOrdner !== '' ? kunde.downloadOrdner : path.join(basis, kundenOrdnerName(kunde, alleKunden));
   const roh = ordnerNameBereinigen(path.basename(dateiname.replace(/\\/g, '/')), 'download', 1000);
   let ext = path.extname(roh);
   if (ext.length > 20) ext = '';
@@ -52,8 +65,9 @@ export function downloadZielReservieren(
   vorhanden: (p: string) => boolean,
   reserviert: Set<string>,
   downloads?: string,
+  alleKunden: readonly Kunde[] = [],
 ): { ziel: string; freigeben: () => void } {
-  const ziel = downloadZiel(kunde, dateiname, (p) => reserviert.has(p) || vorhanden(p), downloads);
+  const ziel = downloadZiel(kunde, dateiname, (p) => reserviert.has(p) || vorhanden(p), downloads, alleKunden);
   reserviert.add(ziel);
   return { ziel, freigeben: () => void reserviert.delete(ziel) };
 }

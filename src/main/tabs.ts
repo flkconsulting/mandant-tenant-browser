@@ -1,5 +1,6 @@
 import { BrowserWindow, WebContentsView, type BaseWindow, type Rectangle, type WebContents } from 'electron';
 import path from 'node:path';
+import { popupTitel } from './popup';
 import { sitzungFuer } from './sitzung';
 import { unsichtbarModus } from './unsichtbar';
 
@@ -35,6 +36,8 @@ export class TabManager {
   constructor(
     private readonly fenster: BaseWindow,
     private readonly ereignis: (e: TabEreignis) => void,
+    /** Präfix des Fenstertitels (Kunde · Anwender-Kürzel) und Kundenfarbe für Pop-ups eines Tabs. */
+    private readonly popupStil: (tabId: string) => { praefix: string; farbe: string } | null = () => null,
   ) {
     // Electron zerstört Kind-Ansichten beim Schließen des Fensters nicht selbst.
     fenster.once('closed', () => this.alleSchliessen());
@@ -188,10 +191,12 @@ export class TabManager {
       if (!schemaOk) return { action: 'deny' };
       if (details.features) {
         // Pop-up (z. B. MFA): eigenes Fenster, gleiche Partition, Opener bleibt erhalten.
+        const stil = this.popupStil(tabId);
         return {
           action: 'allow',
           overrideBrowserWindowOptions: {
             show: !unsichtbarModus(),
+            ...(stil ? { backgroundColor: stil.farbe, title: stil.praefix } : {}),
             webPreferences: {
               preload: path.join(__dirname, 'tab-preload.js'),
               contextIsolation: true,
@@ -208,6 +213,15 @@ export class TabManager {
     wc.on('did-create-window', (fenster) => {
       this.popupFenster.push(fenster);
       this.popupTab.set(fenster, tabId);
+      const stil = this.popupStil(tabId);
+      if (stil) {
+        // Der Kunde bleibt im Titel erkennbar; die Seite setzt nur den Rest.
+        fenster.setTitle(stil.praefix);
+        fenster.webContents.on('page-title-updated', (e, titel) => {
+          e.preventDefault();
+          if (!fenster.isDestroyed()) fenster.setTitle(popupTitel(stil.praefix, titel));
+        });
+      }
       fenster.on('closed', () => {
         this.popupTab.delete(fenster);
         const i = this.popupFenster.indexOf(fenster);

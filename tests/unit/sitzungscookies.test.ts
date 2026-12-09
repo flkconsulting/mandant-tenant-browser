@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { partitionenEntfernen, sichern, wiederherstellen, type CookieZugriff } from '../../src/main/sitzungscookies';
+import { partitionenEntfernen, schonungNachStart, sichern, wiederherstellen, type CookieZugriff } from '../../src/main/sitzungscookies';
 import type { Verschluesselung } from '../../src/main/store';
 
 const P1 = 'persist:k-00000000-0000-4000-8000-000000000001-a-00000000-0000-4000-8000-000000000011';
@@ -204,5 +204,17 @@ describe('sitzungscookies', () => {
     await sichern([P1], schlecht, datei, attrappe({ [P1]: [sitzung({ name: 'neu' })] }).zugriff);
     expect((await readFile(datei)).equals(vorher)).toBe(true);
     err.mockRestore();
+  });
+});
+
+describe('schonungNachStart', () => {
+  it('übernimmt das Ergebnis des Wiederherstellens, wenn der Zustand normal geladen wurde', () => {
+    expect(schonungNachStart({ alles: false, partitionen: [P1] }, true)).toEqual({ alles: false, partitionen: [P1] });
+  });
+  it('schont alles, wenn der Zustand nicht normal geladen wurde (leerer Zustand darf die Sicherung nicht leeren)', () => {
+    expect(schonungNachStart({ alles: false, partitionen: [] }, false)).toEqual({ alles: true, partitionen: [] });
+  });
+  it('bleibt bei bereits vollständiger Schonung dabei', () => {
+    expect(schonungNachStart({ alles: true, partitionen: [] }, true).alles).toBe(true);
   });
 });

@@ -105,6 +105,14 @@ export interface Schonung {
 }
 
 /**
+ * Schonung für die Zeit nach dem Start: Wurde der Zustand nicht normal geladen (leer, beiseitegelegt oder
+ * gesperrt), kennt die App keine Partitionen; die Sicherung darf dann nie schrumpfen.
+ */
+export function schonungNachStart(wiederhergestellt: Schonung, zustandNormalGeladen: boolean): Schonung {
+  return zustandNormalGeladen ? wiederhergestellt : { alles: true, partitionen: [] };
+}
+
+/**
  * Sichert alle Cookies ohne Ablaufdatum der übergebenen Anwender-Partitionen verschlüsselt. Wirft nie.
  * Der bisherige Eintrag einer Partition bleibt erhalten, wenn ihr Lesen fehlschlägt oder sie unter `schonung` fällt.
  */
