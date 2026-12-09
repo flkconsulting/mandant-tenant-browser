@@ -1,9 +1,8 @@
 import { ipcMain, type WebContents } from 'electron';
 import { MAX_URL } from '../shared/adresse';
 import { KANAL_BEFEHL, type Befehl, type MenueZiel } from '../shared/api';
-import { MAX_ORDNERNAME } from './model';
+import { MAX_ORDNERNAME, MAX_TITEL } from './model';
 
-const MAX_TITEL = 200;
 
 const istText = (x: unknown, max: number, leerErlaubt = false): x is string =>
   typeof x === 'string' && x.length <= max && (leerErlaubt || x.length > 0);

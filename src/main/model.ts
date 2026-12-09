@@ -233,7 +233,7 @@ export function loeschungenErledigt(z: AppZustand, erledigt: string[]): AppZusta
 
 export { favoritAdresse };
 export const MAX_FAVORITEN = 50;
-const MAX_TITEL = 200;
+export const MAX_TITEL = 200;
 
 export const MAX_ORDNER = 20;
 export const MAX_ORDNERNAME = 40;

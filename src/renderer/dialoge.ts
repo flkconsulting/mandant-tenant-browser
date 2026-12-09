@@ -203,10 +203,13 @@ export function favoritDialog(
     umschalten();
     (f.parentElement?.querySelector('h3') as HTMLElement).textContent = v.vorhanden ? 'Favorit ändern' : 'Favorit setzen';
     entf.hidden = !v.vorhanden;
-    // Entfernen ist ein Absenden ohne Prüfung der Pflichtfelder (formnovalidate).
+    // Entfernen ist kein Submit-Knopf, damit Enter im Namensfeld speichert; es sendet das Formular selbst, ohne Pflichtfeldprüfung.
     let entfernt = false;
     entf.onclick = () => {
       entfernt = true;
+      neu.required = false;
+      neu.pattern = '.*';
+      f.requestSubmit();
     };
     return () => {
       if (entfernt) {

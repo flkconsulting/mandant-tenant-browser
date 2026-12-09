@@ -91,7 +91,7 @@ Der MTB wird nicht als Standardbrowser registriert; Links aus anderen Programmen
 
 Favoriten gehören zum Anwender (D-6), nicht zum Kunden. Sie erscheinen als Leiste unter der Adresszeile, sobald der aktive Anwender mindestens einen Favoriten oder einen Ordner hat. Im Wegwerf-Tab gibt es keine Favoriten-Leiste.
 
-- Favorit setzen oder ändern: Stern „☆“/„★“ am Ende der Adresszeile öffnet das Fenster „Favorit“. Dort Name (Standard: Seitentitel, höchstens 200 Zeichen; leer = Adresse) und Ordner wählen, dann „Speichern“. Bei einem vorhandenen Favoriten zeigt das Fenster dessen Name und Ordner und einen Knopf „Entfernen“.
+- Favorit setzen oder ändern: Stern „☆“/„★“ am Ende der Adresszeile öffnet das Fenster „Favorit“. Dort Name (Standard: Seitentitel, höchstens 200 Zeichen; leer = Host der Adresse) und Ordner wählen, dann „Speichern“. Bei einem vorhandenen Favoriten zeigt das Fenster dessen Name und Ordner und einen Knopf „Entfernen“.
 - Neuer Ordner: im Fenster bei „Ordner“ „Neuer Ordner …“ wählen und den Namen eintragen (1 bis 40 Zeichen). Ohne Namen lässt sich nicht speichern.
 - Favorit öffnen: Klick auf den Eintrag; die Seite lädt im aktiven Tab.
 - Ordner: erscheinen links in der Leiste als „Name ▾“. Ein Klick öffnet ein Menü mit den Favoriten des Ordners; ein Eintrag öffnet die Seite im aktiven Tab. Favoriten in Ordnern werden über das Ordnermenü bearbeitet (Rechtsklick auf den Ordner, dann den Favoriten wählen).

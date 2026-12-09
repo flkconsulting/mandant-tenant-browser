@@ -244,6 +244,22 @@ test('Unverändert speichern lässt einen Favoriten in Ordner und Reihenfolge st
   });
 });
 
+test('Enter im Favoritenfenster speichert, statt den Favoriten zu entfernen', async () => {
+  await mitApp(null, async ({ app, fenster, basis }) => {
+    await aufrufen(app, 'oeffneTab', K1_A1, `${basis}/zeige`);
+    await expect(fenster.locator('.tab.on .tt')).toHaveText('Zeigeseite');
+    await sternSpeichern(fenster);
+    await expect(fenster.locator('.favleiste .fav')).toHaveText(['Zeigeseite']);
+    await stern(fenster).click();
+    await expect(dialog(fenster).getByRole('button', { name: 'Entfernen' })).toBeVisible();
+    await dialog(fenster).locator('[name=name]').fill('Umbenannt');
+    await dialog(fenster).locator('[name=name]').press('Enter');
+    await expect(dialog(fenster)).toBeHidden();
+    await expect(fenster.locator('.favleiste .fav')).toHaveText(['Umbenannt']);
+    expect(await aufrufen<number>(app, 'favoritenAnzahl', K1_A1)).toBe(1);
+  });
+});
+
 test('Ordnername wird als Text gezeigt', async () => {
   await mitApp(null, async ({ app, fenster, basis }) => {
     await aufrufen(app, 'oeffneTab', K1_A1, `${basis}/zeige`);
