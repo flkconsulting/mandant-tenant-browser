@@ -8,6 +8,7 @@ test('App startet und das Fenster heißt Kunden-Browser', async () => {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-e2e-'));
   const { app, fenster } = await starteApp(userDataDir);
   try {
+    await fenster.waitForLoadState('load');
     expect(await fenster.title()).toBe('Kunden-Browser');
   } finally {
     await app.close();

@@ -21,6 +21,7 @@
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
-    "electron@45.6.2": true
+    "electron@45.6.2": true,
+    "fsevents@2.3.3": false
   }
 }
