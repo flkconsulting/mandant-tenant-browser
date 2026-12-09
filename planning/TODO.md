@@ -22,4 +22,4 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] Lokal (Frank): beim Netzmitschnitt (Task 11 Step 5) einmal DevTools öffnen und auf Google-Hosts prüfen (D-7, `docs/google-frei.md`)
 - [x] Bedienungsanleitung `docs/bedienung.md` (09.12.)
 - [x] Q-8 / F-3: Export und Import der Kundenliste in der Seitenleiste (09.12.)
-- [ ] Nach der ersten Fassung: Erweiterungen je Anwender prüfen (D-2)
+- [ ] Zurückgestellt: Erweiterungen je Anwender (D-2). Frank 09.12.: „wir lassen das erstmal mit den Erweiterungen ursprünglich braucht ich nur meinen Passwortmanager“. Befund aus der Electron-45-Doku: nur entpackte Erweiterungen, Laden je Partition bei jedem Start, nicht in Wegwerf-Tabs (In-Memory), nur Teil-API, keine Leisten-Schaltflächen ohne Eigenbau.
