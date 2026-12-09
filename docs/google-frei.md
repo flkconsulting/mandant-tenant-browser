@@ -39,7 +39,7 @@ Geprüft in einem Tab mit synthetischer lokaler Seite: `navigator.userAgentData.
 
 ## Netzmitschnitt
 
-Werkzeug: `node scripts/netzmitschnitt.mjs <netlog.json>` liest ein Chromium-NetLog und listet die angefragten Hosts (nur Hostnamen, nie Pfad oder Query), getrennt nach Google-Domains (`google`, `gstatic`, `googleapis`, `gvt1`, `doubleclick`, `googleusercontent`) und Rest.
+Werkzeug: `node scripts/netzmitschnitt.mjs <netlog.json>` liest ein Chromium-NetLog und listet die angefragten Hosts (nur Hostnamen, nie Pfad oder Query), getrennt nach Google-Domains (`google`, `gstatic`, `googleapis`, `gvt1`, `doubleclick`, `googleusercontent`) und Rest. Die Prüfung trifft jeden Hostnamen, in dem ein Label genau `google`, `gstatic` usw. heißt; Fehltreffer sind möglich (z. B. `google.example.org`), das Ergebnis ist von Hand zu lesen.
 
 ### Mitschnitt ohne Tenant (Entwicklungslauf, 09.12.2026)
 

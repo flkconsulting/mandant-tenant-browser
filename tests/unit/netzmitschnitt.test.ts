@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error reines JS-Skript ohne Typen
-import { auswerten, hostVon } from '../../scripts/netzmitschnitt.mjs';
+import { auswerten, hostVon, lesenText } from '../../scripts/netzmitschnitt.mjs';
 
 const netlog = {
   constants: {},
@@ -41,5 +41,31 @@ describe('netzmitschnitt', () => {
 
   it('toleriert ein leeres NetLog', () => {
     expect(auswerten({})).toEqual({ google: [], rest: [] });
+  });
+
+  it('liest einen vollständigen Mitschnitt', () => {
+    expect(lesenText(JSON.stringify(netlog)).events).toHaveLength(netlog.events.length);
+  });
+
+  it('liest einen abgebrochenen Mitschnitt ohne schließende Klammern', () => {
+    const abgebrochen = '{"constants":{},"events":[\n{"params":{"url":"https://a.example.test/x"}},\n{"params":{"host":"fonts.gstatic.com:443"}},\n';
+    expect(auswerten(lesenText(abgebrochen))).toEqual({ google: ['fonts.gstatic.com'], rest: ['a.example.test'] });
+  });
+
+  it('verwirft ein mitten im Ereignis abgeschnittenes Ende', () => {
+    const abgebrochen = '{"constants":{},"events":[\n{"params":{"url":"https://a.example.test/x"}},\n{"params":{"url":"https://b.exa';
+    expect(auswerten(lesenText(abgebrochen)).rest).toEqual(['a.example.test']);
+  });
+
+  it('nennt bei unlesbarem Log keinen Text daraus', () => {
+    const geheim = 'COOKIE_GEHEIM_12345';
+    let meldung = '';
+    try {
+      lesenText(`{"events":[ ${geheim} kaputt`);
+    } catch (e) {
+      meldung = String((e as Error).message);
+    }
+    expect(meldung).toBe('NetLog nicht lesbar.');
+    expect(meldung).not.toContain(geheim);
   });
 });

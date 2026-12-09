@@ -42,6 +42,29 @@ export function auswerten(netlog) {
   return { google: alle.filter(istGoogle), rest: alle.filter((h) => !istGoogle(h)) };
 }
 
+/**
+ * Liest den Text eines NetLogs. Ein abgebrochener Mitschnitt endet ohne schließende Klammern (oft mitten in einem
+ * Ereignis); dann wird bis zum letzten vollständigen Ereignis zurückgeschnitten. Wirft nur eine feste Meldung,
+ * nie Text aus dem Log (er kann Cookies oder Tokens enthalten).
+ */
+export function lesenText(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    // weiter mit der Wiederherstellung
+  }
+  // Erst den ganzen Text, dann jeweils bis hinter die vorletzte schließende Klammer zurück.
+  let ende = text.length;
+  for (let i = 0; i < 50 && ende > 0; i++) {
+    try {
+      return JSON.parse(text.slice(0, ende).replace(/,\s*$/, '') + ']}');
+    } catch {
+      ende = text.lastIndexOf('}', ende - 2) + 1;
+    }
+  }
+  throw new Error('NetLog nicht lesbar.');
+}
+
 function main() {
   const datei = process.argv[2];
   if (!datei) {
@@ -50,16 +73,10 @@ function main() {
   }
   let netlog;
   try {
-    netlog = JSON.parse(readFileSync(datei, 'utf8'));
+    netlog = lesenText(readFileSync(datei, 'utf8'));
   } catch (e) {
-    // Ein abgebrochener Mitschnitt endet ohne schließende Klammern; dann die Ereignisse einzeln retten.
-    const text = readFileSync(datei, 'utf8').replace(/,\s*$/, '');
-    try {
-      netlog = JSON.parse(text + ']}');
-    } catch {
-      console.error(`NetLog nicht lesbar: ${e.message}`);
-      process.exit(1);
-    }
+    console.error(e instanceof Error && e.message === 'NetLog nicht lesbar.' ? e.message : 'NetLog konnte nicht gelesen werden.');
+    process.exit(1);
   }
   const r = auswerten(netlog);
   console.log(`Google-Domains (${r.google.length}):`);
