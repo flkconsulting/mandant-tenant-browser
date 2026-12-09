@@ -316,6 +316,7 @@ Wird gebaut: F-1 ergab Ergebnis B, und die Sicherung hat in der Probe gewirkt. W
 - [ ] **Step 1: Failing Unit-Test** mit Fake-Cookies-API: Nur Cookies ohne Ablaufdatum werden gesichert; `wiederherstellen` setzt `url` aus `secure`, `domain` und `path` richtig zusammen; die Datei enthält keinen Cookie-Wert im Klartext.
 - [ ] **Step 2–4:** FAIL → Implementieren → PASS.
 - [ ] **Step 5 (Frank, lokal):** Task 0, Step 3 mit der App wiederholen; erwartet: beide Anwender bleiben angemeldet.
+  Zusätzlich mit `https://vm-test.flk-cloud.org/`: ein Anwender meldet sich direkt an, ein zweiter per SSO über Entra ID; Neustart → beide bleiben angemeldet (Frank 09.12.2026).
 - [ ] **Step 6:** Commit `feat(anmeldung): Sitzungs-Cookies je Anwender sichern`
 
 ---
