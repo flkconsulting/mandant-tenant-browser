@@ -18,6 +18,7 @@ import {
   tabWaehlen,
 } from './model';
 import { partitionFuer, wegwerfPartition } from './partition';
+import { zuSchlafen } from './schlaf';
 import { sitzungenSpuelen } from './sitzung';
 import { safeStorageVerschluesselung, ZustandsSpeicher } from './store';
 import { adresseAus, TabManager, type TabEreignis } from './tabs';
@@ -37,6 +38,8 @@ let tabManager: TabManager | null = null;
 const wegwerfTabs = new Map<string, { kundeId: Id; partition: string; titel: string; url: string }>();
 let aktiverWegwerfId: string | null = null;
 let beendet = false;
+let schlafTimer: ReturnType<typeof setInterval> | null = null;
+const SCHLAF_PRUEFUNG_MS = 60_000;
 
 // Feste IDs des Testsaatguts (gültige UUIDs, damit Partitionen Neustarts überleben).
 const SAAT = {
@@ -115,6 +118,7 @@ function sichtbarMachen(): void {
       return;
     }
     tm.oeffnen(tab.id, partitionFuer(besitzer.id, tab.anwenderId), tab.url);
+    if (tab.geschlafen) zustand = { ...zustand, tabs: zustand.tabs.map((t) => (t.id === id ? { ...t, geschlafen: false } : t)) };
   }
   tm.zeigen(id);
 }
@@ -201,10 +205,34 @@ function wegwerfTabsSchliessen(kundeId?: Id): void {
   }
 }
 
-/** Ruhen eines Kunden; Task 7 ergänzt Anwender-Tabs und Sitzungsdaten. */
+/** Ruhen eines Kunden: Wegwerf-Tabs schließen, alle übrigen Tabs entladen (Liste und Sitzungsdaten bleiben). */
 function kundeRuhen(kundeId: Id): void {
   wegwerfTabsSchliessen(kundeId);
+  const kunde = zustand.kunden.find((k) => k.id === kundeId);
+  if (kunde) {
+    const ids = new Set(kunde.anwender.map((a) => a.id));
+    for (const t of zustand.tabs) if (ids.has(t.anwenderId)) tabManager?.entladen(t.id);
+  }
   aenderung(false);
+}
+
+/** Tab-Schlaf: lange nicht angesehene, geladene Tabs entladen; beim Anwählen laden sie wieder. */
+function schlafPruefen(): void {
+  const tm = tabManager;
+  if (!tm) return;
+  const ruhende = new Set(zustand.kunden.filter((k) => k.ruhend).flatMap((k) => k.anwender.map((a) => a.id)));
+  const schwelleMs = zustand.einstellungen.tabSchlafMinuten * 60_000;
+  const ids = zuSchlafen(zustand.tabs, zustand.aktiverTabId, Date.now(), schwelleMs, ruhende).filter((id) => tm.istGeladen(id));
+  if (ids.length === 0) return;
+  const schlaf = new Set(ids);
+  for (const id of ids) tm.entladen(id);
+  zustand = { ...zustand, tabs: zustand.tabs.map((t) => (schlaf.has(t.id) ? { ...t, geschlafen: true } : t)) };
+  aenderung(true);
+}
+
+function schlafTimerStoppen(): void {
+  if (schlafTimer) clearInterval(schlafTimer);
+  schlafTimer = null;
 }
 
 function ereignisBehandeln(e: TabEreignis): void {
@@ -377,7 +405,22 @@ function testhakenInstallieren(tm: TabManager): void {
     },
     wegwerfTabIds: (): string[] => [...wegwerfTabs.keys()],
     istGeladen: (tabId: string): boolean => tm.istGeladen(tabId),
-    kundeRuhen,
+    /** Wie der Befehl der Oberfläche: Kunde ruhen lassen (schaltet `ruhend` um). */
+    kundeRuhen: (kundeId: string): void => befehlAusfuehren({ art: 'ruhenUmschalten', kundeId }),
+    ruhenUmschalten: (kundeId: string): void => befehlAusfuehren({ art: 'ruhenUmschalten', kundeId }),
+    tabWaehlen: (tabId: string): void => befehlAusfuehren({ art: 'tabWaehlen', tabId }),
+    tabs: (): { id: string; anwenderId: string; geschlafen: boolean }[] =>
+      zustand.tabs.map((t) => ({ id: t.id, anwenderId: t.anwenderId, geschlafen: t.geschlafen })),
+    aktiverTabId: (): string | null => zustand.aktiverTabId,
+    /** Schwelle über die Einstellung setzen (Minuten, auch Bruchteile), Alter des Tabs setzen, Prüfung sofort. */
+    schlafPruefen(minuten: number, tabId: string, minutenAlt: number): void {
+      zustand = {
+        ...zustand,
+        einstellungen: { ...zustand.einstellungen, tabSchlafMinuten: minuten },
+        tabs: zustand.tabs.map((t) => (t.id === tabId ? { ...t, zuletztAngesehen: Date.now() - minutenAlt * 60_000 } : t)),
+      };
+      schlafPruefen();
+    },
     auswerten(tabId: string, code: string): Promise<unknown> {
       const wc = tm.contents(tabId);
       return wc ? wc.executeJavaScript(code) : Promise.reject(new Error('Tab nicht geladen'));
@@ -415,8 +458,11 @@ function fensterOeffnen(): void {
   fenster.webContents.on('did-finish-load', senden);
   void fenster.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   tabManager = new TabManager(fenster, ereignisBehandeln);
+  schlafTimerStoppen();
+  schlafTimer = setInterval(schlafPruefen, SCHLAF_PRUEFUNG_MS);
   fenster.once('closed', () => {
     // Die Tab-Liste bleibt im Zustand; beim Aktivieren wird sie neu geöffnet. Wegwerf-Tabs verfallen.
+    schlafTimerStoppen();
     wegwerfTabs.clear();
     aktiverWegwerfId = null;
     tabManager = null;
@@ -463,6 +509,7 @@ app.on('web-contents-created', (_e, wc) => {
 app.on('before-quit', (e) => {
   if (beendet) return;
   beendet = true;
+  schlafTimerStoppen();
   e.preventDefault();
   void abschliessen().finally(() => app.quit());
 });

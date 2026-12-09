@@ -59,12 +59,12 @@ test('Wegwerf-Tab: getrennt, nur im RAM, Ruhen schließt ihn', async () => {
     expect(await h.auswerten(w2, text)).not.toContain('weg');
     expect(await h.wegwerfTabIds()).toHaveLength(2);
 
-    // Ruhen schließt die Wegwerf-Tabs, nicht die Anwender-Tabs.
+    // Ruhen schließt die Wegwerf-Tabs und entlädt die Anwender-Tabs.
     await h.kundeRuhen(K1);
     expect(await h.wegwerfTabIds()).toHaveLength(0);
     expect(await h.istGeladen(w1)).toBe(false);
     expect(await h.istGeladen(w2)).toBe(false);
-    expect(await h.istGeladen(a1)).toBe(true);
+    expect(await h.istGeladen(a1)).toBe(false);
 
     // Harter Abbruch mit offenem Wegwerf-Tab: keine Spuren auf der Platte.
     await h.oeffneWegwerfTab(K1, `${server.basis}/setze?w=weg2`);
