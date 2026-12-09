@@ -2,12 +2,15 @@ import { app, BrowserWindow } from 'electron';
 import path from 'node:path';
 import type { AppZustand, Id } from '../shared/model';
 import { anwenderAnlegen, kundeAnlegen, leererZustand, tabHinzufuegen, tabSchliessen } from './model';
-import { partitionFuer } from './partition';
+import { randomUUID } from 'node:crypto';
+import { partitionFuer, wegwerfPartition } from './partition';
 import { TabManager, type TabEreignis } from './tabs';
 
 // Zustand vorerst nur im Speicher; Anbindung an den verschlüsselten Speicher und die Oberfläche: Task 6.
 let zustand: AppZustand = leererZustand();
 let tabManager: TabManager | null = null;
+// Wegwerf-Tabs nur im Hauptprozess; nie im AppZustand, nie auf der Platte.
+const wegwerfTabs = new Map<string, { kundeId: Id; partition: string }>();
 
 // Feste IDs des Testsaatguts (gültige UUIDs, damit Partitionen Neustarts überleben).
 const SAAT = {
@@ -58,6 +61,30 @@ function tabOeffnen(anwenderId: Id, url: string): string | null {
   }
 }
 
+function wegwerfTabOeffnen(kundeId: Id, url: string): string | null {
+  const tm = tabManager;
+  if (!tm || !zustand.kunden.some((k) => k.id === kundeId)) return null;
+  const tabId = randomUUID();
+  const partition = wegwerfPartition();
+  wegwerfTabs.set(tabId, { kundeId, partition });
+  tm.oeffnen(tabId, partition, url);
+  tm.zeigen(tabId);
+  return tabId;
+}
+
+function wegwerfTabsSchliessen(kundeId?: Id): void {
+  for (const [tabId, w] of [...wegwerfTabs]) {
+    if (kundeId !== undefined && w.kundeId !== kundeId) continue;
+    tabManager?.schliessen(tabId);
+    wegwerfTabs.delete(tabId);
+  }
+}
+
+/** Ruhen eines Kunden; Task 7 ergänzt Anwender-Tabs und Sitzungsdaten. */
+function kundeRuhen(kundeId: Id): void {
+  wegwerfTabsSchliessen(kundeId);
+}
+
 function ereignisBehandeln(e: TabEreignis): void {
   if (e.art !== 'neuerTab') return;
   const ursprung = zustand.tabs.find((t) => t.id === e.ursprungTabId);
@@ -76,6 +103,18 @@ function testhakenInstallieren(tm: TabManager): void {
         wc.once('did-fail-load', () => fehler(new Error('Laden fehlgeschlagen')));
       });
     },
+    oeffneWegwerfTab(kundeId: string, url: string): Promise<string> {
+      return new Promise((ok, fehler) => {
+        const tabId = wegwerfTabOeffnen(kundeId, url);
+        const wc = tabId ? tm.contents(tabId) : null;
+        if (!tabId || !wc) return fehler(new Error('Tab nicht geöffnet'));
+        wc.once('did-finish-load', () => ok(tabId));
+        wc.once('did-fail-load', () => fehler(new Error('Laden fehlgeschlagen')));
+      });
+    },
+    wegwerfTabIds: (): string[] => [...wegwerfTabs.keys()],
+    istGeladen: (tabId: string): boolean => tm.istGeladen(tabId),
+    kundeRuhen,
     auswerten(tabId: string, code: string): Promise<unknown> {
       const wc = tm.contents(tabId);
       return wc ? wc.executeJavaScript(code) : Promise.reject(new Error('Tab nicht geladen'));
@@ -108,6 +147,7 @@ function fensterOeffnen(): void {
   void fenster.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   tabManager = new TabManager(fenster, ereignisBehandeln);
   fenster.once('closed', () => {
+    wegwerfTabs.clear();
     tabManager = null;
     zustand = { ...zustand, tabs: [], aktiverTabId: null };
   });
