@@ -1,5 +1,5 @@
-appId: de.flk.kunden-browser
-productName: Kunden-Browser
+appId: de.flk.mandant-tenant-browser
+productName: Mandant-Tenant-Browser
 # Nur das Gebaute und package.json; kein Quellcode, keine Tests, keine Planung.
 files:
   - package.json

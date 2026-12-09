@@ -20,7 +20,7 @@ describe('exportieren', () => {
     const z = { ...beispiel(), tabs: [{ id: 't', anwenderId: 'x', url: 'https://x.test/?q=1', titel: 'T', zuletztAngesehen: 1, geschlafen: false }] };
     const json = exportieren(z);
     const o = JSON.parse(json);
-    expect(o.format).toBe('kunden-browser-liste');
+    expect(o.format).toBe('mandant-tenant-browser-liste');
     expect(o.version).toBe(1);
     expect(json).not.toMatch(/"(id|kundeId|tabs|url|cookies|downloadOrdner|ruhend)"/);
     expect(json).not.toContain('/geheim');
@@ -55,15 +55,15 @@ describe('importieren', () => {
   });
 
   it('falsches Format wirft die Meldung', () => {
-    for (const s of ['{}', 'kein json', '[]', 'null', JSON.stringify({ format: 'kunden-browser-liste', version: 2, kunden: [] }), JSON.stringify({ format: 'x', version: 1, kunden: [] }), JSON.stringify({ format: 'kunden-browser-liste', version: 1 })]) {
-      expect(() => importieren(leererZustand(), s)).toThrow('Keine Kundenliste des Kunden-Browsers');
+    for (const s of ['{}', 'kein json', '[]', 'null', JSON.stringify({ format: 'mandant-tenant-browser-liste', version: 2, kunden: [] }), JSON.stringify({ format: 'x', version: 1, kunden: [] }), JSON.stringify({ format: 'mandant-tenant-browser-liste', version: 1 })]) {
+      expect(() => importieren(leererZustand(), s)).toThrow('Keine Kundenliste des Mandant-Tenant-Browsers');
     }
   });
 
   it('prüft Eingaben streng', () => {
     const lang = 'x'.repeat(500);
     const json = JSON.stringify({
-      format: 'kunden-browser-liste',
+      format: 'mandant-tenant-browser-liste',
       version: 1,
       kunden: [
         { name: 'Gut', kuerzel: 'GU', farbe: 'rot; background:url(x)', anwender: [{ name: 'A', kuerzel: 'A', startAdressen: ['javascript:alert(1)', 'file:///etc/passwd', 'https://ok.test/x', 'http://127.0.0.1:1/', 'https://u:p@evil.test/', 'https://nutzer@evil.test/', 'HTTPS://Ok.Test', 42] }, { name: '', kuerzel: 'B', startAdressen: [] }] },
@@ -94,7 +94,7 @@ describe('downloadZiel', () => {
     const p = downloadZiel(kunde('A/B: C'), 'x.pdf', () => false, wurzel);
     const ordner = path.basename(path.dirname(p));
     expect(ordner).not.toMatch(/[/:]/);
-    expect(path.dirname(path.dirname(p))).toBe(path.join(wurzel, 'Kunden-Browser'));
+    expect(path.dirname(path.dirname(p))).toBe(path.join(wurzel, 'Mandant-Tenant-Browser'));
   });
 
   it('nummeriert bei Namensgleichheit', () => {
@@ -108,13 +108,13 @@ describe('downloadZiel', () => {
     expect(downloadZiel(kunde('K', '/mein/ordner'), 'a.txt', () => false, wurzel)).toBe(path.join('/mein/ordner', 'a.txt'));
   });
 
-  it('ohne Kunde: Wurzel von Kunden-Browser', () => {
-    expect(downloadZiel(null, 'a.txt', () => false, wurzel)).toBe(path.join(wurzel, 'Kunden-Browser', 'a.txt'));
+  it('ohne Kunde: Wurzel von Mandant-Tenant-Browser', () => {
+    expect(downloadZiel(null, 'a.txt', () => false, wurzel)).toBe(path.join(wurzel, 'Mandant-Tenant-Browser', 'a.txt'));
   });
 
   it('Dateiname aus dem Netz kann den Ordner nicht verlassen', () => {
     const p = downloadZiel(kunde('K'), '../../evil.txt', () => false, wurzel);
-    expect(path.dirname(p)).toBe(path.join(wurzel, 'Kunden-Browser', 'K'));
+    expect(path.dirname(p)).toBe(path.join(wurzel, 'Mandant-Tenant-Browser', 'K'));
   });
 });
 

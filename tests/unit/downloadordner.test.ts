@@ -39,7 +39,7 @@ describe('downloadZiel mit Kundenliste', () => {
   it('trennt kollidierende Kunden in verschiedene Ordner', () => {
     const z1 = downloadZiel(A, 'x.txt', () => false, '/d', [A, B]);
     const z2 = downloadZiel(B, 'x.txt', () => false, '/d', [A, B]);
-    expect(z1).toBe(path.join('/d', 'Kunden-Browser', 'A_B-aaaaaaaa', 'x.txt'));
+    expect(z1).toBe(path.join('/d', 'Mandant-Tenant-Browser', 'A_B-aaaaaaaa', 'x.txt'));
     expect(z2).not.toBe(z1);
   });
   it('lässt einen eigenen Download-Ordner unangetastet', () => {

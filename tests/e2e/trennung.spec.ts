@@ -54,8 +54,8 @@ test('Trennung der Anwender, Pop-up, Neustart, User-Agent, WebAuthn', async () =
     // User-Agent.
     const ua = (await h.auswerten(t4, 'navigator.userAgent')) as string;
     expect(ua).not.toContain('Electron');
-    expect(ua).not.toContain('Kunden-Browser');
-    expect(ua.toLowerCase()).not.toContain('kunden-browser');
+    expect(ua).not.toContain('Mandant-Tenant-Browser');
+    expect(ua.toLowerCase()).not.toContain('mandant-tenant-browser');
     expect(ua).toContain('Chrome/');
 
     // WebAuthn wird sofort abgelehnt.

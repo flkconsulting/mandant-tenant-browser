@@ -34,7 +34,7 @@ test('Downloads landen im Ordner des Kunden (Anwender- und Wegwerf-Tab)', async 
   const { app } = await starteApp(userDataDir, { KB_TESTSEED: '1', KB_TEST_DOWNLOADS: downloads });
   try {
     const h = hook(app);
-    const ordner = path.join(downloads, 'Kunden-Browser', 'Testkunde Eins');
+    const ordner = path.join(downloads, 'Mandant-Tenant-Browser', 'Testkunde Eins');
     const t1 = await h.oeffneTab(K1_A1, `${server.basis}/zeige`);
     await h.auswerten(t1, "void (location.href='/datei.txt')");
     await expect.poll(() => fs.existsSync(path.join(ordner, 'datei.txt')), { timeout: 10_000 }).toBe(true);
@@ -68,15 +68,15 @@ test('Export und Import der Kundenliste (ohne native Dialoge)', async () => {
     expect(await h.kundenNamen()).toHaveLength(2);
 
     // Neuer Kunde aus Datei.
-    const neu = JSON.stringify({ format: 'kunden-browser-liste', version: 1, kunden: [{ name: 'Importkunde', kuerzel: 'IK', farbe: '#112233', anwender: [{ name: 'Ina', kuerzel: 'IN', startAdressen: ['https://example.test/'] }] }] });
+    const neu = JSON.stringify({ format: 'mandant-tenant-browser-liste', version: 1, kunden: [{ name: 'Importkunde', kuerzel: 'IK', farbe: '#112233', anwender: [{ name: 'Ina', kuerzel: 'IN', startAdressen: ['https://example.test/'] }] }] });
     fs.writeFileSync(datei, neu);
     expect(await h.importVon(datei)).toContain('1 neu');
     expect(await h.kundenNamen()).toContain('Importkunde');
 
     // Falsches Format: Meldung in der Oberfläche.
     fs.writeFileSync(datei, '{}');
-    expect(await h.importVon(datei)).toBe('Keine Kundenliste des Kunden-Browsers');
-    expect(await h.hinweis()).toBe('Keine Kundenliste des Kunden-Browsers');
+    expect(await h.importVon(datei)).toBe('Keine Kundenliste des Mandant-Tenant-Browsers');
+    expect(await h.hinweis()).toBe('Keine Kundenliste des Mandant-Tenant-Browsers');
   } finally {
     await app.close().catch(() => undefined);
     fs.rmSync(userDataDir, { recursive: true, force: true });

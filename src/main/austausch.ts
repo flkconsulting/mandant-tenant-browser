@@ -1,8 +1,8 @@
 import type { AppZustand } from '../shared/model';
 import { anwenderAnlegen, kundeAnlegen } from './model';
 
-const FORMAT = 'kunden-browser-liste';
-export const FORMATFEHLER = 'Keine Kundenliste des Kunden-Browsers';
+const FORMAT = 'mandant-tenant-browser-liste';
+export const FORMATFEHLER = 'Keine Kundenliste des Mandant-Tenant-Browsers';
 const MAX_NAME = 200;
 const MAX_KUERZEL = 20;
 const MAX_URL = 2048;

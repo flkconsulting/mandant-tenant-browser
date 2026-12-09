@@ -1,7 +1,7 @@
 # browser - Working instructions
 
 ## Purpose
-Chromium-based browser for access to several customer tenants. Each customer gets a strictly isolated area with several tabs; the tabs of one customer are isolated from each other as well, so one tenant can be used with several user accounts at the same time.
+Mandant-Tenant-Browser (MTB): Chromium-based browser for access to several customer tenants. Each customer gets a strictly isolated area with several tabs; the tabs of one customer are isolated from each other as well, so one tenant can be used with several user accounts at the same time.
 
 ## Planning
 - Roadmap, decisions (D-x), questions (Q-x), findings (F-x) and TODO live in the planning folder: `planning/`. Read its README before any work.

@@ -33,8 +33,8 @@ function downloadsWurzel(): string {
 }
 
 /**
- * Zielpfad eines Downloads: Ordner des Kunden (eigener Ordner oder `<Downloads>/Kunden-Browser/<Name>`, bei Namenskollision mit Kürzel der ID),
- * bei unbekanntem Kunden `<Downloads>/Kunden-Browser/`; bei Namensgleichheit `name (2).ext`.
+ * Zielpfad eines Downloads: Ordner des Kunden (eigener Ordner oder `<Downloads>/Mandant-Tenant-Browser/<Name>`, bei Namenskollision mit Kürzel der ID),
+ * bei unbekanntem Kunden `<Downloads>/Mandant-Tenant-Browser/`; bei Namensgleichheit `name (2).ext`.
  */
 export function downloadZiel(
   kunde: Kunde | null,
@@ -43,7 +43,7 @@ export function downloadZiel(
   downloads: string = downloadsWurzel(),
   alleKunden: readonly Kunde[] = [],
 ): string {
-  const basis = path.join(downloads, 'Kunden-Browser');
+  const basis = path.join(downloads, 'Mandant-Tenant-Browser');
   const ordner = !kunde ? basis : kunde.downloadOrdner !== '' ? kunde.downloadOrdner : path.join(basis, kundenOrdnerName(kunde, alleKunden));
   const roh = ordnerNameBereinigen(path.basename(dateiname.replace(/\\/g, '/')), 'download', 1000);
   let ext = path.extname(roh);

@@ -12,14 +12,14 @@ Nur `dist/` und `package.json` (als `app.asar`). Kein Quellcode, keine Tests, ke
    Danach dem Zertifikat vertrauen, sonst findet der Build es nicht: Zertifikat doppelklicken → Vertrauen → „Code-Signatur“: „Immer vertrauen“ (oder im Zertifikatsassistenten „Standardwerte überschreiben“ und das Zertifikat als vertrauenswürdig markieren). Prüfen: `security find-identity -v -p codesigning` muss den Namen auflisten.
 2. Den Namen des Zertifikats als Umgebungsvariable setzen (nie ins Repo schreiben):
    `export KB_MAC_IDENTITY="<Name des Zertifikats>"`
-3. Bauen: `npm ci` und `npm run paket:mac`. Ergebnis: `out/Kunden-Browser-<version>-arm64-mac.zip`. Ohne `KB_MAC_IDENTITY` bricht der Build ab (nur `--dir` oder `KB_UNSIGNIERT=1` erlauben ein unsigniertes Testpaket). Findet electron-builder die Identität nicht, scheitert der Build ebenfalls; danach wird die Signatur mit `codesign -dv` gegengeprüft. Es gibt keine Notarisierung und kein Apple-Konto.
+3. Bauen: `npm ci` und `npm run paket:mac`. Ergebnis: `out/Mandant-Tenant-Browser-<version>-arm64-mac.zip`. Ohne `KB_MAC_IDENTITY` bricht der Build ab (nur `--dir` oder `KB_UNSIGNIERT=1` erlauben ein unsigniertes Testpaket). Findet electron-builder die Identität nicht, scheitert der Build ebenfalls; danach wird die Signatur mit `codesign -dv` gegengeprüft. Es gibt keine Notarisierung und kein Apple-Konto.
 4. Entpacken, in „Programme“ ablegen. Beim ersten Start Gatekeeper bestätigen (Rechtsklick → Öffnen, oder Systemeinstellungen → Datenschutz & Sicherheit → „Trotzdem öffnen“).
 
 Fuses prüfen (ohne Signatur, nur Verzeichnispaket): `npm run paket:mac -- --dir`, dann `KB_PAKET_TEST=1 npx vitest run fuses`.
 
 ## Windows
 
-Auf dem Windows-Rechner: `npm ci`, `npm run paket:win`. Ergebnis: `out/Kunden-Browser Setup <version>.exe` (NSIS, unsigniert). Beim ersten Start SmartScreen bestätigen („Weitere Informationen“ → „Trotzdem ausführen“).
+Auf dem Windows-Rechner: `npm ci`, `npm run paket:win`. Ergebnis: `out/Mandant-Tenant-Browser Setup <version>.exe` (NSIS, unsigniert). Beim ersten Start SmartScreen bestätigen („Weitere Informationen“ → „Trotzdem ausführen“).
 
 ## Wichtig: Zertifikat nicht wechseln
 

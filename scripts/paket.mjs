@@ -49,7 +49,7 @@ if (pruefeIdentitaet && !rest.includes('--dir')) {
   const { join } = await import('node:path');
   const basis = 'out';
   const ordner = readdirSync(basis).filter((d) => d.startsWith('mac'));
-  const app = ordner.map((o) => join(basis, o, 'Kunden-Browser.app')).find((a) => existsSync(a));
+  const app = ordner.map((o) => join(basis, o, 'Mandant-Tenant-Browser.app')).find((a) => existsSync(a));
   const r = spawnSync('codesign', ['-dv', '--verbose=2', app ?? ''], { encoding: 'utf8' });
   if (!app || !`${r.stderr}${r.stdout}`.includes(`Authority=${pruefeIdentitaet}`)) {
     console.error('Signatur-Prüfung fehlgeschlagen: Authority entspricht nicht KB_MAC_IDENTITY.');

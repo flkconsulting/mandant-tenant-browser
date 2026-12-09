@@ -13,7 +13,7 @@ const persistente = new Set<Session>();
 
 /** Entfernt Electron- und App-Namen aus dem User-Agent; übrig bleibt der Chrome-User-Agent. */
 export function bereinigterUserAgent(ua: string): string {
-  return ua.replace(/\s(?:Electron|kunden-browser)\/\S+/gi, '');
+  return ua.replace(/\s(?:Electron|mandant-tenant-browser)\/\S+/gi, '');
 }
 
 type KundeFuerPartition = (partition: string) => Kunde | null;

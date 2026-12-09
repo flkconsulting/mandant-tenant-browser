@@ -637,7 +637,7 @@ function fensterOeffnen(): void {
     show: !unsichtbar,
     width: 1440,
     height: 900,
-    title: 'Kunden-Browser',
+    title: 'Mandant-Tenant-Browser',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

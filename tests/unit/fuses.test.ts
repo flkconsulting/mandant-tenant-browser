@@ -9,7 +9,7 @@ const ausgabe = path.resolve(__dirname, '../../out');
 function appPfad(): string {
   const ordner = readdirSync(ausgabe).filter((d) => d.startsWith('mac'));
   for (const o of ordner) {
-    const app = path.join(ausgabe, o, 'Kunden-Browser.app');
+    const app = path.join(ausgabe, o, 'Mandant-Tenant-Browser.app');
     if (existsSync(app)) return app;
   }
   throw new Error('Kein Mac-Paket in out/ gefunden: zuerst `npm run paket:mac -- --dir`');
