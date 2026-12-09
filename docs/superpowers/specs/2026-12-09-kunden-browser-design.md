@@ -1,6 +1,6 @@
 # Kunden-Browser – Konzept
 
-Stand: 09.12.2026 · Status: Entwurf zur Freigabe durch Frank
+Stand: 09.12.2026 · Status: **Freigegeben** von Frank am 09.12.2026 („Freigegeben, schreib den Umsetzungsplan für Variante A mit der Kürzelleiste im eingeklappten Zustand“)
 Grundlage: Gespräch mit Frank vom 09.12.2026. Festlegungen, die nicht aus dem Gespräch stammen, sind als **Annahme (Claude)** markiert.
 
 ## 1. Zweck und Warum
