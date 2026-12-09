@@ -239,17 +239,10 @@ export function favoritAdresse(url: unknown): string | null {
   }
 }
 
-/** Fragment gehört nicht zur Identität eines Favoriten. */
-function ohneFragment(href: string): string {
-  const u = new URL(href);
-  u.hash = '';
-  return u.href;
-}
-
 function favoritBilden(titel: unknown, url: unknown): Favorit | null {
   const href = favoritAdresse(url);
   if (!href) return null;
-  const ziel = ohneFragment(href);
+  const ziel = href;
   const t = typeof titel === 'string' ? titel.trim().slice(0, MAX_TITEL) : '';
   return { titel: t || new URL(ziel).host, url: ziel };
 }

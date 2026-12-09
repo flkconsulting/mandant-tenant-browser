@@ -253,8 +253,9 @@ describe('Favoriten (D-6)', () => {
     const z1 = favoritUmschalten(z, a1.id, { titel: 'Start', url: 'https://Beispiel.test/a' });
     expect(fav(z1, a1.id)).toEqual([{ titel: 'Start', url: 'https://beispiel.test/a' }]);
     expect(fav(z1, a2.id)).toEqual([]);
-    const z2 = favoritUmschalten(z1, a1.id, { titel: 'x', url: 'https://beispiel.test/a#frag' });
-    expect(fav(z2, a1.id)).toEqual([]);
+    const z2 = favoritUmschalten(z1, a1.id, { titel: 'x', url: 'https://beispiel.test/a#/seite' });
+    expect(fav(z2, a1.id).map((f) => f.url)).toEqual(['https://beispiel.test/a', 'https://beispiel.test/a#/seite']);
+    expect(fav(favoritUmschalten(z2, a1.id, { titel: 'x', url: 'https://beispiel.test/a#/seite' }), a1.id).map((f) => f.url)).toEqual(['https://beispiel.test/a']);
     const z3 = favoritUmschalten(z1, a1.id, { titel: 'x', url: 'https://BEISPIEL.test/a' });
     expect(fav(z3, a1.id)).toEqual([]);
   });

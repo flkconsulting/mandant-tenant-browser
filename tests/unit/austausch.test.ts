@@ -189,7 +189,9 @@ describe('Favoriten im Austausch (D-6)', () => {
         { titel: 'b', url: 'file:///x' },
         { titel: 'c', url: 'https://u:p@beispiel.test/' },
         { titel: 'd', url: 'https://beispiel.test/dup' },
-        { titel: 'd2', url: 'https://beispiel.test/dup#x' },
+        { titel: 'd2', url: 'https://beispiel.test/dup' },
+        { titel: 'f1', url: 'https://beispiel.test/#/a' },
+        { titel: 'f2', url: 'https://beispiel.test/#/b' },
         { titel: 'x'.repeat(300), url: 'https://beispiel.test/lang' },
         ...viele,
       ]),
@@ -199,6 +201,7 @@ describe('Favoriten im Austausch (D-6)', () => {
     expect(f.map((x) => x.url).filter((u) => u.endsWith('/dup'))).toHaveLength(1);
     expect(f.every((x) => /^https:\/\/beispiel\.test\//.test(x.url) && !x.url.includes('@'))).toBe(true);
     expect(f.find((x) => x.url.endsWith('/lang'))!.titel).toHaveLength(200);
+    expect(f.filter((x) => x.url.includes('#/'))).toHaveLength(2);
     expect(new Set(f.map((x) => x.url)).size).toBe(f.length);
   });
 
