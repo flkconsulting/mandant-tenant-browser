@@ -14,6 +14,7 @@ type Hook = {
   oeffneTab(anwenderId: string, url: string): Promise<string>;
   auswerten(tabId: string, code: string): Promise<unknown>;
   popupAnzahl(): number;
+  popupTitel(index: number): string | null;
   popupAuswerten(index: number, code: string): Promise<unknown>;
 };
 
@@ -23,6 +24,7 @@ const hook = (app: ElectronApplication) => ({
   auswerten: (t: string, c: string) =>
     app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.auswerten(p.t, p.c), { t, c }),
   popupAnzahl: () => app.evaluate(() => (globalThis as unknown as { __kbTest: Hook }).__kbTest.popupAnzahl()),
+  popupTitel: (i: number) => app.evaluate((_e, n) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.popupTitel(n), i),
   popupAuswerten: (i: number, c: string) =>
     app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.popupAuswerten(p.i, p.c), { i, c }),
 });
@@ -61,6 +63,12 @@ test('Trennung der Anwender, Pop-up, Neustart, User-Agent, WebAuthn', async () =
       "Promise.race([navigator.credentials.get({publicKey:{challenge:new Uint8Array(32)}}).catch(e=>e.name), new Promise(r=>setTimeout(()=>r('Zeit'),1000))])";
     expect(await h.auswerten(t4, webauthn)).toBe('NotAllowedError');
 
+    // Berechtigungen: Benachrichtigungen und Standort werden abgelehnt.
+    expect(await h.auswerten(t4, 'Notification.requestPermission()')).toBe('denied');
+    expect(
+      await h.auswerten(t4, "new Promise(r => navigator.geolocation.getCurrentPosition(() => r('erlaubt'), e => r('abgelehnt:' + e.code)))"),
+    ).toBe('abgelehnt:1');
+
     // Pop-up: gleiche Partition, Opener vorhanden.
     await h.auswerten(t1, "void window.open('/zeige','p','width=400,height=500')");
     await expect.poll(() => h.popupAnzahl(), { timeout: 5000 }).toBe(1);
@@ -68,6 +76,8 @@ test('Trennung der Anwender, Pop-up, Neustart, User-Agent, WebAuthn', async () =
       .poll(() => h.popupAuswerten(0, text).catch(() => ''), { timeout: 5000 })
       .toContain('eins');
     expect(await h.popupAuswerten(0, 'window.opener !== null')).toBe(true);
+    // Titel trägt Kunde und Anwender-Kürzel (Testsaat: Kunde „Testkunde Eins“, Anwender „A1“).
+    expect(await h.popupTitel(0)).toMatch(/^Testkunde Eins · A1/);
     expect(await h.popupAuswerten(0, webauthn)).toBe('NotAllowedError');
 
     // Neustart mit demselben Datenordner: Cookie bleibt.

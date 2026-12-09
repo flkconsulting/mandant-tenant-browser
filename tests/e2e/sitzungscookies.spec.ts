@@ -49,3 +49,34 @@ test('Sitzungs-Cookie überlebt den Neustart, nur beim gleichen Anwender', async
     fs.rmSync(userDataDir, { recursive: true, force: true });
   }
 });
+
+test('Nicht lesbarer Zustand: die Cookie-Sicherung bleibt beim Beenden unverändert', async () => {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-e2e-'));
+  const server = await starteTestserver();
+  const umgebung = { KB_TESTSEED: '1' };
+  let { app } = await starteApp(userDataDir, umgebung);
+  try {
+    const h = haken(app);
+    const t0 = await h.oeffneTab(K1_A1, `${server.basis}/sitzung?w=sitz2`);
+    await app.evaluate((_e, id) => (globalThis as unknown as { __kbTest: { schliessen(t: string): void } }).__kbTest.schliessen(id), t0);
+    await app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: { cookiesSichernUndLeeren(k: string, a: string): Promise<void> } }).__kbTest.cookiesSichernUndLeeren(p.k, p.a), { k: K1, a: K1_A1 });
+    const proc = app.process();
+    const beendet = new Promise<void>((r) => proc.once('exit', () => r()));
+    proc.kill('SIGKILL');
+    await beendet;
+
+    const sicherung = path.join(userDataDir, 'sitzungscookies.bin');
+    const vorher = fs.readFileSync(sicherung);
+    // Zustandsdatei zerstören: die App startet mit leerem Zustand und kennt keine Partitionen.
+    fs.writeFileSync(path.join(userDataDir, 'zustand.bin'), Buffer.from('kein gueltiger Zustand'));
+
+    ({ app } = await starteApp(userDataDir, umgebung));
+    expect(await app.evaluate(() => (globalThis as unknown as { __kbTest: { cookieSchonung(): { alles: boolean } } }).__kbTest.cookieSchonung().alles)).toBe(true);
+    await app.close();
+    expect(fs.readFileSync(sicherung).equals(vorher)).toBe(true);
+  } finally {
+    await app.close().catch(() => undefined);
+    await server.stop();
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
+});
