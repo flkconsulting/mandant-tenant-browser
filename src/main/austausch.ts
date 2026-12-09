@@ -36,7 +36,7 @@ function adresse(v: unknown): string | null {
   if (typeof v !== 'string' || v.length > MAX_URL) return null;
   try {
     const u = new URL(v);
-    return u.protocol === 'http:' || u.protocol === 'https:' ? v : null;
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.username === '' && u.password === '' ? u.href : null;
   } catch {
     return null;
   }

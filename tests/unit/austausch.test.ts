@@ -2,14 +2,14 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { anwenderAnlegen, kundeAnlegen, leererZustand } from '../../src/main/model';
 import { exportieren, importieren } from '../../src/main/austausch';
-import { downloadZiel, ordnerNameBereinigen } from '../../src/main/downloads';
+import { downloadZiel, downloadZielReservieren, ordnerNameBereinigen } from '../../src/main/downloads';
 import type { Kunde } from '../../src/shared/model';
 
 function beispiel() {
   let z = leererZustand();
   const a = kundeAnlegen(z, { name: 'Alpha GmbH', kuerzel: 'AG', farbe: '#336699', downloadOrdner: '/geheim/ordner' });
   z = a.z;
-  z = anwenderAnlegen(z, a.kunde.id, { name: 'Anna', kuerzel: 'AN', startAdressen: ['https://admin.microsoft.com'] }).z;
+  z = anwenderAnlegen(z, a.kunde.id, { name: 'Anna', kuerzel: 'AN', startAdressen: ['https://admin.microsoft.com/'] }).z;
   z = anwenderAnlegen(z, a.kunde.id, { name: 'Bob', kuerzel: 'BO', startAdressen: [] }).z;
   const b = kundeAnlegen(z, { name: 'Beta AG', kuerzel: 'BA', farbe: '#aa0000', downloadOrdner: '' });
   return b.z;
@@ -66,7 +66,7 @@ describe('importieren', () => {
       format: 'kunden-browser-liste',
       version: 1,
       kunden: [
-        { name: 'Gut', kuerzel: 'GU', farbe: 'rot; background:url(x)', anwender: [{ name: 'A', kuerzel: 'A', startAdressen: ['javascript:alert(1)', 'file:///etc/passwd', 'https://ok.test/x', 'http://127.0.0.1:1/', 42] }, { name: '', kuerzel: 'B', startAdressen: [] }] },
+        { name: 'Gut', kuerzel: 'GU', farbe: 'rot; background:url(x)', anwender: [{ name: 'A', kuerzel: 'A', startAdressen: ['javascript:alert(1)', 'file:///etc/passwd', 'https://ok.test/x', 'http://127.0.0.1:1/', 'https://u:p@evil.test/', 'https://nutzer@evil.test/', 'HTTPS://Ok.Test', 42] }, { name: '', kuerzel: 'B', startAdressen: [] }] },
         { name: '', kuerzel: 'X', farbe: '#112233', anwender: [] },
         { name: lang, kuerzel: 'X', farbe: '#112233', anwender: [] },
         { name: 'Kuerzel leer', kuerzel: '', farbe: '#112233', anwender: [] },
@@ -81,7 +81,7 @@ describe('importieren', () => {
     expect(k.farbe).toMatch(/^#[0-9a-f]{6}$/i);
     expect(k.farbe).not.toContain('rot');
     expect(k.anwender).toHaveLength(1);
-    expect(k.anwender[0].startAdressen).toEqual(['https://ok.test/x', 'http://127.0.0.1:1/']);
+    expect(k.anwender[0].startAdressen).toEqual(['https://ok.test/x', 'http://127.0.0.1:1/', 'https://ok.test/']);
     expect(k.downloadOrdner).toBe('');
   });
 });
@@ -115,6 +115,34 @@ describe('downloadZiel', () => {
   it('Dateiname aus dem Netz kann den Ordner nicht verlassen', () => {
     const p = downloadZiel(kunde('K'), '../../evil.txt', () => false, wurzel);
     expect(path.dirname(p)).toBe(path.join(wurzel, 'Kunden-Browser', 'K'));
+  });
+});
+
+describe('downloadZiel Grenzfälle', () => {
+  const kunde: Kunde = { id: 'i', name: 'K', kuerzel: 'K', farbe: '#000000', ruhend: false, downloadOrdner: '', anwender: [] };
+
+  it('parallele Downloads gleichen Namens bekommen verschiedene Ziele', () => {
+    const res = new Set<string>();
+    const a = downloadZielReservieren(kunde, 'x.pdf', () => false, res, '/dl');
+    const b = downloadZielReservieren(kunde, 'x.pdf', () => false, res, '/dl');
+    expect(b.ziel).not.toBe(a.ziel);
+    expect(path.basename(b.ziel)).toBe('x (2).pdf');
+    a.freigeben();
+    expect(downloadZielReservieren(kunde, 'x.pdf', () => false, res, '/dl').ziel).toBe(a.ziel);
+  });
+
+  it('liefert nach der Obergrenze nie einen vorhandenen Pfad', () => {
+    const belegt = new Set<string>();
+    const vorh = (p: string) => !/\([0-9a-f]{8}\)/.test(p);
+    const z = downloadZiel(kunde, 'x.pdf', (p) => { belegt.add(p); return vorh(p); }, '/dl');
+    expect(vorh(z)).toBe(false);
+    expect(z.endsWith('.pdf')).toBe(true);
+  });
+
+  it('kürzt nur den Stamm langer Dateinamen, die Endung bleibt', () => {
+    const z = downloadZiel(kunde, `${'a'.repeat(400)}.pdf`, () => false, '/dl');
+    expect(path.basename(z).endsWith('.pdf')).toBe(true);
+    expect(path.basename(z).length).toBeLessThanOrEqual(200);
   });
 });
 

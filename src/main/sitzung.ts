@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { session, type Session } from 'electron';
 import type { Kunde } from '../shared/model';
-import { downloadZiel } from './downloads';
+import { downloadZielReservieren } from './downloads';
 
 const eingerichtet = new WeakSet<Session>();
+const reservierteZiele = new Set<string>();
 const persistente = new Set<Session>();
 
 /** Entfernt Electron- und App-Namen aus dem User-Agent; übrig bleibt der Chrome-User-Agent. */
@@ -31,9 +32,15 @@ export function sitzungFuer(partition: string): Session {
       try {
         const kunde = kundeAufloeser(partition);
         if (!kunde) console.error('Download aus unbekannter Sitzung: Standardordner.');
-        const ziel = downloadZiel(kunde, item.getFilename(), fs.existsSync);
-        fs.mkdirSync(path.dirname(ziel), { recursive: true });
-        item.setSavePath(ziel);
+        const { ziel, freigeben } = downloadZielReservieren(kunde, item.getFilename(), fs.existsSync, reservierteZiele);
+        item.once('done', freigeben);
+        try {
+          fs.mkdirSync(path.dirname(ziel), { recursive: true });
+          item.setSavePath(ziel);
+        } catch (e) {
+          freigeben();
+          throw e;
+        }
       } catch {
         item.cancel();
         console.error('Download-Ziel konnte nicht angelegt werden.');
