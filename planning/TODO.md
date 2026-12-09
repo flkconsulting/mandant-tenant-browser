@@ -10,7 +10,7 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] Lokal (Frank): Plan Task 12 Step 6, Mac – signiert gebaut, installiert, Neustart und zweite Fassung angemeldet; eine Schlüsselbund-Abfrage je Fassung (F-5, Q-9)
 - [x] Lokal (Frank): Plan Task 12 Step 6, Windows – Paket gebaut und geprüft (Frank 09.12.: „browser auf Windows konnte gebaut werden und funktioniert“); Anmeldung bleibt nach Neustart erhalten (Frank 09.12.)
 - [x] PR #1 erst nach der Windows-Abnahme mergen (Frank 09.12.: „A, erst nach der Windows-Abnahme mergen“): gemergt 09.12., Merge-Commit bb34e8a
-- [ ] Lokal (Frank): Zertifikat „MTB Code Signing“ als `.p12` sichern (nicht ins Repo), siehe `docs/installation.md` Abschnitt Mac
+- [x] Lokal (Frank): Zertifikat „MTB Code Signing“ als `.p12` sichern (nicht ins Repo), siehe `docs/installation.md` Abschnitt Mac – erledigt 09.12. (Frank: „ist auch erledigt“)
 - [x] Q-9: Schlüsselbund-Abfrage je Mac-Fassung wird hingenommen, D-10
 - [x] Lokal (Frank): Plan Task 9 Step 5 – echte Microsoft-Anmeldung und vm-test (direkt + Entra-SSO), Neustart, beide bleiben angemeldet
 - [x] Q-1 (Passkey-only-Tenants): akzeptiert, D-1
