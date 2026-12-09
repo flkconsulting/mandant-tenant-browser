@@ -7,6 +7,7 @@ import type { AppZustand, Id } from '../shared/model';
 import { ipcRegistrieren } from './ipc';
 import {
   anwenderAendern,
+  startAdressenAendern,
   anwenderAnlegen,
   anwenderLoeschen,
   favoritAdresse,
@@ -367,7 +368,8 @@ function befehlAusfuehren(b: Befehl): void {
           return;
         }
       }
-      zustand = anwenderAendern(zustand, b.anwenderId, { name: b.name, kuerzel: b.kuerzel, startAdressen: adresse ? [adresse] : [] });
+      const alt = zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === b.anwenderId)?.startAdressen ?? [];
+      zustand = anwenderAendern(zustand, b.anwenderId, { name: b.name, kuerzel: b.kuerzel, startAdressen: startAdressenAendern(alt, adresse) });
       aenderung();
       return;
     }

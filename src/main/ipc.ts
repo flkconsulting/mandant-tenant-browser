@@ -1,4 +1,5 @@
 import { ipcMain, type WebContents } from 'electron';
+import { MAX_URL } from '../shared/adresse';
 import { KANAL_BEFEHL, type Befehl } from '../shared/api';
 
 const istText = (x: unknown, max: number, leerErlaubt = false): x is string =>
@@ -18,7 +19,7 @@ export function befehlPruefen(roh: unknown): Befehl | null {
       return { art: 'kundeAnlegen', name: o.name, farbe: o.farbe, ...(o.kuerzel !== undefined ? { kuerzel: o.kuerzel as string } : {}) };
     case 'anwenderAnlegen':
       if (!id('kundeId') || !istText(o.name, 100) || !istText(o.kuerzel, 3)) return null;
-      if (o.startAdresse !== undefined && !istText(o.startAdresse, 2000, true)) return null;
+      if (o.startAdresse !== undefined && !istText(o.startAdresse, MAX_URL, true)) return null;
       return {
         art: 'anwenderAnlegen',
         kundeId: o.kundeId as string,
@@ -41,11 +42,11 @@ export function befehlPruefen(roh: unknown): Befehl | null {
     case 'neuLaden':
       return id('tabId') ? ({ art: o.art, tabId: o.tabId } as Befehl) : null;
     case 'navigieren':
-      return id('tabId') && istText(o.eingabe, 2000, true)
+      return id('tabId') && istText(o.eingabe, MAX_URL, true)
         ? { art: 'navigieren', tabId: o.tabId as string, eingabe: o.eingabe as string }
         : null;
     case 'anwenderAendern':
-      if (!id('anwenderId') || !istText(o.name, 100) || !istText(o.kuerzel, 3) || !istText(o.startAdresse, 2000, true)) return null;
+      if (!id('anwenderId') || !istText(o.name, 100) || !istText(o.kuerzel, 3) || !istText(o.startAdresse, MAX_URL, true)) return null;
       return { art: 'anwenderAendern', anwenderId: o.anwenderId as string, name: o.name, kuerzel: o.kuerzel, startAdresse: o.startAdresse };
     case 'kundeAendern':
       if (!id('kundeId') || !istText(o.name, 100) || !istText(o.kuerzel, 3) || !istFarbe(o.farbe)) return null;

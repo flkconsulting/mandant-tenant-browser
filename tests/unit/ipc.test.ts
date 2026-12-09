@@ -18,12 +18,23 @@ describe('befehlPruefen', () => {
     }
   });
 
+  it('URL-Grenze ist 2048 für navigieren und anwenderAendern', () => {
+    const a = { art: 'anwenderAendern', anwenderId: 'a', name: 'A', kuerzel: 'A' };
+    expect(befehlPruefen({ art: 'navigieren', tabId: 't', eingabe: 'x'.repeat(2048) })).not.toBeNull();
+    expect(befehlPruefen({ art: 'navigieren', tabId: 't', eingabe: 'x'.repeat(2049) })).toBeNull();
+    expect(befehlPruefen({ ...a, startAdresse: 'x'.repeat(2048) })).not.toBeNull();
+    expect(befehlPruefen({ ...a, startAdresse: 'x'.repeat(2049) })).toBeNull();
+    const n = { art: 'anwenderAnlegen', kundeId: 'k', name: 'A', kuerzel: 'A' };
+    expect(befehlPruefen({ ...n, startAdresse: 'x'.repeat(2048) })).not.toBeNull();
+    expect(befehlPruefen({ ...n, startAdresse: 'x'.repeat(2049) })).toBeNull();
+  });
+
   it('verwirft falsche Feldtypen und Grenzen', () => {
     expect(befehlPruefen({ art: 'kundeAnlegen', name: '', farbe: '#1b64d1' })).toBeNull();
     expect(befehlPruefen({ art: 'kundeAnlegen', name: 'A', farbe: 'red; x' })).toBeNull();
     expect(befehlPruefen({ art: 'kundeAnlegen', name: 'A', farbe: '#1b64d1', kuerzel: 'ABCD' })).toBeNull();
     expect(befehlPruefen({ art: 'tabSchliessen', tabId: 7 })).toBeNull();
-    expect(befehlPruefen({ art: 'navigieren', tabId: 't', eingabe: 'x'.repeat(2001) })).toBeNull();
+    expect(befehlPruefen({ art: 'navigieren', tabId: 't', eingabe: 'x'.repeat(2049) })).toBeNull();
     expect(befehlPruefen({ art: 'seitenBereich', x: 0, y: 0, width: NaN, height: 1 })).toBeNull();
     expect(befehlPruefen({ art: 'seitenBereich', x: '0', y: 0, width: 1, height: 1 })).toBeNull();
     expect(befehlPruefen({ art: 'anwenderAnlegen', kundeId: 'k', name: 'A', kuerzel: 'A', startAdresse: 5 })).toBeNull();

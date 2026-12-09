@@ -165,6 +165,11 @@ export function anwenderAendern(
   };
 }
 
+/** Beim Ändern wird nur die erste Start-Adresse bearbeitet; weitere (2..n) bleiben. null = erste entfernen. */
+export function startAdressenAendern(alt: string[], erste: string | null): string[] {
+  return erste ? [erste, ...alt.slice(1)] : alt.slice(1);
+}
+
 export function kundeAendern(
   z: AppZustand,
   kundeId: Id,

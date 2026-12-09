@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  anwenderAendern, anwenderAnlegen, favoritAdresse, favoritUmschalten, MAX_FAVORITEN, anwenderLoeschen, kundeAendern, kundeAnlegen, kundeLoeschen, kundeWaehlen, kuerzelVorschlag,
+  anwenderAendern, anwenderAnlegen, startAdressenAendern, favoritAdresse, favoritUmschalten, MAX_FAVORITEN, anwenderLoeschen, kundeAendern, kundeAnlegen, kundeLoeschen, kundeWaehlen, kuerzelVorschlag,
   leererZustand, loeschungenErledigt, ruhenUmschalten, seitenleisteUmschalten, tabHinzufuegen, tabSchliessen, tabWaehlen,
 } from '../../src/main/model';
 import { partitionFuer } from '../../src/main/partition';
@@ -207,6 +207,15 @@ describe('anwenderAendern / kundeAendern (D-5)', () => {
     expect(neu.kunden[0].anwender[1]).toBe(z.kunden[0].anwender[1]);
   });
 
+  it('startAdressenAendern ersetzt nur die erste Start-Adresse', () => {
+    const alt = ['https://a.example/', 'https://b.example/', 'https://c.example/'];
+    expect(startAdressenAendern(alt, 'https://neu.example/')).toEqual(['https://neu.example/', 'https://b.example/', 'https://c.example/']);
+    expect(startAdressenAendern(alt, null)).toEqual(['https://b.example/', 'https://c.example/']);
+    expect(startAdressenAendern([], 'https://neu.example/')).toEqual(['https://neu.example/']);
+    expect(startAdressenAendern([], null)).toEqual([]);
+    expect(alt).toHaveLength(3);
+  });
+
   it('kundeAendern setzt Felder; ruhend und Anwender bleiben', () => {
     const { z, kunde } = mitTab();
     const ruhend = ruhenUmschalten(z, kunde.id);
@@ -274,6 +283,13 @@ describe('Favoriten (D-6)', () => {
       expect(favoritAdresse(url)).toBeNull();
       expect(favoritUmschalten(z, a1.id, { titel: 't', url })).toBe(z);
     }
+  });
+
+  it('lehnt Adressen ab, deren normalisierte Form über 2048 wächst', () => {
+    const url = `https://beispiel.test/${'ä'.repeat(500)}`;
+    expect(url.length).toBeLessThanOrEqual(2048);
+    expect(new URL(url).href.length).toBeGreaterThan(2048);
+    expect(favoritAdresse(url)).toBeNull();
   });
 
   it('kürzt den Titel auf 200 Zeichen; leerer Titel wird der Host', () => {
