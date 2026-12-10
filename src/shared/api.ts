@@ -1,7 +1,16 @@
-import type { Id, Kunde, Tab } from './model';
+import type { Anwender, Id, Kunde, Tab } from './model';
+
+export interface AnmeldungInfo {
+  name: boolean;
+  passwort: boolean;
+  seiten: number;
+}
+
+export type AnwenderAnsicht = Omit<Anwender, 'anmeldedaten'> & { anmeldung: AnmeldungInfo };
+export type KundeAnsicht = Omit<Kunde, 'anwender'> & { anwender: AnwenderAnsicht[] };
 
 export interface OberflaechenStand {
-  kunden: Kunde[];
+  kunden: KundeAnsicht[];
   tabs: Tab[];
   wegwerfTabs: { id: string; kundeId: string; titel: string; url: string }[];
   aktiverKundeId: Id | null;

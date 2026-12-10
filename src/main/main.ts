@@ -4,6 +4,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type OberflaechenStand } from '../shared/api';
 import type { AppZustand, Id } from '../shared/model';
+import { kundenAnsicht } from './ansicht';
 import { ipcRegistrieren } from './ipc';
 import { menueVorlage } from './favoritenmenue';
 import {
@@ -113,7 +114,7 @@ function testsaatLegen(): void {
 
 function stand(): OberflaechenStand {
   return {
-    kunden: zustand.kunden,
+    kunden: kundenAnsicht(zustand.kunden),
     tabs: zustand.tabs,
     wegwerfTabs: [...wegwerfTabs].map(([id, w]) => ({ id, kundeId: w.kundeId, titel: w.titel, url: w.url })),
     aktiverKundeId: zustand.aktiverKundeId,

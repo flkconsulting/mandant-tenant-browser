@@ -1,6 +1,6 @@
-import type { Aufforderung, Befehl, KbApi, MenueZiel, OberflaechenStand } from '../shared/api';
+import type { Aufforderung, Befehl, KbApi, MenueZiel, OberflaechenStand, AnwenderAnsicht, KundeAnsicht } from '../shared/api';
 import { favoritAdresse } from '../shared/adresse';
-import type { Anwender, Kunde, Tab } from '../shared/model';
+import type { Tab } from '../shared/model';
 import { anwenderDialog, favoritDialog, kundeDialog, loeschenDialog, namensDialog, ordnerAktualisieren } from './dialoge';
 
 declare global {
@@ -62,7 +62,7 @@ function menueOeffnen(ev: MouseEvent, anwenderId: string, ziel: MenueZiel): void
 }
 
 /** Fenster zum Setzen, Ändern oder Entfernen des Favoriten der aktuellen Seite. */
-function favoritFenster(tab: Tab, anw: Anwender, farbe: string): void {
+function favoritFenster(tab: Tab, anw: AnwenderAnsicht, farbe: string): void {
   const href = favoritAdresse(tab.url);
   const vorhanden = href === null ? undefined : anw.favoriten.find((f) => f.url === href);
   void favoritDialog(ueberlagerung, farbe, {
@@ -110,8 +110,8 @@ function bereichMelden(): void {
   senden({ art: 'seitenBereich', ...r });
 }
 
-const tabsVon = (s: OberflaechenStand, k: Kunde): Tab[] => s.tabs.filter((t) => k.anwender.some((a) => a.id === t.anwenderId));
-const wegwerfVon = (s: OberflaechenStand, k: Kunde) => s.wegwerfTabs.filter((t) => t.kundeId === k.id);
+const tabsVon = (s: OberflaechenStand, k: KundeAnsicht): Tab[] => s.tabs.filter((t) => k.anwender.some((a) => a.id === t.anwenderId));
+const wegwerfVon = (s: OberflaechenStand, k: KundeAnsicht) => s.wegwerfTabs.filter((t) => t.kundeId === k.id);
 
 function neuesFarbe(s: OberflaechenStand): string {
   return FARBEN[s.kunden.length % FARBEN.length];
@@ -161,13 +161,13 @@ function kundenDialog(s: OberflaechenStand): void {
   });
 }
 
-function anwenderAnlegen(k: Kunde): void {
+function anwenderAnlegen(k: KundeAnsicht): void {
   void anwenderDialog(ueberlagerung, k).then((r) => {
     if (r) senden({ art: 'anwenderAnlegen', kundeId: k.id, ...r });
   });
 }
 
-function kundeAendernDialog(k: Kunde): void {
+function kundeAendernDialog(k: KundeAnsicht): void {
   void kundeDialog(
     ueberlagerung,
     k.farbe,
@@ -182,13 +182,13 @@ function kundeAendernDialog(k: Kunde): void {
   aenderKundeId = k.id;
 }
 
-function anwenderAendernDialog(k: Kunde, a: Kunde['anwender'][number]): void {
+function anwenderAendernDialog(k: KundeAnsicht, a: AnwenderAnsicht): void {
   void anwenderDialog(ueberlagerung, k, { name: a.name, kuerzel: a.kuerzel, startAdresse: a.startAdressen[0] ?? '' }).then((r) => {
     if (r) senden({ art: 'anwenderAendern', anwenderId: a.id, name: r.name, kuerzel: r.kuerzel, startAdresse: r.startAdresse ?? '' });
   });
 }
 
-function kundenZeile(s: OberflaechenStand, k: Kunde, aktiv: Kunde | null, tab: { anwenderId: string | 'wegwerf' } | null): HTMLElement {
+function kundenZeile(s: OberflaechenStand, k: KundeAnsicht, aktiv: KundeAnsicht | null, tab: { anwenderId: string | 'wegwerf' } | null): HTMLElement {
   const zeile = el('div', `crow${k.id === aktiv?.id ? ' on' : ''}${k.ruhend ? ' rest' : ''}`, undefined, [
     el('span', 'sw'),
     el('span', 'cn', k.name),
@@ -242,7 +242,7 @@ function kundenZeile(s: OberflaechenStand, k: Kunde, aktiv: Kunde | null, tab: {
   return el('div', '', undefined, [zeile, liste]);
 }
 
-function kachel(k: Kunde, aktiv: Kunde | null): HTMLElement {
+function kachel(k: KundeAnsicht, aktiv: KundeAnsicht | null): HTMLElement {
   const b = el('button', `ctile${k.id === aktiv?.id ? ' on' : ''}${k.ruhend ? ' rest' : ''}`, k.kuerzel);
   b.type = 'button';
   const name = `${k.name}${k.ruhend ? ' (ruht)' : ''}`;
