@@ -8,4 +8,5 @@ node_modules/
 dist/
 out/
 test-results/
-Zertifikat/.worktrees/
+Zertifikat/
+.worktrees/
