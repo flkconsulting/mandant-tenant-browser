@@ -1,7 +1,7 @@
 # Anmeldedaten je Anwender – Konzept
 
-Stand: 10.12.2026 · Status: **Entwurf, zur Prüfung**
-Ticket: T-1 · Entscheidungen: D-11 (Q-10: B), D-12 (Q-11: A)
+Stand: 10.12.2026 · Status: **Zur Freigabe** (Umsetzer-Prüfung eingearbeitet)
+Ticket: T-1 · Entscheidungen: D-11 (Q-10: B), D-12 (Q-11: A), D-13 (Q-12: A), D-14 (Q-13: A)
 Grundlage: Gespräch mit Frank vom 10.12.2026. Festlegungen, die nicht von Frank stammen, sind als **Annahme (Claude)** markiert.
 
 ## 1. Zweck und Warum
@@ -106,10 +106,10 @@ anmeldedaten?: Anmeldedaten; // fehlt = nichts hinterlegt
 2. **Oberflächen-Stand:** `stand()` entfernt `anmeldedaten` aus jedem Anwender und liefert stattdessen nur, ob etwas hinterlegt ist und wie viele Seiten (z. B. `anmeldung: { name: boolean; passwort: boolean; seiten: number }`). Ein Test stellt sicher, dass kein Passwort im Stand steht.
 3. **Dialog:** Beim Öffnen von „Ändern“ fragt die Oberfläche die Anmeldedaten genau dieses Anwenders einmal gezielt ab (neue Anfrage mit Antwort; `ipcMain.handle` gibt es in `src/main/ipc.ts:137` schon, nötig sind Erweiterungen in Preload und `src/shared/api.ts`). Die Werte leben nur im offenen Dialog und werden beim Schließen verworfen; das Auge schaltet nur die Anzeige um, ohne neue Abfrage. **Annahme (Claude).** Gespeichert wird über einen neuen Befehl, der die Anmeldedaten vollständig ersetzt; er wird nur gesendet, wenn der Reiter Anmeldedaten geändert wurde. Schlug die Abfrage fehl, ist der Reiter gesperrt und es wird nichts gesendet, damit nichts unbemerkt gelöscht wird. **Annahme (Claude).** Beide nehmen nur Anfragen von der eigenen Oberfläche an (wie `ipc.ts` heute). Befehle mit Anmeldedaten werden nie geloggt, auch nicht im Fehlerfall.
 4. **Einsetzen** (D-12):
-   1. Hauptprozess bestimmt den aktiven Tab; gehört er nicht zu diesem Anwender oder ist er ein Wegwerf-Tab: abbrechen.
+   1. Ziel bestimmen (D-13): War zuletzt ein Pop-up-Fenster benutzt, das zu einem Tab dieses Anwenders gehört (`popupTab` in `src/main/tabs.ts`), ist es das Ziel; sonst der aktive Tab. Gehört das Ziel nicht zu diesem Anwender oder ist es ein Wegwerf-Tab bzw. dessen Pop-up: abbrechen.
    2. Er bestimmt den fokussierten Rahmen (`webContents.focusedFrame`) und fragt im Tab-Preload dieses Rahmens nach dem fokussierten Feld (Nachricht an genau diesen Rahmen; die Antwort zählt nur, wenn sie aus demselben Rahmen kommt und eine einmalige Kennung der Anfrage trägt). Der Tab-Preload bekommt dafür einen Empfänger, der der Seite nicht zugänglich ist; die Abweisung anderer Tab-Nachrichten in `ipc.ts` bleibt. **Annahme (Claude):** kein eigener D-Eintrag, weil D-12 die Prüfung in der abgeschirmten Umgebung bereits festlegt und kein Datenaustausch zwischen Anwendern entsteht. Der Preload prüft in seiner abgeschirmten Welt `document.activeElement` (auch in offenen Shadow-Roots) und antwortet nur mit Feldart (`password`, `text`, `email`, sonstiges oder keins) und dem Host des Rahmens. Kein Wert geht dabei an den Preload.
    3. Regel nach D-12: Passwort nur bei `password`; Anmeldename nur bei `text` oder `email`; sonst Meldung, nichts eingesetzt. Meldung beim Passwort: „Passwort nur in ein Passwortfeld. Ist das Passwort auf der Seite sichtbar geschaltet, dort zuerst verbergen.“ **Annahme (Claude).**
-   4. Passwort-Wahl nach dem Host des Rahmens (nicht des Tabs): Seiten-Passwort mit genau diesem Host, sonst Standard-Passwort. **Annahme (Claude):** genaue Übereinstimmung, keine Subdomänen.
+   4. Passwort-Wahl nach dem Host des Rahmens (nicht des Tabs): Seiten-Passwort mit genau diesem Host, sonst Standard-Passwort. Genaue Übereinstimmung, kein www, keine Subdomänen (D-14).
    5. Einsetzen mit `webContents.insertText` in den Tab; vorher stellt der Hauptprozess sicher, dass derselbe Rahmen noch fokussiert ist. Der Tab darf dafür fokussiert werden (`webContents.focus()`); der Aufklapper bleibt trotzdem offen, bis Frank in der Seitenleiste daneben klickt. **Annahme (Claude).** Erste Aufgabe des Plans ist eine kurze Probe dazu; klappt das Einsetzen so nicht, wird der Aufklapper ein natives Menü (siehe 6).
 5. **Export und Import:** Anmeldedaten werden nie exportiert; der Import legt keine an. Ein Test prüft den Export.
 6. **Fehlerindex, Logs, Tests:** keine echten Passwörter; Testdaten sind erfunden.
@@ -122,7 +122,7 @@ anmeldedaten?: Anmeldedaten; // fehlt = nichts hinterlegt
 ## 9. Tests
 
 - **Unit:** Modellfunktionen (Setzen, Grenzen, Host-Normalisierung, Eindeutigkeit), Passwort-Wahl nach Host, `stand()` ohne Passwörter, Export ohne Anmeldedaten, Laden alter Zustände, Validierung in `istZustand`.
-- **E2E** (lokale Testseiten, keine echten Seiten): Passwort ins Passwortfeld; Ablehnung im Textfeld; Anmeldename nicht ins Passwortfeld; Seiten-Passwort für passenden Host; Rahmen von anderer Adresse bekommt das Passwort seines eigenen Hosts bzw. das Standard-Passwort; anderer Anwender und Wegwerf-Tab setzen nichts ein; Dialog mit Reitern und Auge; nach Neustart noch da.
+- **E2E** (lokale Testseiten, keine echten Seiten): Passwort ins Passwortfeld; Ablehnung im Textfeld; Anmeldename nicht ins Passwortfeld; Seiten-Passwort für passenden Host; Rahmen von anderer Adresse bekommt das Passwort seines eigenen Hosts bzw. das Standard-Passwort; anderer Anwender und Wegwerf-Tab setzen nichts ein; Pop-up eines Tabs dieses Anwenders bekommt den Text, Pop-up eines anderen Anwenders nicht (D-13); `www.`-Variante bekommt das Standard-Passwort (D-14); Dialog mit Reitern und Auge; nach Neustart noch da.
 
 ## 10. Doku
 
