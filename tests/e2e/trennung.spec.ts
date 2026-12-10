@@ -58,10 +58,13 @@ test('Trennung der Anwender, Pop-up, Neustart, User-Agent, WebAuthn', async () =
     expect(ua.toLowerCase()).not.toContain('mandant-tenant-browser');
     expect(ua).toContain('Chrome/');
 
-    // WebAuthn wird sofort abgelehnt.
+    // WebAuthn wird außer unter Windows sofort abgelehnt (D-1). Unter Windows öffnet die Anfrage den
+    // Windows-Dialog (D-20); das prüft Frank lokal, die Umschreibung der Anfrage der Unit-Test webauthn.
     const webauthn =
       "Promise.race([navigator.credentials.get({publicKey:{challenge:new Uint8Array(32)}}).catch(e=>e.name), new Promise(r=>setTimeout(()=>r('Zeit'),1000))])";
-    expect(await h.auswerten(t4, webauthn)).toBe('NotAllowedError');
+    const mitWebauthn = process.platform !== 'win32';
+    if (mitWebauthn) expect(await h.auswerten(t4, webauthn)).toBe('NotAllowedError');
+    expect(await h.auswerten(t4, 'PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()')).toBe(false);
 
     // Berechtigungen: Benachrichtigungen und Standort werden abgelehnt.
     expect(await h.auswerten(t4, 'Notification.requestPermission()')).toBe('denied');
@@ -78,7 +81,7 @@ test('Trennung der Anwender, Pop-up, Neustart, User-Agent, WebAuthn', async () =
     expect(await h.popupAuswerten(0, 'window.opener !== null')).toBe(true);
     // Titel trägt Kunde und Anwender-Kürzel (Testsaat: Kunde „Testkunde Eins“, Anwender „A1“).
     expect(await h.popupTitel(0)).toMatch(/^Testkunde Eins · A1/);
-    expect(await h.popupAuswerten(0, webauthn)).toBe('NotAllowedError');
+    if (mitWebauthn) expect(await h.popupAuswerten(0, webauthn)).toBe('NotAllowedError');
 
     // Neustart mit demselben Datenordner: Cookie bleibt.
     await app.close();

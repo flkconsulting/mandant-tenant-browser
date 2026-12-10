@@ -1,27 +1,10 @@
-// WebAuthn-Ablehn-Preload (F-1): nur dieser Aufruf, sonst nichts; keine Brücke für Webseiten.
+// Tab-Preload: WebAuthn-Regeln (F-1, D-20) und Feldart; keine Brücke für Webseiten.
 import { contextBridge, ipcRenderer } from 'electron';
+import { webauthnRegelnSetzen } from '../shared/webauthn';
 import { feldArtVon, KANAL_FELD_ANTWORT, KANAL_FELD_FRAGE, type FeldAntwort, type FeldKnoten } from '../shared/feldart';
 
-contextBridge.executeInMainWorld({
-  func: () => {
-    const ablehnen = () => Promise.reject(new DOMException('Nicht erlaubt', 'NotAllowedError'));
-    const falsch = () => Promise.resolve(false);
-    const setze = (ziel: object | undefined, name: string, wert: () => Promise<unknown>) => {
-      if (!ziel) return;
-      try {
-        Object.defineProperty(ziel, name, { value: wert, configurable: true, writable: true });
-      } catch {
-        // Eigenschaft nicht überschreibbar: ignorieren.
-      }
-    };
-    const container = (window as unknown as { CredentialsContainer?: { prototype: object } }).CredentialsContainer;
-    setze(container?.prototype, 'get', ablehnen);
-    setze(container?.prototype, 'create', ablehnen);
-    const pkc = (window as unknown as { PublicKeyCredential?: object }).PublicKeyCredential;
-    setze(pkc, 'isUserVerifyingPlatformAuthenticatorAvailable', falsch);
-    setze(pkc, 'isConditionalMediationAvailable', falsch);
-  },
-});
+// Passkey nur unter Windows, und dort nur Handy und USB-Schlüssel (D-20); sonst ablehnen (D-1).
+contextBridge.executeInMainWorld({ func: webauthnRegelnSetzen, args: [process.platform === 'win32'] });
 
 // Feldart für das Einsetzen von Anmeldedaten: jeder Frame antwortet für sein eigenes Dokument.
 // Die Antwort enthält nur id und Art, nie einen Feldwert oder Host; nichts wird der Seite exponiert.

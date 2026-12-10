@@ -192,7 +192,7 @@ Weitere eigene Kürzel (z. B. für Tabwechsel) gibt es nicht.
 
 ## 13. Bekannte Grenzen
 
-- **Passkey, Touch ID, Windows Hello (D-1):** Der MTB lehnt WebAuthn sofort ab, damit die Seite nicht hängt. Microsoft weicht dann auf den Authenticator oder Kennwort mit MFA aus. Tenants, die ausschließlich Passkey/FIDO2 zulassen, sind nicht bedienbar.
+- **Passkey (D-1, D-20):** Unter Windows geht die Anmeldung mit Passkey über den Windows-Dialog, und zwar mit dem Handy (QR-Code) oder einem USB-Sicherheitsschlüssel (FIDO2, mit PIN); auch ein neuer Passkey lässt sich so anlegen. Windows Hello bietet der MTB nicht an, weil der Passkey sonst in Windows statt beim Anwender läge und in allen Kundenbereichen auswählbar wäre. Am Mac lehnt der MTB Passkey, Touch ID und Sicherheitsschlüssel sofort ab, damit die Seite nicht hängt (F-8); Microsoft weicht dann auf den Authenticator oder Kennwort mit MFA aus. Tenants, die ausschließlich Passkey/FIDO2 zulassen, sind am Mac nicht bedienbar.
 - **Keine Erweiterungen (D-2):** Erweiterungen sind in der ersten Fassung nicht vorgesehen.
 - **Bedingter Zugriff:** Kunden, die ein konformes Gerät oder einen bekannten Browser verlangen, lehnen den MTB womöglich ab. Gerätebasiertes SSO ist bewusst aus.
 - **Kein Sync, keine Verteilung:** Die Kundenliste wandert nur per Export/Import (Abschnitt 9).
