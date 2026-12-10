@@ -29,5 +29,6 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] Lokal (Frank): App-Icon (D-17, Kleinfassung PR #7) und Windows-Paket `npm run paket:win` mit der .ico – erledigt 10.12. (Frank: „Windows-Paket gebaut, Icon passt“)
 - [x] Lokal (Frank): T-1 Prüfschritt – auf dem Mac und unter Windows an einer echten Anmeldeseite eines Test-Tenants Anmeldename und Passwort einsetzen (Passwortfeld, sichtbar geschaltetes Feld, Passwort-Wahl nach Host, Pop-up-Anmeldung); am Mac zusätzlich: Pop-up im Fokus, in die Seitenleiste klicken, Einsetzen muss im Pop-up landen (D-13); Aufklapper am echten Fenster ansehen – erledigt 10.12. (Frank: „alle Tests abgeschlossen“)
 - [x] Lokal (Frank): D-20 Prüfschritt unter Windows mit `npm start` auf Zweig feature/passkey-windows (5ea44e2) – Passkey per Handy und USB-Schlüssel – erledigt 10.12. (Frank: „Alle Teste sind auf dem Windows Rechner erfolgreich gewesen“)
-- [x] D-20: Windows Hello geprüft – erscheint und funktioniert (F-10), Entscheidung offen: Q-19
+- [x] D-20: Windows Hello geprüft – erscheint und funktioniert (F-10), entschieden: D-21 (zulassen)
 - [ ] Frank: Zweige feature/passkey-windows und feature/planung-t2-rollen-spiegel pushen, dann PRs
+- [ ] D-21: Hinweis zu Windows Hello in `docs/bedienung.md` (Zweig feature/passkey-windows)
