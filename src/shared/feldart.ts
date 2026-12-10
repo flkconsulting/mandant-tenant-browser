@@ -31,7 +31,10 @@ export function feldArtVon(aktiv: FeldKnoten | null): FeldArt {
     if (!innen) return 'sonstiges';
     knoten = innen;
   }
-  if (knoten.tagName.toUpperCase() !== 'INPUT') return 'sonstiges';
+  const tag = knoten.tagName.toUpperCase();
+  // Ohne fokussiertes Feld ist `body` (oder `html`) aktiv.
+  if (tag === 'BODY' || tag === 'HTML') return 'keins';
+  if (tag !== 'INPUT') return 'sonstiges';
   if (knoten.readOnly || knoten.disabled) return 'sonstiges';
   const typ = (knoten.type ?? '').toLowerCase();
   return typ === 'password' || typ === 'text' || typ === 'email' ? typ : 'sonstiges';

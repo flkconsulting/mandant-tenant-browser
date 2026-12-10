@@ -16,7 +16,7 @@ const ipc = vi.hoisted(() => {
 });
 vi.mock('electron', () => ({ ipcMain: { on: ipc.on, removeListener: ipc.removeListener } }));
 
-import { einsetzenEntscheiden, feldAbfragen, hostVon, zielzeile } from '../../src/main/einsetzen';
+import { einsetzenEntscheiden, feldAbfragen, hostVon, rahmenEigenerProzess, zielzeile } from '../../src/main/einsetzen';
 
 const daten: Anmeldedaten = {
   anmeldename: 'frank.beispiel',
@@ -142,5 +142,16 @@ describe('feldAbfragen', () => {
     const vorher = ipc.anzahl();
     await expect(feldAbfragen(f as never, 20)).resolves.toBeNull();
     expect(ipc.anzahl()).toBe(vorher);
+  });
+});
+
+describe('rahmenEigenerProzess', () => {
+  const haupt = { processId: 10 };
+  it('Hauptrahmen und gleicher Prozess: erlaubt', () => {
+    expect(rahmenEigenerProzess(haupt as never, haupt as never)).toBe(false);
+    expect(rahmenEigenerProzess({ processId: 10 } as never, haupt as never)).toBe(false);
+  });
+  it('anderer Prozess: nicht erlaubt', () => {
+    expect(rahmenEigenerProzess({ processId: 11 } as never, haupt as never)).toBe(true);
   });
 });

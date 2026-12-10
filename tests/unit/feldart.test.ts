@@ -17,7 +17,8 @@ describe('feldArtVon', () => {
     expect(feldArtVon({ tagName: 'TEXTAREA' })).toBe('sonstiges');
     expect(feldArtVon({ tagName: 'DIV', isContentEditable: true })).toBe('sonstiges');
     expect(feldArtVon({ tagName: 'IFRAME' })).toBe('sonstiges');
-    expect(feldArtVon({ tagName: 'BODY' })).toBe('sonstiges');
+    expect(feldArtVon({ tagName: 'BODY' })).toBe('keins');
+    expect(feldArtVon({ tagName: 'html' })).toBe('keins');
   });
   it('readonly und disabled sind sonstiges', () => {
     expect(feldArtVon(eingabe('password', { readOnly: true }))).toBe('sonstiges');

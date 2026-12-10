@@ -82,3 +82,10 @@ export function feldAbfragen(frame: WebFrameMain, wartezeitMs = 1000): Promise<F
     }
   });
 }
+
+export const MELDUNG_EIGENER_PROZESS = 'In diesem eingebetteten Bereich nicht möglich.';
+
+/** `insertText` erreicht Rahmen in einem anderen Prozess als dem Hauptrahmen nicht (F-7): dort nichts einsetzen. */
+export function rahmenEigenerProzess(frame: WebFrameMain, hauptrahmen: WebFrameMain): boolean {
+  return frame !== hauptrahmen && frame.processId !== hauptrahmen.processId;
+}

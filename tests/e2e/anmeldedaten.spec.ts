@@ -93,9 +93,8 @@ test('Passwort: nur ins Passwortfeld, Standard und Seiten-Passwort', async () =>
       expect(await einsetzen(l, K1_A1, 'passwort')).toBe(verbergen);
       expect(await wert(l, tab, '', id)).toBe('');
     }
-    // Ohne Fokus ist `body` aktiv (Feldart `sonstiges`): nichts wird eingesetzt, die Meldung bleibt wörtlich.
     await aktivBlur(l, tab);
-    expect(await einsetzen(l, K1_A1, 'passwort')).toBe(verbergen);
+    expect(await einsetzen(l, K1_A1, 'passwort')).toBe('Kein Feld ausgewählt.');
     expect(await wert(l, tab, '', 'pw')).toBe('');
   });
 });
@@ -144,12 +143,17 @@ test('Rahmen: Host des fokussierten Rahmens zählt, kein www (D-14)', async () =
     expect(await einsetzen(l, K1_A1, 'passwort')).toBe('Passwort eingesetzt (Seiten-Passwort für localhost).');
     expect(await wert(l, tab, `//localhost:${l.port}/anmeldung`, 'pw')).toBe(SEITE);
 
-    // Ehrliche Variante (Bericht, Bedenken): `webContents.insertText` scheitert in diesem Aufbau, sobald der
-    // fokussierte Rahmen in einem eigenen Prozess liegt (www.localhost); danach ist der Tab nicht mehr lesbar
-    // (Rahmen verworfen). Der Weg zum Standard-Passwort (D-14) ist in den Unit-Tests belegt; hier gilt nur:
-    // es wird gemeldet, dass das Einsetzen fehlschlug, und kein Wert steht in der Meldung (prüft `einsetzen`).
+    // Rahmen mit eigenem Prozess (www.localhost): nichts eingesetzt, eigene Meldung, der Tab bleibt benutzbar.
     await fokus(l, tab, `//www.localhost:${l.port}/anmeldung`, 'pw');
-    expect(await einsetzen(l, K1_A1, 'passwort')).toBe('Einsetzen fehlgeschlagen.');
+    expect(await einsetzen(l, K1_A1, 'passwort')).toBe('In diesem eingebetteten Bereich nicht möglich.');
+    const zeile = await l.fenster.evaluate((id) => (window as unknown as { kb: { anmeldungZiel(i: string): Promise<string> } }).kb.anmeldungZiel(id), K1_A1);
+    expect(zeile).toBe('In diesem eingebetteten Bereich nicht möglich.');
+    expect(await wert(l, tab, `//www.localhost:${l.port}/anmeldung`, 'pw')).toBe('');
+    // Danach funktioniert der Tab weiter: ins Feld des localhost-Rahmens (gleicher Prozess) einsetzen.
+    await leeren(l, tab, `//localhost:${l.port}/anmeldung`);
+    await fokus(l, tab, `//localhost:${l.port}/anmeldung`, 'pw');
+    expect(await einsetzen(l, K1_A1, 'passwort')).toBe('Passwort eingesetzt (Seiten-Passwort für localhost).');
+    expect(await wert(l, tab, `//localhost:${l.port}/anmeldung`, 'pw')).toBe(SEITE);
   });
 });
 

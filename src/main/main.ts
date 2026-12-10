@@ -7,7 +7,7 @@ import type { Anmeldedaten, AppZustand, Id } from '../shared/model';
 import { kundenAnsicht } from './ansicht';
 import { ipcAnfragenRegistrieren, ipcRegistrieren } from './ipc';
 import { anmeldedatenBereinigen, anmeldedatenSetzen } from './anmeldedaten';
-import { einsetzenEntscheiden, feldAbfragen, hostVon, zielzeile } from './einsetzen';
+import { einsetzenEntscheiden, feldAbfragen, hostVon, MELDUNG_EIGENER_PROZESS, rahmenEigenerProzess, zielzeile } from './einsetzen';
 import type { FeldArt } from '../shared/feldart';
 import { menueVorlage } from './favoritenmenue';
 import {
@@ -392,6 +392,7 @@ async function einsetzLage(anwenderId: Id): Promise<EinsetzLage> {
   ziel.wc.focus();
   const frame = ziel.wc.focusedFrame;
   if (!frame || frame.isDestroyed()) return { ok: false, meldung: 'Kein Feld ausgewählt.' };
+  if (rahmenEigenerProzess(frame, ziel.wc.mainFrame)) return { ok: false, meldung: MELDUNG_EIGENER_PROZESS };
   const art = await feldAbfragen(frame);
   if (art === null) return { ok: false, meldung: 'Kein Feld ausgewählt.' };
   return { ok: true, wc: ziel.wc, frame, art, host: hostVon(frame), daten: anwender.anmeldedaten };
