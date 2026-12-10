@@ -1,4 +1,4 @@
-import { hostNormalisieren, MAX_ANMELDENAME, MAX_PASSWORT, MAX_SEITEN } from '../shared/anmeldedaten';
+import { hostNormalisieren, MAX_ANMELDENAME, MAX_HOST, MAX_PASSWORT, MAX_SEITEN } from '../shared/anmeldedaten';
 import { kuerzelVorschlag } from '../shared/kuerzel';
 import type { Anmeldedaten } from '../shared/model';
 
@@ -39,7 +39,7 @@ function zeigen<T>(id: string, farbe: string, ueber: Ueber, vorbereiten: (f: HTM
     };
     d.onclose = ende;
     d.showModal();
-    (f.querySelector('input') as HTMLInputElement | null)?.focus();
+    ((f.querySelector('[data-panel]:not([hidden]) input') ?? f.querySelector('input')) as HTMLInputElement | null)?.focus();
   });
 }
 
@@ -133,6 +133,9 @@ export function kundeDialog(
   });
 }
 
+let reiterBeiUngueltig: (() => void) | null = null;
+let ungueltigRegistriert = false;
+
 export type Reiter = 'anwender' | 'anmeldedaten';
 
 export interface AnwenderErgebnis {
@@ -165,6 +168,10 @@ export function anwenderDialog(
 ): Promise<AnwenderErgebnis | null> {
   return zeigen<AnwenderErgebnis>('dlg-anwender', kunde.farbe, ueber, (f) => {
     f.reset();
+    if (!ungueltigRegistriert) {
+      ungueltigRegistriert = true;
+      f.addEventListener('invalid', () => reiterBeiUngueltig?.(), true);
+    }
     const knoepfe = Array.from(f.querySelectorAll<HTMLButtonElement>('[data-reiter]'));
     const flaechen = Array.from(f.querySelectorAll<HTMLElement>('[data-panel]'));
     const reiterWaehlen = (r: Reiter): void => {
@@ -173,6 +180,8 @@ export function anwenderDialog(
     };
     for (const k of knoepfe) k.onclick = () => reiterWaehlen(k.dataset.reiter as Reiter);
     reiterWaehlen(startReiter);
+    // Pflichtfeld im verborgenen Reiter: dorthin wechseln, sonst bliebe „Speichern“ wirkungslos.
+    reiterBeiUngueltig = () => reiterWaehlen('anwender');
 
     const gesperrt = anmeldedaten === 'fehler';
     const name = eingabe(f, 'anmeldename');
@@ -215,6 +224,7 @@ export function anwenderDialog(
       h.name = 'host';
       h.autocomplete = 'off';
       h.placeholder = 'portal.example.test';
+      h.maxLength = MAX_HOST;
       h.value = host;
       const p = document.createElement('input');
       p.name = 'seitenpasswort';
@@ -285,7 +295,7 @@ export function anwenderDialog(
         let ungueltig: HTMLInputElement | null = null;
         for (const z of Array.from(zeilen.children)) {
           const h = z.children[0] as HTMLInputElement;
-          const host = hostNormalisieren(h.value);
+          const host = h.value.length > MAX_HOST ? null : hostNormalisieren(h.value);
           if (host === null || gesehen.has(host)) {
             h.setAttribute('aria-invalid', 'true');
             ungueltig ??= h;

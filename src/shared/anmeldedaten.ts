@@ -1,6 +1,7 @@
 export const MAX_ANMELDENAME = 200;
 export const MAX_PASSWORT = 500;
 export const MAX_SEITEN = 50;
+export const MAX_HOST = 2048;
 
 /** Genauer Host (klein, ohne Schema/Pfad/Port, IDN als Punycode); `null` bei ungültiger Eingabe oder Benutzer-/Passwortteil. */
 export function hostNormalisieren(eingabe: unknown): string | null {

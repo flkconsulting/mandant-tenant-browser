@@ -1,6 +1,6 @@
 import { ipcMain, type WebContents } from 'electron';
 import { MAX_URL } from '../shared/adresse';
-import { MAX_ANMELDENAME, MAX_PASSWORT, MAX_SEITEN } from '../shared/anmeldedaten';
+import { MAX_ANMELDENAME, MAX_HOST, MAX_PASSWORT, MAX_SEITEN } from '../shared/anmeldedaten';
 import { KANAL_ANMELDEDATEN, KANAL_ANMELDUNG_ZIEL, KANAL_BEFEHL, type Befehl, type MenueZiel } from '../shared/api';
 import type { Anmeldedaten } from '../shared/model';
 import { MAX_ORDNERNAME, MAX_TITEL } from './model';
@@ -40,7 +40,7 @@ function anmeldedatenPruefen(roh: unknown): Anmeldedaten | null {
   for (const s of o.seiten) {
     if (typeof s !== 'object' || s === null) return null;
     const e = s as Record<string, unknown>;
-    if (!istText(e.host, 2048, true) || !istText(e.passwort, MAX_PASSWORT, true)) return null;
+    if (!istText(e.host, MAX_HOST, true) || !istText(e.passwort, MAX_PASSWORT, true)) return null;
     seiten.push({ host: e.host, passwort: e.passwort });
   }
   return { anmeldename: o.anmeldename, passwort: o.passwort, seiten };
