@@ -2,6 +2,8 @@
 
 Datei: `anmeldedaten.html`, Varianten über `#A`, `#B`, `#C` (Umschalter oben). Alle Daten (Kunden, Anwender, Seiten, Passwörter) sind erfunden. Gemeinsame Vorgabe: Entscheidung D-11 in `planning/DECISIONS.md`.
 
+**Gewählt: C** (Frank 10.12.2026: „C“; Konzept freigegeben am 10.12.2026). Die Kunden-Karten mit Kopfzeile gehören nicht zu T-1.
+
 ## Gemeinsames Verhalten (in allen Varianten klickbar)
 - Fenster mit Seitenleiste (2 Kunden, 2-3 Anwender) und einem Tab mit fiktiver Anmeldeseite; Feld anklicken, dann „Anmeldename einsetzen“ oder „Passwort einsetzen“.
 - Einsetzen nur auf Klick, nur ins fokussierte Feld, nur für den Anwender des aktiven Tabs. Der Passwort-Knopf nimmt das Seiten-Passwort passend zum Host des Tabs, sonst das Standard-Passwort; die Rückmeldung nennt die Quelle.

@@ -1,6 +1,6 @@
 # Anmeldedaten je Anwender – Konzept
 
-Stand: 10.12.2026 · Status: **Zur Freigabe** (Umsetzer-Prüfung eingearbeitet)
+Stand: 10.12.2026 · Status: **Freigegeben** (Frank 10.12.2026: „freigegeben, bitte Plan schreiben“)
 Ticket: T-1 · Entscheidungen: D-11 (Q-10: B), D-12 (Q-11: A), D-13 (Q-12: A), D-14 (Q-13: A)
 Grundlage: Gespräch mit Frank vom 10.12.2026. Festlegungen, die nicht von Frank stammen, sind als **Annahme (Claude)** markiert.
 
@@ -134,4 +134,4 @@ anmeldedaten?: Anmeldedaten; // fehlt = nichts hinterlegt
 - Aufbau des Anfrage-Kanals und der Preload-Nachricht (Namen, Typen).
 - Gestaltung im Detail nach dem freigegebenen Entwurf.
 
-Approved draft: (nach Freigabe eintragen) `docs/superpowers/specs/2026-12-10-mtb-anmeldedaten-entwuerfe/anmeldedaten.html#C`
+Approved draft: `docs/superpowers/specs/2026-12-10-mtb-anmeldedaten-entwuerfe/anmeldedaten.html#C`
