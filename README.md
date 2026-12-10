@@ -34,7 +34,7 @@ Hast du eine Sicherheitslücke gefunden? Dann melde sie bitte nicht als öffentl
 
 ## Bekannte Grenzen
 
-- Passkey, Touch ID und Windows Hello (WebAuthn) werden abgelehnt. Tenants, die ausschließlich Passkey oder FIDO2 erlauben, sind nicht bedienbar.
+- Passkey: Unter Windows mit Handy (QR-Code) oder USB-Sicherheitsschlüssel möglich; bei der Anmeldung kann Windows zusätzlich Windows Hello anbieten. Am Mac werden Passkey, Touch ID und Sicherheitsschlüssel abgelehnt; Tenants, die dort ausschließlich Passkey oder FIDO2 erlauben, sind nicht bedienbar.
 - Es gibt keine Browser-Erweiterungen.
 - Tenants mit Conditional Access, die ein konformes Gerät verlangen, lehnen den MTB womöglich ab.
 - Sicherheitsupdates für Chromium kommen nur mit einer neuen Fassung des MTB.
