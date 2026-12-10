@@ -31,7 +31,7 @@ Steps that cannot run on the server (for example building a VS Code extension) a
 | Anmelde-Probe | local | siehe Plan Task 0 | Result in `planning/FINDINGS.md` (F-1) |
 | Mac-Paket signieren | local | `KB_MAC_IDENTITY=<name> npm run paket:mac` (see `docs/installation.md`) | signed Mac package in `out/` |
 | Windows-Paket | local | `npm run paket:win` | Windows NSIS installer in `out/` |
-| Passkey-Probe | local | `npm run probe:passkey` (Mac, D-19; own data folder, never for packages, `paket.mjs` refuses) | Result in `planning/FINDINGS.md` |
+| Passkey-Probe | local | `npm run probe:passkey` (Mac and Windows, D-19; runs from source with own data folder `MTB-Passkey-Probe`, never for packages, `paket.mjs` refuses) | Result in `planning/FINDINGS.md` |
 | Fuses-Test | local | `npm run paket:mac -- --dir`, then `KB_PAKET_TEST=1 npx vitest run fuses` | Fuses verified in the package |
 
 ## Conventions
