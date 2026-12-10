@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<rect x="100" y="100" width="824" height="824" rx="185" fill="#2b4a7a"/>
+<path d="M170 400V300a40 40 0 0 1 40-40h130a40 40 0 0 1 40 40v100z" fill="#ffb020"/>
+<path d="M410 400V300a40 40 0 0 1 40-40h130a40 40 0 0 1 40 40v100z" fill="#7fb8e6"/>
+<path d="M650 400V300a40 40 0 0 1 40-40h130a40 40 0 0 1 40 40v100z" fill="#4fa3a0"/>
+<rect x="170" y="430" width="684" height="420" rx="48" fill="#f3f4f6"/>
+<text x="512" y="745" text-anchor="middle" font-family="Helvetica Neue, Helvetica, Arial, system-ui, sans-serif" font-weight="800" font-size="260" letter-spacing="-6" fill="#1f2328">MTB</text>
+</svg>

@@ -17,6 +17,8 @@ Nur `dist/` und `package.json` (als `app.asar`). Kein Quellcode, keine Tests, ke
 
 Fuses prüfen (ohne Signatur, nur Verzeichnispaket): `npm run paket:mac -- --dir`, dann `KB_PAKET_TEST=1 npx vitest run fuses`.
 
+App-Icon (D-17): Quellen sind `build/icon.svg` (ab 64 px) und `build/icon-klein.svg` (16 bis 32 px). Nach einer Änderung auf dem Mac `npm run icon` ausführen; das erzeugt `build/icon.icns`, `build/icon.ico` und `build/icon.png`, die eingecheckt werden. Die Pakete selbst nutzen nur diese erzeugten Dateien, der Windows-Rechner braucht das Skript also nicht.
+
 ## Windows
 
 Auf dem Windows-Rechner: `npm ci`, `npm run paket:win`. Ergebnis: `out/Mandant-Tenant-Browser Setup <version>.exe` (NSIS, unsigniert). Beim ersten Start SmartScreen bestätigen („Weitere Informationen“ → „Trotzdem ausführen“).
