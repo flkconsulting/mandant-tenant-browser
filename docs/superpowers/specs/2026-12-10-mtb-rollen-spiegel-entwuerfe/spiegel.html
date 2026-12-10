@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTB: Entwürfe Rollen-Spiegel (T-2)</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2328;background:#14161a;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible,a:focus-visible{outline:2px solid #ffb020;outline-offset:1px}
+#sw{height:44px;display:flex;align-items:center;gap:6px;padding:0 12px;background:#14161a;color:#c9ced6;font-size:12px}
+#sw .t{margin-right:8px;color:#8b93a0}
+#sw a{color:#c9ced6;text-decoration:none;padding:5px 11px;border-radius:5px}
+#sw a.on{background:#e8eaee;color:#14161a;font-weight:600}
+#sw .n{margin-left:auto;color:#8b93a0;display:flex;gap:10px;align-items:center}
+#sw .n button{color:#c9ced6;border:1px solid #444b57;border-radius:5px;padding:4px 10px}
+#app{height:calc(100vh - 44px)}
+
+/* Fenster (Hausstil aus styles.css) */
+.win{--c:#1b64d1;height:100%;display:grid;grid-template-columns:240px 1fr;position:relative;background:#fff;overflow:hidden}
+.side{background:#f3f4f6;border-right:1px solid #dcdfe4;overflow:auto;padding:12px 8px}
+.side h4{font-size:12px;font-weight:600;color:#667;padding:2px 8px 6px}
+.crow{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 6px;border-radius:6px;margin-top:6px}
+.crow.on{background:#fff;box-shadow:0 0 0 1px #d3d7de}
+.sw1{width:5px;align-self:stretch;min-height:18px;border-radius:3px;background:var(--cc)}
+.cn{flex:1;font-weight:600}
+.ulist{margin-left:14px;border-left:2px solid color-mix(in srgb,var(--cc) 40%,#fff);padding-left:6px}
+.urow{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:5px}
+.urow.on{background:color-mix(in srgb,var(--cc) 14%,#fff);font-weight:600}
+.ab{display:inline-grid;place-items:center;min-width:26px;height:18px;padding:0 3px;border-radius:4px;background:var(--uc,var(--c));color:#fff;font-size:10px;font-weight:700;flex:none}
+.un{flex:1}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0;border-top:3px solid var(--c)}
+.tabbar{display:flex;align-items:flex-end;gap:2px;padding:6px 8px 0;background:#dfe2e7}
+.tab{display:flex;align-items:center;gap:7px;height:34px;padding:0 6px 0 8px;border-radius:8px 8px 0 0;cursor:pointer;color:#3b424d;border-top:3px solid var(--c);max-width:300px}
+.tab:hover{background:#eceef1}
+.tab.on{background:#fff;color:#111}
+.tab .tt{white-space:nowrap}
+.tab .x{width:18px;height:18px;border-radius:9px;font-size:14px;line-height:1}
+.tab .x:hover{background:#cfd3da}
+.tab.sp{background:var(--c);color:#fff;border-top-color:var(--c)}
+.tab.sp.on{background:#fff;color:#111}
+.tab.sp:not(.on) .ab{box-shadow:0 0 0 1.5px #fff}
+.tab .chips{display:flex;gap:2px}
+.toolbar{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#fff;border-bottom:1px solid #dcdfe4;position:relative}
+.nav{display:flex;gap:2px;color:#8a919c}
+.nav span{width:24px;text-align:center}
+.omni{flex:1;display:flex;align-items:center;gap:8px;height:32px;padding:0 6px;border-radius:16px;background:#eef0f3;min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:11px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip.k{background:var(--c);color:#fff}
+.chip.u{background:#fff;border:1px solid #cfd3da}
+.url{color:#4b5260;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn{padding:6px 12px;border-radius:6px;border:1px solid #bfc4cc;background:#fff;white-space:nowrap}
+.btn:hover{background:#eef1f5}
+.btn.pri{background:var(--c);border-color:var(--c);color:#fff;font-weight:600}
+.btn[disabled]{opacity:.45;cursor:default}
+.hinweis{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#fff4d6;border-bottom:1px solid #e6cf8d;color:#5b4500}
+.hinweis span{flex:1}
+.hinweis button{width:22px;height:22px;border-radius:11px}
+.hinweis button:hover{background:#f0e0a8}
+.body{flex:1;min-height:0;display:flex;flex-direction:column;background:#e2e4e8}
+.menu{position:absolute;z-index:50;min-width:250px;background:#fff;color:#1f2328;border:1px solid #cfd3da;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:4px}
+.menu .mh{padding:6px 10px 2px;font-size:11px;color:#667}
+.menu label,.menu .mi{display:flex;gap:8px;align-items:center;width:100%;padding:7px 10px;border-radius:5px;cursor:pointer;text-align:left}
+.menu label:hover,.menu .mi:hover{background:#eef1f5}
+.menu hr{border:0;border-top:1px solid #e1e4e9;margin:4px 0}
+.menu .go{margin:6px;width:calc(100% - 12px);text-align:center}
+.menu .mi[disabled]{opacity:.45;cursor:default}
+dialog{margin:auto;border:0;border-radius:12px;padding:0;width:400px;box-shadow:0 18px 50px rgba(0,0,0,.4);color:#1f2328}
+dialog::backdrop{background:rgba(10,12,16,.5)}
+dialog form{padding:20px 22px 18px;border-top:5px solid var(--c)}
+dialog h3{font-size:16px;margin-bottom:6px}
+dialog .hint{font-size:12px;color:#5d6572;margin-bottom:12px}
+dialog .btns{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.pick{display:grid;gap:6px}
+.pick label{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #cfd3da;border-radius:8px;cursor:pointer}
+.pick label:has(input:checked){border-color:var(--uc);background:color-mix(in srgb,var(--uc) 10%,#fff)}
+
+/* Fake-Seite (SharePoint-artig, erfunden) */
+.sp-site{background:#fff;height:100%;overflow:auto;font-size:12px;color:#323130}
+.sp-top{display:flex;align-items:center;gap:12px;padding:8px 14px;background:#0f5c6e;color:#fff}
+.sp-top b{font-size:13px}
+.sp-nav{display:flex;gap:2px;padding:0 10px;background:#f3f2f1;border-bottom:1px solid #e1dfdd;flex-wrap:wrap}
+.sp-nav a{padding:8px 10px;color:#323130;text-decoration:none;cursor:pointer;border-bottom:2px solid transparent}
+.sp-nav a:hover{background:#e9e8e7}
+.sp-nav a.on{border-bottom-color:#0f5c6e;font-weight:600}
+.sp-in{padding:16px 16px 22px}
+.sp-in h2{font-size:18px;font-weight:600;margin-bottom:4px}
+.sp-in .sub{color:#605e5c;margin-bottom:12px}
+.sp-in table{width:100%;border-collapse:collapse}
+.sp-in th,.sp-in td{text-align:left;padding:6px 8px;border-bottom:1px solid #edebe9;white-space:nowrap}
+.sp-in th{color:#605e5c;font-weight:600}
+.sp-in a.lk{color:#0f5c6e;cursor:pointer;text-decoration:underline}
+.sp-in .act{margin-bottom:10px}
+.sp-in .act button{padding:5px 10px;border:1px solid #8a8886;border-radius:2px;background:#fff;margin-right:6px}
+.sp-in .foot{margin-top:14px;color:#605e5c}
+.sp-deny{padding:36px 20px;text-align:center}
+.sp-deny .lock{width:44px;height:44px;border-radius:22px;background:#fde7e9;color:#a4262c;font-size:22px;line-height:44px;margin:0 auto 10px}
+.sp-deny h2{font-size:20px;font-weight:600;margin-bottom:6px;color:#a4262c}
+.sp-deny p{color:#605e5c;max-width:280px;margin:0 auto 12px}
+.sp-login{padding:36px 20px;text-align:center;background:#f3f2f1;height:100%}
+.sp-login .card{background:#fff;max-width:300px;margin:0 auto;padding:22px;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.sp-login h2{font-size:16px;margin-bottom:6px}
+.sp-login p{color:#605e5c;margin-bottom:12px}
+.sp-login button{padding:6px 16px;background:#0f5c6e;color:#fff;border-radius:2px}
+.pgwrap{flex:1;min-height:0;position:relative;overflow:hidden}
+.addr{display:flex;align-items:center;gap:6px;padding:4px 8px;background:#f6f7f9;border-bottom:1px solid #dcdfe4;font-size:11px;color:#4b5260;min-width:0}
+.addr .url{flex:1}
+.addr .tag{padding:0 6px;border-radius:8px;background:#e4e7ec;font-weight:600;font-size:10px}
+
+/* Schalter */
+.sch{display:inline-flex;align-items:center;gap:6px;padding:2px 8px 2px 3px;border-radius:12px;border:1px solid #bfc4cc;background:#fff;font-size:11px;font-weight:600;white-space:nowrap}
+.sch i{width:22px;height:14px;border-radius:7px;background:#aab0ba;position:relative;display:inline-block}
+.sch i:after{content:"";position:absolute;top:2px;left:2px;width:10px;height:10px;border-radius:5px;background:#fff;transition:transform .15s}
+.sch.an{border-color:#1a7f4b;color:#14633a}
+.sch.an i{background:#1a7f4b}
+.sch.an i:after{transform:translateX(8px)}
+.xb{width:22px;height:22px;border-radius:11px;font-size:15px;line-height:1;color:#4b5260;flex:none}
+.xb:hover{background:#dde0e6}
+.xb[disabled]{opacity:.3;cursor:default}
+
+/* A: Spalten, Hausstil */
+.A-cols{flex:1;min-height:0;display:flex;gap:6px;padding:6px}
+.A-col{flex:1;min-width:0;display:flex;flex-direction:column;background:#fff;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px #d3d7de}
+.A-head{display:flex;align-items:center;gap:8px;padding:6px 8px;border-top:3px solid var(--uc);background:#fff}
+.A-head.paused{background:repeating-linear-gradient(135deg,#f3f4f6 0 6px,#fff 6px 12px);border-top-style:dashed}
+.A-head .nm{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.A-add{width:44px;flex:none;border:2px dashed #b7bcc5;border-radius:6px;color:#4b5260;font-size:20px}
+.A-add:hover{background:#d9dce2}
+
+/* B: Vergleich mit Abweichungsband */
+.B-cols{flex:1;min-height:0;display:flex;gap:0;background:#2b303a}
+.B-col{flex:1;min-width:0;display:flex;flex-direction:column;border-right:2px solid #2b303a;background:#fff}
+.B-head{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--uc);color:#fff}
+.B-head .ab{background:#fff;color:var(--uc)}
+.B-head .nm{flex:1;font-weight:700}
+.B-head .sch{color:#1f2328}
+.B-head .xb{color:#fff}
+.B-head .xb:hover{background:rgba(255,255,255,.22)}
+.B-stat{display:flex;align-items:center;gap:6px;padding:5px 10px;font-size:11px;font-weight:600;border-bottom:1px solid #dcdfe4}
+.B-stat.ok{background:#e7f5ec;color:#14633a}
+.B-stat.denied{background:#fde7e9;color:#8e1f26}
+.B-stat.abw{background:#fff4d6;color:#6b5000}
+.B-stat:before{content:"";width:8px;height:8px;border-radius:4px;background:currentColor}
+.B-col.denied .pgwrap{box-shadow:inset 0 0 0 3px #d13438}
+.B-col.abw .pgwrap{box-shadow:inset 0 0 0 3px #e6b422}
+.B-add{width:44px;background:#3a404c;color:#fff;font-size:20px}
+.B-add:hover{background:#4b5260}
+.B-rail{display:flex;align-items:center;gap:10px;padding:6px 12px;background:#14161a;color:#c9ced6;font-size:12px}
+.B-rail .url{color:#fff;flex:1}
+.B-rail .cnt{display:flex;gap:6px}
+.B-rail .cnt span{padding:1px 8px;border-radius:9px;font-weight:600;font-size:11px}
+
+/* C: Fokus + Streifen */
+.C-wrap{flex:1;min-height:0;display:flex;gap:8px;padding:8px}
+.C-focus{flex:1;min-width:0;display:flex;flex-direction:column;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px var(--uc)}
+.C-strips{width:210px;flex:none;display:flex;flex-direction:column;gap:8px;min-height:0}
+.C-strip{flex:1;min-height:0;overflow:hidden;contain:paint;display:flex;flex-direction:column;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px #c5cad2;cursor:pointer;text-align:left;position:relative}
+.C-strip:hover{box-shadow:0 0 0 2px var(--uc)}
+.C-strip .sh{display:flex;align-items:center;gap:6px;padding:5px 8px;font-weight:600;font-size:12px;border-left:5px solid var(--uc);background:#fff}
+.C-strip .sh .sp1{flex:1}
+.C-strip .mini{flex:1;min-height:0;overflow:hidden;position:relative;pointer-events:none}
+.C-strip .mini .sp-site{zoom:.42}
+.C-strip.denied{box-shadow:0 0 0 2px #d13438}
+.C-strip.abw{box-shadow:0 0 0 2px #e6b422}
+.C-strip.pausiert .mini{opacity:.55}
+.C-strip .flag{position:absolute;right:6px;bottom:6px;padding:1px 7px;border-radius:9px;font-size:10px;font-weight:700;background:#14161a;color:#fff}
+.C-strip.denied .flag{background:#d13438}
+.C-strip.abw .flag{background:#8a6500}
+.C-fhead{display:flex;align-items:center;gap:8px;padding:7px 10px;background:color-mix(in srgb,var(--uc) 12%,#fff);border-bottom:1px solid #dcdfe4}
+.C-fhead .nm{font-weight:700;flex:1}
+.C-fstat{padding:3px 10px;font-size:11px;font-weight:600}
+.C-fstat.ok{background:#e7f5ec;color:#14633a}
+.C-fstat.denied{background:#fde7e9;color:#8e1f26}
+.C-fstat.abw{background:#fff4d6;color:#6b5000}
+.C-addbar{padding:7px;border:2px dashed #aab0ba;border-radius:8px;color:#4b5260;text-align:center}
+.C-addbar:hover{background:#d9dce2}
+</style>
+</head>
+<body>
+<div id="sw">
+  <span class="t">MTB Rollen-Spiegel (T-2), erfundene Daten</span>
+  <a href="#A" data-v="A">A Spalten, Hausstil</a><a href="#B" data-v="B">B Vergleich mit Abweichungsband</a><a href="#C" data-v="C">C Fokus und Streifen</a>
+  <span class="n"><button id="reset">Zurücksetzen</button></span>
+</div>
+<div id="app"></div>
+<dialog id="dlg"><form method="dialog" id="dlgf"></form></dialog>
+<script>
+const KUNDE={name:'Nordwind GmbH',k:'NW',c:'#1b64d1'};
+const USERS={
+  AM:{id:'AM',name:'Admin Meier',c:'#1b64d1',role:'Admin'},
+  MK:{id:'MK',name:'Mitarbeiter Kaya',c:'#0f8a6a',role:'Mitarbeiter'},
+  GB:{id:'GB',name:'Gast Berg',c:'#b5651d',role:'Gast'},
+  PW:{id:'PW',name:'Projektleitung Weiss',c:'#7a4fc7',role:'Projektleitung'}
+};
+const PAGES={
+  '/start':{t:'Start',sub:'Neuigkeiten und Termine',rows:[['Quartalsrückblick','vor 2 Tagen','Team Vertrieb'],['Neue Reiserichtlinie','vor 5 Tagen','Personal'],['Wartung Dienstag 18 Uhr','vor 6 Tagen','IT']],cols:['Beitrag','Veröffentlicht','Von']},
+  '/dokumente':{t:'Dokumente',sub:'Freigegebene Dateien',rows:[['Angebot_Beispiel.docx','heute','Kaya'],['Projektplan_2027.xlsx','gestern','Weiss'],['Vertragsentwurf.pdf','Mo','Meier']],cols:['Name','Geändert','Von']},
+  '/finanzen':{t:'Finanzen',sub:'Budgets und Auswertungen',rows:[['Budget 2027','Entwurf','Meier'],['Kostenstellen Q4','gebucht','Meier'],['Prognose Dezember','offen','Weiss']],cols:['Bericht','Stand','Verantwortlich'],deny:['GB']},
+  '/einstellungen':{t:'Websiteeinstellungen',sub:'Berechtigungen und Navigation',rows:[['Besitzer','2 Personen',''],['Mitglieder','9 Personen',''],['Gäste','1 Person','']],cols:['Bereich','Umfang',''],deny:['GB','MK','PW']}
+};
+const HOST='intranet.beispiel.test/seiten';
+const LOGIN='login.beispiel.test/anmelden';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MAXC=4,MINC=2;
+let S;
+function init(){
+  S={v:'A',tab:'n',normal:'/dokumente',mirror:null,pop:null,msg:null,focus:null};
+}
+init();
+const denied=(u,p)=>p!=='login'&&(PAGES[p].deny||[]).includes(u);
+function pageHtml(u,p,ci,back){
+  if(p==='login') return `<div class="sp-site"><div class="sp-login"><div class="card"><h2>Sitzung wird erneuert</h2><p>Bitte bestätigen Sie die Anmeldung für ${esc(USERS[u].name)}.</p><button data-act="redir" data-ci="${ci}" data-u="${u}" data-to="${back}">Weiter</button></div></div></div>`;
+  const pg=PAGES[p];
+  const nav=Object.keys(PAGES).map(k=>`<a class="${k===p?'on':''}" data-act="go" data-ci="${ci}" data-u="${u}" data-p="${k}">${PAGES[k].t}</a>`).join('');
+  const head=`<div class="sp-top"><b>Nordwind Intranet</b><span style="opacity:.8">${esc(USERS[u].name)}</span></div><div class="sp-nav">${nav}</div>`;
+  if(denied(u,p)) return `<div class="sp-site">${head}<div class="sp-deny"><div class="lock">&#128274;</div><h2>Zugriff verweigert</h2><p>Sie haben keine Berechtigung für diese Seite. Wenden Sie sich an die Websitebesitzer.</p><button class="btn" disabled>Zugriff anfordern</button></div></div>`;
+  const rows=pg.rows.map(r=>`<tr>${r.map((c,i)=>`<td>${i===0?`<a class="lk" data-act="go" data-ci="${ci}" data-u="${u}" data-p="${p==='/start'?'/dokumente':p}">${esc(c)}</a>`:esc(c)}</td>`).join('')}</tr>`).join('');
+  return `<div class="sp-site">${head}<div class="sp-in"><h2>${pg.t}</h2><div class="sub">${pg.sub}</div>${u==='AM'||u==='PW'?'<div class="act"><button>Neu</button><button>Hochladen</button></div>':''}<table><tr>${pg.cols.map(c=>`<th>${c}</th>`).join('')}</tr>${rows}</table><div class="foot">Seite lädt nicht richtig? <a class="lk" data-act="redirgo" data-ci="${ci}" data-u="${u}" data-p="${p}">Sitzung erneuern</a></div></div></div>`;
+}
+const urlOf=p=>p==='login'?LOGIN:HOST+p;
+const chipU=(u,x='')=>`<span class="ab" style="--uc:${USERS[u].c}" ${x}>${u}</span>`;
+
+/* Zustand Spiegel */
+function startMirror(ids){
+  const m={ids:['AM',...ids.filter(i=>i!=='AM')],shared:S.normal,cols:{}};
+  m.ids.forEach(i=>m.cols[i]={url:S.normal,run:true,back:S.normal});
+  S.mirror=m;S.tab='s';S.pop=null;S.focus=m.ids[0];
+  S.msg=`Spiegel angelegt mit ${m.ids.length} Anwendern. Adresse übernommen: ${urlOf(S.normal)}`;
+}
+function navigate(u,p){
+  const m=S.mirror;
+  if(!m){S.normal=p;return}
+  const c=m.cols[u];
+  if(!c.run){c.url=p;c.back=p;S.msg=`${USERS[u].name} ist angehalten und lädt allein: ${PAGES[p].t}.`;return}
+  m.shared=p;let n=0;
+  m.ids.forEach(i=>{if(m.cols[i].run){m.cols[i].url=p;m.cols[i].back=p;n++}});
+  const den=m.ids.filter(i=>m.cols[i].run&&denied(i,p)).map(i=>USERS[i].name);
+  S.msg=`${PAGES[p].t} in ${n} Spalten geladen`+(den.length?`; Zugriff verweigert für ${den.join(', ')}.`:'.');
+}
+function status(u){
+  const m=S.mirror,c=m.cols[u];
+  if(c.url!==m.shared) return {k:'abw',t:c.run?'Andere Adresse (Weiterleitung)':'Andere Adresse (angehalten)'};
+  if(denied(u,c.url)) return {k:'denied',t:'Zugriff verweigert'};
+  return {k:'ok',t:'Gleiche Seite wie die anderen'};
+}
+const sch=(u,c)=>`<button class="sch ${c.run?'an':''}" data-act="run" data-u="${u}" aria-pressed="${c.run}" title="Schalter: folgt Navigationen der anderen Spalten"><i></i>${c.run?'läuft mit':'angehalten'}</button>`;
+const xb=(u,m)=>`<button class="xb" data-act="rm" data-u="${u}" ${m.ids.length<=MINC?'disabled':''} title="${m.ids.length<=MINC?'Mindestens 2 Spalten':'Spalte entfernen'}" aria-label="Spalte ${USERS[u].name} entfernen">&times;</button>`;
+const addr=(u,c)=>`<div class="addr"><span class="url">${esc(urlOf(c.url))}</span>${c.url==='login'?'<span class="tag">Weiterleitung</span>':''}</div>`;
+const free=m=>Object.keys(USERS).filter(i=>!m.ids.includes(i));
+
+/* Varianten */
+function mirrorA(m){
+  const cols=m.ids.map(u=>{const c=m.cols[u];return `<section class="A-col" aria-label="${USERS[u].name}"><div class="A-head ${c.run?'':'paused'}" style="--uc:${USERS[u].c}">${chipU(u)}<span class="nm">${USERS[u].name}</span>${sch(u,c)}${xb(u,m)}</div>${addr(u,c)}<div class="pgwrap">${pageHtml(u,c.url,0,c.back)}</div></section>`}).join('');
+  return `<div class="A-cols">${cols}${m.ids.length<MAXC?`<button class="A-add" data-act="addmenu" title="Spalte hinzufügen" aria-label="Spalte hinzufügen">+</button>`:''}</div>`;
+}
+function mirrorB(m){
+  const st=m.ids.map(status);
+  const cnt={ok:0,denied:0,abw:0};st.forEach(s=>cnt[s.k]++);
+  const rail=`<div class="B-rail"><span>Gemeinsame Adresse</span><span class="url">${esc(urlOf(m.shared))}</span><span class="cnt"><span style="background:#e7f5ec;color:#14633a">${cnt.ok} gleich</span>${cnt.denied?`<span style="background:#fde7e9;color:#8e1f26">${cnt.denied} verweigert</span>`:''}${cnt.abw?`<span style="background:#fff4d6;color:#6b5000">${cnt.abw} andere Adresse</span>`:''}</span></div>`;
+  const cols=m.ids.map((u,i)=>{const c=m.cols[u],s=st[i];return `<section class="B-col ${s.k}" aria-label="${USERS[u].name}"><div class="B-head" style="--uc:${USERS[u].c}">${chipU(u)}<span class="nm">${USERS[u].role}</span>${sch(u,c)}${xb(u,m)}</div><div class="B-stat ${s.k}">${s.t}</div>${addr(u,c)}<div class="pgwrap">${pageHtml(u,c.url,0,c.back)}</div></section>`}).join('');
+  return `${rail}<div class="B-cols">${cols}${m.ids.length<MAXC?`<button class="B-add" data-act="addmenu" title="Spalte hinzufügen" aria-label="Spalte hinzufügen">+</button>`:''}</div>`;
+}
+function mirrorC(m){
+  if(!m.ids.includes(S.focus))S.focus=m.ids[0];
+  const f=S.focus,fc=m.cols[f],fs=status(f);
+  const focus=`<section class="C-focus" style="--uc:${USERS[f].c}" aria-label="Fokus ${USERS[f].name}"><div class="C-fhead">${chipU(f)}<span class="nm">${USERS[f].name}</span>${sch(f,fc)}${xb(f,m)}</div><div class="C-fstat ${fs.k}">${fs.t}</div>${addr(f,fc)}<div class="pgwrap">${pageHtml(f,fc.url,0,fc.back)}</div></section>`;
+  const strips=m.ids.filter(u=>u!==f).map(u=>{const c=m.cols[u],s=status(u);return `<div role="button" tabindex="0" class="C-strip ${s.k} ${c.run?'':'pausiert'}" style="--uc:${USERS[u].c}" data-act="focus" data-u="${u}" aria-label="Fokus auf ${USERS[u].name}"><span class="sh">${chipU(u)}<span class="sp1">${USERS[u].role}</span>${c.run?'':'<span title="angehalten">&#10074;&#10074;</span>'}</span><span class="mini">${pageHtml(u,c.url,0,c.back).replace(/data-act/g,'data-x')}</span>${s.k!=='ok'?`<span class="flag">${s.k==='denied'?'verweigert':'andere Adresse'}</span>`:''}</div>`}).join('');
+  return `<div class="C-wrap">${focus}<div class="C-strips">${strips}${m.ids.length<MAXC?`<button class="C-addbar" data-act="addmenu">+ Spalte hinzufügen</button>`:''}</div></div>`;
+}
+
+function popHtml(){
+  const m=S.mirror;
+  if(S.pop==='start'&&S.v!=='B'){
+    const others=Object.keys(USERS).filter(i=>i!=='AM');
+    return `<div class="menu" style="right:12px;top:46px" role="dialog" aria-label="Spiegeln mit"><div class="mh">Spiegeln mit … (Adresse: ${esc(urlOf(S.normal))})</div>${others.map(i=>`<label><input type="checkbox" name="sp" value="${i}" ${i==='GB'?'checked':''}>${chipU(i)}${USERS[i].name}</label>`).join('')}<hr><button class="btn pri go" data-act="startgo">Spiegel anlegen</button></div>`;
+  }
+  if(S.pop==='add'&&m){
+    return `<div class="menu" style="right:12px;top:46px" role="menu" aria-label="Spalte hinzufügen"><div class="mh">Anwender hinzufügen</div>${free(m).map(i=>`<button class="mi" role="menuitem" data-act="addgo" data-u="${i}">${chipU(i)}${USERS[i].name}</button>`).join('')||'<div class="mh">Alle Anwender sind dabei.</div>'}</div>`;
+  }
+  return '';
+}
+
+function render(){
+  const m=S.mirror,on=S.tab==='s'&&m;
+  const side=`<aside class="side"><h4>Kunden</h4><div class="crow on" style="--cc:${KUNDE.c}"><span class="sw1"></span><span class="cn">${KUNDE.name}</span></div><div class="ulist" style="--cc:${KUNDE.c}">${['AM','MK','GB','PW'].map(u=>`<div class="urow ${u==='AM'&&!on?'on':''}">${chipU(u)}<span class="un">${USERS[u].name}</span></div>`).join('')}</div><div class="crow" style="--cc:#c4561b;margin-top:14px"><span class="sw1"></span><span class="cn">Fabrikam AG</span></div></aside>`;
+  const tabs=`<div class="tabbar"><div class="tab ${on?'':'on'}" data-act="tabn" role="tab" tabindex="0">${chipU('AM')}<span class="tt">Intranet &middot; ${PAGES[S.normal].t}</span></div>${m?`<div class="tab sp ${on?'on':''}" data-act="tabs" role="tab" tabindex="0" title="Spiegel mit ${m.ids.map(i=>USERS[i].name).join(', ')}"><span class="tt">Spiegel</span><span class="chips">${m.ids.map(u=>chipU(u)).join('')}</span><button class="x" data-act="closesp" aria-label="Spiegel schließen">&times;</button></div>`:''}</div>`;
+  const tool=`<div class="toolbar"><span class="nav"><span>&larr;</span><span>&rarr;</span><span>&#8635;</span></span><div class="omni"><span class="chip k">${KUNDE.name}</span>${on?`<span class="chip u" style="--c:#fff">Spiegel</span>`:`<span class="chip u">${chipU('AM')}Admin Meier</span>`}<span class="url">${esc(urlOf(on?m.shared:S.normal))}</span></div>${on?`<button class="btn" data-act="addmenu" ${m.ids.length>=MAXC?'disabled':''}>Spalte hinzufügen</button>`:`<button class="btn pri" data-act="startmenu" ${m?'disabled title="Es gibt schon einen Spiegel"':''}>Spiegeln mit &hellip;</button>`}${popHtml()}</div>`;
+  const hint=S.msg?`<div class="hinweis" role="status"><span>${esc(S.msg)}</span><button data-act="msgx" aria-label="Hinweis schließen">&times;</button></div>`:'';
+  let body;
+  if(on) body=S.v==='A'?mirrorA(m):S.v==='B'?mirrorB(m):mirrorC(m);
+  else body=`<div class="pgwrap" style="background:#fff">${pageHtml('AM',S.normal,0,S.normal)}</div>`;
+  document.getElementById('app').innerHTML=`<div class="win">${side}<div class="main">${tabs}${tool}${hint}<div class="body">${body}</div></div></div>`;
+  document.querySelectorAll('#sw a').forEach(a=>a.classList.toggle('on',a.dataset.v===S.v));
+}
+
+function openStartDialog(){
+  const f=document.getElementById('dlgf');
+  f.style.setProperty('--c',KUNDE.c);
+  f.innerHTML=`<h3>Spiegeln mit &hellip;</h3><p class="hint">1 bis 3 Anwender von ${KUNDE.name} wählen. Der Spiegel startet mit ${esc(urlOf(S.normal))}.</p><div class="pick">${['MK','GB','PW'].map(i=>`<label style="--uc:${USERS[i].c}"><input type="checkbox" name="sp" value="${i}" ${i==='GB'?'checked':''}>${chipU(i)}<span><b>${USERS[i].name}</b></span></label>`).join('')}</div><div class="btns"><button class="btn" value="x" formnovalidate>Abbrechen</button><button class="btn pri" id="dgo" value="go">Spiegel anlegen</button></div>`;
+  document.getElementById('dlg').showModal();
+}
+document.getElementById('dlgf').addEventListener('submit',e=>{
+  if(e.submitter&&e.submitter.value==='go'){
+    const ids=[...document.querySelectorAll('#dlgf input:checked')].map(i=>i.value);
+    if(!ids.length){e.preventDefault();return}
+    startMirror(ids);render();
+  }
+});
+function checked(){return [...document.querySelectorAll('.menu input:checked')].map(i=>i.value)}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-act]');
+  if(!t){ if(S.pop&&!e.target.closest('.menu')){S.pop=null;render()} return }
+  const a=t.dataset.act,u=t.dataset.u,m=S.mirror;
+  if(a==='tabn'){S.tab='n'}
+  else if(a==='tabs'){S.tab='s'}
+  else if(a==='closesp'){e.stopPropagation();S.mirror=null;S.tab='n';S.msg='Spiegel geschlossen. Der Tab des Admins bleibt.'}
+  else if(a==='startmenu'){ if(S.v==='B'){openStartDialog();return} S.pop=S.pop==='start'?null:'start' }
+  else if(a==='startgo'){const ids=checked();if(!ids.length){S.msg='Mindestens einen Anwender wählen.';S.pop=null}else startMirror(ids)}
+  else if(a==='addmenu'){S.pop=S.pop==='add'?null:'add'}
+  else if(a==='addgo'){m.ids.push(u);m.cols[u]={url:m.shared,run:true,back:m.shared};S.pop=null;S.msg=`${USERS[u].name} hinzugefügt, lädt ${urlOf(m.shared)}.`;S.focus=u}
+  else if(a==='rm'){if(m.ids.length>MINC){m.ids=m.ids.filter(i=>i!==u);delete m.cols[u];S.msg=`Spalte ${USERS[u].name} entfernt.`}}
+  else if(a==='run'){const c=m.cols[u];c.run=!c.run;if(c.run){c.url=m.shared;c.back=m.shared;S.msg=`${USERS[u].name} läuft wieder mit und lädt ${urlOf(m.shared)}.`}else S.msg=`${USERS[u].name} angehalten. Die Spalte folgt nicht mehr.`}
+  else if(a==='focus'){S.focus=u}
+  else if(a==='go'){navigate(u,t.dataset.p)}
+  else if(a==='redirgo'){const p=t.dataset.p;if(!m){S.msg='Weiterleitung zur Anmeldeseite gibt es im Entwurf nur im Spiegel.'} else {const c=m.cols[u];c.back=c.url;c.url='login';S.msg=`Weiterleitung in der Spalte ${USERS[u].name}: ${LOGIN}. Läuft in den anderen Spalten nicht mit.`}}
+  else if(a==='redir'){if(m){m.cols[u].url=t.dataset.to;S.msg=`${USERS[u].name} ist zurück auf ${urlOf(t.dataset.to)}.`}}
+  else if(a==='msgx'){S.msg=null}
+  if(a!=='startmenu'&&a!=='addmenu')S.pop=(a==='startmenu'||a==='addmenu')?S.pop:null;
+  render();
+});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('.tab[data-act],.C-strip[data-act]')){e.preventDefault();e.target.click()}});
+function setV(){S.v=['A','B','C'].includes(location.hash.slice(1))?location.hash.slice(1):'A';S.pop=null;render()}
+addEventListener('hashchange',setV);
+document.getElementById('reset').onclick=()=>{const v=S.v;init();S.v=v;render()};
+setV();
+</script>
+</body>
+</html>
