@@ -3,6 +3,7 @@ import {
   anwenderAendern, anwenderAnlegen, startAdressenAendern, favoritAdresse, MAX_FAVORITEN, favoritSetzen, favoritUmbenennen, favoritVerschieben, favoritEntfernen, ordnerAnlegen, ordnerUmbenennen, ordnerEntfernen, ordnerName, ordnerBereinigen, favoritenBereinigen, anwenderLoeschen, kundeAendern, kundeAnlegen, kundeLoeschen, kundeWaehlen, kuerzelVorschlag,
   leererZustand, loeschungenErledigt, favoritenleisteUmschalten, ruhenUmschalten, seitenleisteUmschalten, tabHinzufuegen, tabSchliessen, tabWaehlen,
 } from '../../src/main/model';
+import { anmeldedatenSetzen } from '../../src/main/anmeldedaten';
 import { partitionFuer } from '../../src/main/partition';
 import type { AppZustand } from '../../src/shared/model';
 
@@ -171,6 +172,13 @@ describe('löschen', () => {
     expect(r.kunden[0].anwender.map((a) => a.id)).toEqual([a2.id]);
     expect(r.tabs.map((t) => t.id)).toEqual([t2.tab.id]);
     expect(r.ausstehendeLoeschungen).toEqual([partitionFuer(kunde.id, a1.id)]);
+  });
+  it('anwenderLoeschen entfernt auch die Anmeldedaten', () => {
+    const { z, a1 } = basis();
+    const mit = anmeldedatenSetzen(z, a1.id, { anmeldename: 'admin', passwort: 'Testwert-Loeschen', seiten: [{ host: 'a.example.test', passwort: 'Testwert-Seite' }] }).z;
+    expect(JSON.stringify(mit)).toContain('Testwert-Loeschen');
+    const r = anwenderLoeschen(mit, a1.id);
+    expect(JSON.stringify(r)).not.toContain('Testwert-');
   });
   it('kundeLoeschen tut das für alle Anwender und räumt Aktivwerte', () => {
     const { z, kunde, a1, a2 } = basis();
