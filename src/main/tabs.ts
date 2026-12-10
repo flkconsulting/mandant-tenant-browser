@@ -32,6 +32,8 @@ export class TabManager {
   private readonly popupTab = new Map<BrowserWindow, string>();
   private bereich: Rectangle = { x: 0, y: 0, width: 800, height: 600 };
   private aktiv: string | null = null;
+  /** Zuletzt fokussiertes Pop-up; das Hauptfenster oder ein Tabwechsel setzt es zurück (D-13). */
+  private letztesPopup: BrowserWindow | null = null;
 
   constructor(
     private readonly fenster: BaseWindow,
@@ -41,6 +43,9 @@ export class TabManager {
   ) {
     // Electron zerstört Kind-Ansichten beim Schließen des Fensters nicht selbst.
     fenster.once('closed', () => this.alleSchliessen());
+    fenster.on('focus', () => {
+      this.letztesPopup = null;
+    });
   }
 
   private alleSchliessen(): void {
@@ -82,6 +87,7 @@ export class TabManager {
   }
 
   zeigen(tabId: string | null): void {
+    if (tabId !== this.aktiv) this.letztesPopup = null;
     this.aktiv = tabId;
     this.anordnen();
   }
@@ -160,6 +166,18 @@ export class TabManager {
     return null;
   }
 
+  /** Ziel des Einsetzens (D-13): zuletzt benutztes Pop-up, falls vorhanden und offen, sonst der aktive Tab. */
+  einsetzZiel(): { tabId: string; wc: WebContents } | null {
+    const p = this.letztesPopup;
+    if (p && !p.isDestroyed() && !p.webContents.isDestroyed()) {
+      const tabId = this.popupTab.get(p);
+      if (tabId) return { tabId, wc: p.webContents };
+    }
+    if (!this.aktiv) return null;
+    const wc = this.contents(this.aktiv);
+    return wc && !wc.isDestroyed() ? { tabId: this.aktiv, wc } : null;
+  }
+
   popups(): WebContents[] {
     return this.popupFenster.filter((f) => !f.isDestroyed()).map((f) => f.webContents);
   }
@@ -168,6 +186,7 @@ export class TabManager {
     for (const [f, t] of [...this.popupTab]) {
       if (t !== tabId) continue;
       this.popupTab.delete(f);
+      if (this.letztesPopup === f) this.letztesPopup = null;
       if (!f.isDestroyed()) f.destroy();
     }
   }
@@ -243,7 +262,11 @@ export class TabManager {
           if (!fenster.isDestroyed()) fenster.setTitle(popupTitel(stil.praefix, titel));
         });
       }
+      fenster.on('focus', () => {
+        this.letztesPopup = fenster;
+      });
       fenster.on('closed', () => {
+        if (this.letztesPopup === fenster) this.letztesPopup = null;
         this.popupTab.delete(fenster);
         const i = this.popupFenster.indexOf(fenster);
         if (i >= 0) this.popupFenster.splice(i, 1);

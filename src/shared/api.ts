@@ -57,6 +57,7 @@ export type Befehl =
   | { art: 'anwenderLoeschen'; anwenderId: string }
   | { art: 'kundeLoeschen'; kundeId: string }
   | { art: 'anmeldedatenSetzen'; anwenderId: string; anmeldedaten: Anmeldedaten }
+  | { art: 'anmeldungEinsetzen'; anwenderId: string; aktion: 'name' | 'passwort' }
   | { art: 'exportieren' }
   | { art: 'importieren' };
 
@@ -66,9 +67,12 @@ export interface KbApi {
   beiAufforderung(f: (a: Aufforderung) => void): void;
   /** `null` = Anwender unbekannt oder Anfrage abgewiesen. */
   anmeldedatenLesen(anwenderId: string): Promise<Anmeldedaten | null>;
+  /** Zielzeile für den Einsetz-Knopf; enthält nie einen Wert. */
+  anmeldungZiel(anwenderId: string): Promise<string>;
 }
 
 export const KANAL_BEFEHL = 'kb:befehl';
 export const KANAL_STAND = 'kb:stand';
 export const KANAL_AUFFORDERUNG = 'kb:aufforderung';
 export const KANAL_ANMELDEDATEN = 'kb:anmeldedaten';
+export const KANAL_ANMELDUNG_ZIEL = 'kb:anmeldung-ziel';

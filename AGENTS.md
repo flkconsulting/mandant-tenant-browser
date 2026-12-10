@@ -31,7 +31,6 @@ Steps that cannot run on the server (for example building a VS Code extension) a
 | Anmelde-Probe | local | siehe Plan Task 0 | Result in `planning/FINDINGS.md` (F-1) |
 | Mac-Paket signieren | local | `KB_MAC_IDENTITY=<name> npm run paket:mac` (see `docs/installation.md`) | signed Mac package in `out/` |
 | Windows-Paket | local | `npm run paket:win` | Windows NSIS installer in `out/` |
-| Einsetz-Probe | local | `KB_PROBE=1 npx playwright test tests/e2e/probe-einsetzen.spec.ts` | Result in `planning/FINDINGS.md` |
 | Fuses-Test | local | `npm run paket:mac -- --dir`, then `KB_PAKET_TEST=1 npx vitest run fuses` | Fuses verified in the package |
 
 ## Conventions

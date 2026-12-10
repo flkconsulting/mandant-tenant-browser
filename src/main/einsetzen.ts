@@ -1,0 +1,84 @@
+import { ipcMain, type WebFrameMain } from 'electron';
+import { KANAL_FELD_ANTWORT, KANAL_FELD_FRAGE, type FeldAntwort, type FeldArt, type FeldFrage } from '../shared/feldart';
+import type { Anmeldedaten } from '../shared/model';
+import { passwortWaehlen } from './anmeldedaten';
+
+export type Aktion = 'name' | 'passwort';
+
+const ARTEN: readonly FeldArt[] = ['password', 'text', 'email', 'sonstiges', 'keins'];
+
+/** Reine Entscheidung (D-12, D-14); Meldungen enthalten nie einen Wert. */
+export function einsetzenEntscheiden(p: {
+  aktion: Aktion;
+  art: FeldArt;
+  host: string | null;
+  daten: Anmeldedaten | undefined;
+}): { ok: true; text: string; meldung: string } | { ok: false; meldung: string } {
+  if (p.art === 'keins') return { ok: false, meldung: 'Kein Feld ausgewählt.' };
+  if (p.aktion === 'passwort') {
+    if (p.art !== 'password') {
+      return { ok: false, meldung: 'Passwort nur in ein Passwortfeld. Ist das Passwort auf der Seite sichtbar geschaltet, dort zuerst verbergen.' };
+    }
+    const w = passwortWaehlen(p.daten, p.host);
+    if (!w) return { ok: false, meldung: 'Nichts hinterlegt.' };
+    return {
+      ok: true,
+      text: w.passwort,
+      meldung: w.quelle === 'seite' ? `Passwort eingesetzt (Seiten-Passwort für ${p.host}).` : 'Passwort eingesetzt (Standard-Passwort).',
+    };
+  }
+  if (p.art === 'password') return { ok: false, meldung: 'Anmeldename nicht in ein Passwortfeld.' };
+  if (p.art === 'sonstiges') return { ok: false, meldung: 'Hier lässt sich kein Anmeldename einsetzen.' };
+  const name = p.daten?.anmeldename ?? '';
+  if (name === '') return { ok: false, meldung: 'Nichts hinterlegt.' };
+  return { ok: true, text: name, meldung: 'Anmeldename eingesetzt.' };
+}
+
+/** Zielzeile für die Oberfläche; ohne Werte. */
+export function zielzeile(p: { art: FeldArt; host: string | null; daten: Anmeldedaten | undefined }): string {
+  if (p.art === 'keins') return 'Ziel: kein Feld ausgewählt';
+  const auf = p.host ? ` auf ${p.host}` : '';
+  if (p.art === 'password') {
+    const w = passwortWaehlen(p.daten, p.host);
+    const quelle = w?.quelle === 'seite' ? 'Seiten-Passwort' : 'Standard-Passwort';
+    return `Ziel: Passwortfeld${auf} · ${quelle}`;
+  }
+  if (p.art === 'sonstiges') return `Ziel: anderes Feld${auf}`;
+  return `Ziel: Textfeld${auf}`;
+}
+
+/** Host eines Rahmens, nur für http und https. */
+export function hostVon(frame: WebFrameMain): string | null {
+  try {
+    const u = new URL(frame.url);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? u.hostname : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Fragt den Rahmen nach der Feldart; angenommen wird nur die Antwort genau dieses Rahmens mit passender id. */
+export function feldAbfragen(frame: WebFrameMain, wartezeitMs = 1000): Promise<FeldArt | null> {
+  return new Promise((fertig) => {
+    const id = crypto.randomUUID();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const beenden = (r: FeldArt | null): void => {
+      if (timer) clearTimeout(timer);
+      ipcMain.removeListener(KANAL_FELD_ANTWORT, hoeren);
+      fertig(r);
+    };
+    const hoeren = (event: { senderFrame?: unknown }, antwort: Partial<FeldAntwort> | undefined): void => {
+      if (event.senderFrame !== frame || antwort?.id !== id) return;
+      if (!ARTEN.includes(antwort.art as FeldArt)) return;
+      beenden(antwort.art as FeldArt);
+    };
+    ipcMain.on(KANAL_FELD_ANTWORT, hoeren);
+    timer = setTimeout(() => beenden(null), wartezeitMs);
+    try {
+      const frage: FeldFrage = { id };
+      frame.send(KANAL_FELD_FRAGE, frage);
+    } catch {
+      beenden(null);
+    }
+  });
+}

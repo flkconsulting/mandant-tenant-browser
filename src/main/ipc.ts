@@ -1,7 +1,7 @@
 import { ipcMain, type WebContents } from 'electron';
 import { MAX_URL } from '../shared/adresse';
 import { MAX_ANMELDENAME, MAX_PASSWORT, MAX_SEITEN } from '../shared/anmeldedaten';
-import { KANAL_ANMELDEDATEN, KANAL_BEFEHL, type Befehl, type MenueZiel } from '../shared/api';
+import { KANAL_ANMELDEDATEN, KANAL_ANMELDUNG_ZIEL, KANAL_BEFEHL, type Befehl, type MenueZiel } from '../shared/api';
 import type { Anmeldedaten } from '../shared/model';
 import { MAX_ORDNERNAME, MAX_TITEL } from './model';
 
@@ -78,6 +78,10 @@ export function befehlPruefen(roh: unknown): Befehl | null {
       const d = anmeldedatenPruefen(o.anmeldedaten);
       return id('anwenderId') && d ? { art: 'anmeldedatenSetzen', anwenderId: o.anwenderId as string, anmeldedaten: d } : null;
     }
+    case 'anmeldungEinsetzen':
+      return id('anwenderId') && (o.aktion === 'name' || o.aktion === 'passwort')
+        ? { art: 'anmeldungEinsetzen', anwenderId: o.anwenderId as string, aktion: o.aktion }
+        : null;
     case 'kundeWaehlen':
     case 'ruhenUmschalten':
     case 'kundeLoeschen':
@@ -196,7 +200,7 @@ export function ipcRegistrieren(ui: () => WebContents | null, ausfuehren: (b: Be
 /** Gezielte Abfrage für den Dialog; `null` bei falschem Absender, ungültiger Anfrage oder unbekanntem Anwender. */
 export function ipcAnfragenRegistrieren(
   ui: () => WebContents | null,
-  h: { anmeldedatenLesen(anwenderId: string): Anmeldedaten | null },
+  h: { anmeldedatenLesen(anwenderId: string): Anmeldedaten | null; anmeldungZiel(anwenderId: string): Promise<string> },
 ): void {
   ipcMain.handle(KANAL_ANMELDEDATEN, (event, anwenderId: unknown) => {
     if (!vonOberflaeche(event, ui) || !istText(anwenderId, 100)) return null;
@@ -205,6 +209,15 @@ export function ipcAnfragenRegistrieren(
     } catch (e) {
       console.error('Anfrage fehlgeschlagen:', e instanceof Error ? e.name : 'Fehler');
       return null;
+    }
+  });
+  ipcMain.handle(KANAL_ANMELDUNG_ZIEL, async (event, anwenderId: unknown) => {
+    if (!vonOberflaeche(event, ui) || !istText(anwenderId, 100)) return '';
+    try {
+      return await h.anmeldungZiel(anwenderId);
+    } catch (e) {
+      console.error('Anfrage fehlgeschlagen:', e instanceof Error ? e.name : 'Fehler');
+      return '';
     }
   });
 }

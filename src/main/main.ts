@@ -1,12 +1,14 @@
-import { app, BrowserWindow, dialog, Menu } from 'electron';
+import { app, BrowserWindow, dialog, Menu, type WebContents, type WebFrameMain } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type OberflaechenStand } from '../shared/api';
-import type { AppZustand, Id } from '../shared/model';
+import type { Anmeldedaten, AppZustand, Id } from '../shared/model';
 import { kundenAnsicht } from './ansicht';
 import { ipcAnfragenRegistrieren, ipcRegistrieren } from './ipc';
 import { anmeldedatenBereinigen, anmeldedatenSetzen } from './anmeldedaten';
+import { einsetzenEntscheiden, feldAbfragen, hostVon, zielzeile } from './einsetzen';
+import type { FeldArt } from '../shared/feldart';
 import { menueVorlage } from './favoritenmenue';
 import {
   anwenderAendern,
@@ -370,6 +372,55 @@ function aufforderungSenden(a: Aufforderung): void {
   if (ui && !ui.isDestroyed() && !ui.webContents.isDestroyed()) ui.webContents.send(KANAL_AUFFORDERUNG, a);
 }
 
+type EinsetzLage =
+  | { ok: false; meldung: string }
+  | { ok: true; wc: WebContents; frame: WebFrameMain; art: FeldArt; host: string | null; daten: Anmeldedaten | undefined };
+
+/** Ziel (D-13), Besitzprüfung und Feldart; gemeinsam für Einsetzen und Zielzeile. Nichts hiervon enthält je einen Wert in Meldungen. */
+async function einsetzLage(anwenderId: Id): Promise<EinsetzLage> {
+  const anwender = zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === anwenderId);
+  const ziel = tabManager?.einsetzZiel() ?? null;
+  if (!anwender || !ziel) return { ok: false, meldung: 'Kein Feld ausgewählt.' };
+  if (wegwerfTabs.has(ziel.tabId)) return { ok: false, meldung: 'Im Wegwerf-Tab nicht möglich.' };
+  const tab = zustand.tabs.find((t) => t.id === ziel.tabId);
+  if (!tab) return { ok: false, meldung: 'Kein Feld ausgewählt.' };
+  if (tab.anwenderId !== anwenderId) {
+    const besitzer = zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === tab.anwenderId);
+    return { ok: false, meldung: `Der aktive Tab gehört zu ${besitzer?.name ?? 'einem anderen Anwender'}.` };
+  }
+  // Nach einem Klick in die Seitenleiste hat der Tab den Fokus nicht; focus() stellt ihn her (F-6).
+  ziel.wc.focus();
+  const frame = ziel.wc.focusedFrame;
+  if (!frame || frame.isDestroyed()) return { ok: false, meldung: 'Kein Feld ausgewählt.' };
+  const art = await feldAbfragen(frame);
+  if (art === null) return { ok: false, meldung: 'Kein Feld ausgewählt.' };
+  return { ok: true, wc: ziel.wc, frame, art, host: hostVon(frame), daten: anwender.anmeldedaten };
+}
+
+async function anmeldungEinsetzen(anwenderId: Id, aktion: 'name' | 'passwort'): Promise<void> {
+  try {
+    const lage = await einsetzLage(anwenderId);
+    if (!lage.ok) return hinweisZeigen(lage.meldung);
+    const r = einsetzenEntscheiden({ aktion, art: lage.art, host: lage.host, daten: lage.daten });
+    if (!r.ok) return hinweisZeigen(r.meldung);
+    // Der Fokus darf sich während der Abfrage nicht verschoben haben.
+    if (lage.wc.isDestroyed() || lage.frame.isDestroyed() || lage.wc.focusedFrame !== lage.frame) {
+      return hinweisZeigen('Kein Feld ausgewählt.');
+    }
+    await lage.wc.insertText(r.text);
+    hinweisZeigen(r.meldung);
+  } catch (e) {
+    // Nur die Fehlerklasse: Meldungen können Werte enthalten.
+    console.error('Einsetzen fehlgeschlagen:', e instanceof Error ? e.name : 'Fehler');
+    hinweisZeigen('Einsetzen fehlgeschlagen.');
+  }
+}
+
+async function anmeldungZielzeile(anwenderId: Id): Promise<string> {
+  const lage = await einsetzLage(anwenderId);
+  return lage.ok ? zielzeile({ art: lage.art, host: lage.host, daten: lage.daten }) : lage.meldung;
+}
+
 function befehlAusfuehren(b: Befehl): void {
   const tm = tabManager;
   if (!tm) return;
@@ -400,6 +451,9 @@ function befehlAusfuehren(b: Befehl): void {
       tabOeffnen(anwender.id, adresse ?? STANDARD_START);
       return;
     }
+    case 'anmeldungEinsetzen':
+      void anmeldungEinsetzen(b.anwenderId, b.aktion);
+      break;
     case 'anmeldedatenSetzen': {
       const r = anmeldedatenSetzen(zustand, b.anwenderId, b.anmeldedaten);
       if (r.hinweis) hinweisZeigen(r.hinweis);
@@ -733,15 +787,21 @@ function testhakenInstallieren(tm: TabManager): void {
       const wc = tm.contents(tabId);
       return wc ? wc.executeJavaScript(code) : Promise.reject(new Error('Tab nicht geladen'));
     },
-    /** Einsetz-Probe (F-Eintrag): Fokus-Frame vor und nach `wc.focus()`, dann Text einsetzen. */
-    async probeEinsetzen(tabId: string, text: string): Promise<{ vorher: string | null; nachher: string | null }> {
-      const wc = tm.contents(tabId);
-      if (!wc) throw new Error('Tab nicht geladen');
-      const vorher = wc.focusedFrame?.url ?? null;
-      wc.focus();
-      const nachher = wc.focusedFrame?.url ?? null;
-      await wc.insertText(text);
-      return { vorher, nachher };
+    /** Code im Rahmen eines Tabs (oder 'popup:<n>') ausführen, dessen Adresse `urlTeil` enthält; leer = Hauptrahmen. */
+    rahmenAuswerten(ziel: string, urlTeil: string, code: string): Promise<unknown> {
+      const m = /^popup:(\d+)$/.exec(ziel);
+      const wc = m ? tm.popups()[Number(m[1])] : tm.contents(ziel);
+      if (!wc) return Promise.reject(new Error('Tab nicht geladen'));
+      const frame = urlTeil === '' ? wc.mainFrame : wc.mainFrame.framesInSubtree.find((f) => f.url.includes(urlTeil));
+      return frame ? frame.executeJavaScript(code) : Promise.reject(new Error('Rahmen nicht gefunden'));
+    },
+    /** Das Hauptfenster oder ein Pop-up wirklich fokussieren (löst `focus` aus). */
+    fensterFokus(ziel: 'haupt' | number): void {
+      if (ziel === 'haupt') ui?.focus();
+      else {
+        const wc = tm.popups()[ziel];
+        if (wc) BrowserWindow.fromWebContents(wc)?.focus();
+      }
     },
     schliessen(tabId: string): void {
       befehlAusfuehren({ art: 'tabSchliessen', tabId });
@@ -785,6 +845,9 @@ function testhakenInstallieren(tm: TabManager): void {
     ansichtLage: (tabId: string) => tm.lage(tabId),
     kundenNamen: (): string[] => zustand.kunden.map((k) => k.name),
     hinweis: (): string | null => meldung,
+    hinweisLoeschen(): void {
+      meldung = null;
+    },
     popupAnzahl: (): number => tm.popups().length,
     popupTitel: (index: number): string | null => {
       const wc = tm.popups()[index];
@@ -1024,6 +1087,7 @@ app.whenReady().then(async () => {
       if (!a) return null;
       return anmeldedatenBereinigen(a.anmeldedaten) ?? { anmeldename: '', passwort: '', seiten: [] };
     },
+    anmeldungZiel: anmeldungZielzeile,
   });
   fensterOeffnen();
   bereit = true;

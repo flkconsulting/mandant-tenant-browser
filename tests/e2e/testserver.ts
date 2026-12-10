@@ -41,6 +41,21 @@ export async function starteTestserver(): Promise<{ basis: string; stop: () => P
       }
       return;
     }
+    if (url.pathname === '/anmeldung') {
+      res.end('<html><body><input id="name" type="text"><input id="pw" type="password"><input id="pwoffen" type="text"><textarea id="bereich"></textarea></body></html>');
+      return;
+    }
+    if (url.pathname === '/rahmen') {
+      const port = (req.headers.host ?? '').split(':')[1] ?? '';
+      res.end(
+        `<html><body><iframe id="r1" src="http://localhost:${port}/anmeldung" width="300" height="120"></iframe><iframe id="r2" src="http://www.localhost:${port}/anmeldung" width="300" height="120"></iframe></body></html>`,
+      );
+      return;
+    }
+    if (url.pathname === '/popup') {
+      res.end("<html><body><button id=\"o\" onclick=\"window.open('/anmeldung','p','width=400,height=300')\">auf</button></body></html>");
+      return;
+    }
     if (url.pathname === '/xss') {
       res.end('<html><head><title>&lt;img src=x onerror=window.__xss=1&gt;</title></head><body>xss</body></html>');
       return;
