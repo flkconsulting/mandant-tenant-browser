@@ -52,6 +52,16 @@ export async function starteTestserver(): Promise<{ basis: string; stop: () => P
       );
       return;
     }
+    if (url.pathname === '/srcdoc') {
+      // Rahmen ohne eigene Adresse (D-16): srcdoc mit der Herkunft der Seite; data: und Sandbox mit undurchsichtiger Herkunft.
+      const art = url.searchParams.get('art');
+      const rahmen =
+        art === 'data'
+          ? `src="data:text/html,<input id='pw' type='password'>"`
+          : `${art === 'sandbox' ? 'sandbox="allow-scripts" ' : ''}srcdoc="<input id='pw' type='password'>"`;
+      res.end(`<html><body><iframe id="s" ${rahmen} width="300" height="80"></iframe></body></html>`);
+      return;
+    }
     if (url.pathname === '/popup') {
       res.end("<html><body><button id=\"o\" onclick=\"window.open('/anmeldung','p','width=400,height=300')\">auf</button></body></html>");
       return;

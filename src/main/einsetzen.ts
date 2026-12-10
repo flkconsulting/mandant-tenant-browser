@@ -7,7 +7,9 @@ export type Aktion = 'name' | 'passwort';
 
 const ARTEN: readonly FeldArt[] = ['password', 'text', 'email', 'sonstiges', 'keins'];
 
-/** Reine Entscheidung (D-12, D-14); Meldungen enthalten nie einen Wert. */
+export const MELDUNG_OHNE_HERKUNFT = 'Passwort hier nicht möglich: Herkunft des Bereichs nicht erkennbar.';
+
+/** Reine Entscheidung (D-12, D-14, D-16); Meldungen enthalten nie einen Wert. */
 export function einsetzenEntscheiden(p: {
   aktion: Aktion;
   art: FeldArt;
@@ -19,6 +21,8 @@ export function einsetzenEntscheiden(p: {
     if (p.art !== 'password') {
       return { ok: false, meldung: 'Passwort nur in ein Passwortfeld. Ist das Passwort auf der Seite sichtbar geschaltet, dort zuerst verbergen.' };
     }
+    // D-16: ohne erkennbaren Host kein Passwort, auch nicht das Standard-Passwort.
+    if (p.host === null) return { ok: false, meldung: MELDUNG_OHNE_HERKUNFT };
     const w = passwortWaehlen(p.daten, p.host);
     if (!w) return { ok: false, meldung: 'Nichts hinterlegt.' };
     return {
@@ -39,6 +43,7 @@ export function zielzeile(p: { art: FeldArt; host: string | null; daten: Anmelde
   if (p.art === 'keins') return 'Ziel: kein Feld ausgewählt';
   const auf = p.host ? ` auf ${p.host}` : '';
   if (p.art === 'password') {
+    if (p.host === null) return 'Ziel: Passwortfeld · Herkunft unbekannt, kein Passwort';
     const w = passwortWaehlen(p.daten, p.host);
     const quelle = w === null ? 'nichts hinterlegt' : w.quelle === 'seite' ? 'Seiten-Passwort' : 'Standard-Passwort';
     return `Ziel: Passwortfeld${auf} · ${quelle}`;
@@ -60,10 +65,18 @@ export function einsetzTabWaehlen(p: {
   return p.aktivTabId ? { tabId: p.aktivTabId, popup: false } : null;
 }
 
-/** Host eines Rahmens, nur für http und https. */
+/**
+ * Host eines Rahmens, nur für http und https (D-16): aus seiner Adresse, bei Rahmen ohne eigene Adresse
+ * (about:blank, srcdoc, blob) aus seiner Herkunft; undurchsichtige Herkunft (`"null"`) ergibt keinen Host.
+ */
 export function hostVon(frame: WebFrameMain): string | null {
+  return httpHost(frame.url) ?? httpHost(frame.origin);
+}
+
+function httpHost(adresse: unknown): string | null {
+  if (typeof adresse !== 'string') return null;
   try {
-    const u = new URL(frame.url);
+    const u = new URL(adresse);
     return u.protocol === 'http:' || u.protocol === 'https:' ? u.hostname : null;
   } catch {
     return null;

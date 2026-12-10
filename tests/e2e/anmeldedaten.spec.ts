@@ -176,6 +176,40 @@ test('Rahmen: das Passwort der Hauptseite landet nie in einem Rahmen mit anderem
   });
 });
 
+test('Rahmen ohne eigene Adresse: Host aus der Herkunft, sonst nichts (D-16)', async () => {
+  await mitApp(async (l) => {
+    await datenSetzen(l.fenster, K1_A1, [{ host: 'localhost', passwort: SEITE }]);
+    const laden = async (tab: string, teil = 'about:srcdoc'): Promise<void> => {
+      await expect.poll(() => hook<boolean>(l.app, 'rahmenAuswerten', tab, teil, '!!document.getElementById("pw")').catch(() => false)).toBe(true);
+    };
+
+    // srcdoc mit der Herkunft der Seite: deren Seiten-Passwort.
+    const tab = await hook<string>(l.app, 'oeffneTab', K1_A1, `http://localhost:${l.port}/srcdoc`);
+    await laden(tab);
+    await fokus(l, tab, 'about:srcdoc', 'pw');
+    expect(await einsetzen(l, K1_A1, 'passwort')).toBe('Passwort eingesetzt (Seiten-Passwort für localhost).');
+    expect(await wert(l, tab, 'about:srcdoc', 'pw')).toBe(SEITE);
+
+    // data: bleibt im Prozess der Seite, hat aber eine undurchsichtige Herkunft: kein Passwort, auch nicht das Standard-Passwort.
+    const tab2 = await hook<string>(l.app, 'oeffneTab', K1_A1, `http://localhost:${l.port}/srcdoc?art=data`);
+    await laden(tab2, 'data:');
+    await fokus(l, tab2, 'data:', 'pw');
+    expect(await einsetzen(l, K1_A1, 'passwort')).toBe('Passwort hier nicht möglich: Herkunft des Bereichs nicht erkennbar.');
+    const zeile = await l.fenster.evaluate((id) => (window as unknown as { kb: { anmeldungZiel(i: string): Promise<string> } }).kb.anmeldungZiel(id), K1_A1);
+    expect(zeile).toBe('Ziel: Passwortfeld · Herkunft unbekannt, kein Passwort');
+    expect(await wert(l, tab2, 'data:', 'pw')).toBe('');
+
+    // Sandbox ohne allow-same-origin: ebenfalls nichts. Electron 45 legt solche Rahmen in einen eigenen Prozess, dann greift zuerst F-7.
+    const tab3 = await hook<string>(l.app, 'oeffneTab', K1_A1, `http://localhost:${l.port}/srcdoc?art=sandbox`);
+    await laden(tab3, 'about:srcdoc');
+    await fokus(l, tab3, 'about:srcdoc', 'pw');
+    expect(['Passwort hier nicht möglich: Herkunft des Bereichs nicht erkennbar.', 'In diesem eingebetteten Bereich nicht möglich.']).toContain(
+      await einsetzen(l, K1_A1, 'passwort'),
+    );
+    expect(await wert(l, tab3, 'about:srcdoc', 'pw')).toBe('');
+  });
+});
+
 test('Fremder Anwender und Wegwerf-Tab: nichts wird eingesetzt', async () => {
   await mitApp(async (l) => {
     await datenSetzen(l.fenster, K1_A1);

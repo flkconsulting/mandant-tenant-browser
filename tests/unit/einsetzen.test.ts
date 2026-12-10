@@ -16,7 +16,7 @@ const ipc = vi.hoisted(() => {
 });
 vi.mock('electron', () => ({ ipcMain: { on: ipc.on, removeListener: ipc.removeListener } }));
 
-import { einsetzenEntscheiden, feldAbfragen, feldBestaetigen, hostVon, mitZeitlimit, rahmenEigenerProzess, zielzeile, einsetzTabWaehlen } from '../../src/main/einsetzen';
+import { einsetzenEntscheiden, feldAbfragen, MELDUNG_OHNE_HERKUNFT, feldBestaetigen, hostVon, mitZeitlimit, rahmenEigenerProzess, zielzeile, einsetzTabWaehlen } from '../../src/main/einsetzen';
 
 const daten: Anmeldedaten = {
   anmeldename: 'frank.beispiel',
@@ -32,7 +32,7 @@ describe('einsetzenEntscheiden: Passwort', () => {
     });
   });
   it('Standard bei anderem Host und bei www (D-14)', () => {
-    for (const host of ['andere.example.test', 'www.portal.example.test', null]) {
+    for (const host of ['andere.example.test', 'www.portal.example.test']) {
       expect(einsetzenEntscheiden({ aktion: 'passwort', art: 'password', host, daten })).toEqual({
         ok: true, text: 'Testwert-1', meldung: 'Passwort eingesetzt (Standard-Passwort).',
       });
@@ -43,6 +43,18 @@ describe('einsetzenEntscheiden: Passwort', () => {
       expect(einsetzenEntscheiden({ aktion: 'passwort', art, host: 'a.example.test', daten })).toEqual({ ok: false, meldung: PW_MELDUNG });
     }
     expect(einsetzenEntscheiden({ aktion: 'passwort', art: 'keins', host: 'a.example.test', daten })).toEqual({ ok: false, meldung: 'Kein Feld ausgewählt.' });
+  });
+});
+
+describe('einsetzenEntscheiden: Rahmen ohne erkennbare Herkunft (D-16)', () => {
+  it('Passwort: nichts einsetzen, auch ohne Seiten-Passwörter', () => {
+    const nurStandard: Anmeldedaten = { anmeldename: 'x', passwort: 'Testwert-Standard', seiten: [] };
+    for (const d of [daten, nurStandard]) {
+      expect(einsetzenEntscheiden({ aktion: 'passwort', art: 'password', host: null, daten: d })).toEqual({ ok: false, meldung: MELDUNG_OHNE_HERKUNFT });
+    }
+  });
+  it('Anmeldename bleibt möglich', () => {
+    expect(einsetzenEntscheiden({ aktion: 'name', art: 'text', host: null, daten })).toEqual({ ok: true, text: 'frank.beispiel', meldung: 'Anmeldename eingesetzt.' });
   });
 });
 
@@ -88,7 +100,7 @@ describe('zielzeile', () => {
   it('Textfeld, ohne Feld, ohne Host', () => {
     expect(zielzeile({ art: 'text', host: 'a.example.test', daten })).toBe('Ziel: Textfeld auf a.example.test');
     expect(zielzeile({ art: 'keins', host: 'a.example.test', daten })).toBe('Ziel: kein Feld ausgewählt');
-    expect(zielzeile({ art: 'password', host: null, daten })).toBe('Ziel: Passwortfeld · Standard-Passwort');
+    expect(zielzeile({ art: 'password', host: null, daten })).toBe('Ziel: Passwortfeld · Herkunft unbekannt, kein Passwort');
   });
   it('Passwortfeld ohne hinterlegtes Passwort: nichts hinterlegt', () => {
     expect(zielzeile({ art: 'password', host: 'a.example.test', daten: undefined })).toBe('Ziel: Passwortfeld auf a.example.test · nichts hinterlegt');
@@ -120,6 +132,20 @@ describe('hostVon', () => {
     expect(hostVon({ url: 'file:///x' } as never)).toBeNull();
     expect(hostVon({ url: 'about:blank' } as never)).toBeNull();
     expect(hostVon({ url: 'kaputt' } as never)).toBeNull();
+  });
+  it('ohne eigene Adresse: Host aus der Herkunft (D-16)', () => {
+    expect(hostVon({ url: 'about:blank', origin: 'https://portal.example.test' } as never)).toBe('portal.example.test');
+    expect(hostVon({ url: 'about:srcdoc', origin: 'https://portal.example.test:8443' } as never)).toBe('portal.example.test');
+    expect(hostVon({ url: 'blob:https://portal.example.test/0a1b', origin: 'https://portal.example.test' } as never)).toBe('portal.example.test');
+    expect(hostVon({ url: '', origin: 'http://a.example.test' } as never)).toBe('a.example.test');
+  });
+  it('undurchsichtige oder fremde Herkunft: kein Host', () => {
+    expect(hostVon({ url: 'about:srcdoc', origin: 'null' } as never)).toBeNull();
+    expect(hostVon({ url: 'data:text/html,x', origin: 'null' } as never)).toBeNull();
+    expect(hostVon({ url: 'file:///x', origin: 'file://' } as never)).toBeNull();
+  });
+  it('eigene http-Adresse geht vor der Herkunft (Sandbox-Rahmen)', () => {
+    expect(hostVon({ url: 'https://login.example.test/x', origin: 'null' } as never)).toBe('login.example.test');
   });
 });
 

@@ -126,6 +126,7 @@ Regeln (D-12):
 
 Welches Passwort (D-14):
 - Gibt es für den Host des Bereichs, der das Feld enthält, ein Seiten-Passwort, wird dieses eingesetzt, sonst das Standard-Passwort. Bei einem eingebetteten Bereich zählt dessen Adresse, nicht die der umgebenden Seite.
+- Hat ein eingebetteter Bereich keine eigene Adresse (z. B. leer oder von der Seite selbst erzeugt), zählt die Herkunft, aus der er stammt (D-16). Ist keine Herkunft erkennbar, wird kein Passwort eingesetzt, auch nicht das Standard-Passwort: Hinweis „Passwort hier nicht möglich: Herkunft des Bereichs nicht erkennbar.“, Zielzeile „Ziel: Passwortfeld · Herkunft unbekannt, kein Passwort“. Der Anmeldename lässt sich dort weiter einsetzen.
 - Der Host muss genau übereinstimmen: ohne „www“ und ohne Subdomänen. Soll dasselbe Passwort für eine weitere Adresse gelten, wird sie als eigene Zeile eingetragen.
 
 Pop-ups (D-13): Öffnet eine Anmeldung ein Pop-up-Fenster (z. B. MFA), gilt das Einsetzen für das zuletzt benutzte Pop-up des Anwenders, sonst für den aktiven Tab.
