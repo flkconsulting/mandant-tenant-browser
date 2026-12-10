@@ -7,6 +7,7 @@
 | version | line | state | train | notes |
 | --- | --- | --- | --- | --- |
 <!-- | 1.0.0 | release/1.0 | planned | | | -->
+| 1.0.0 | main | planned | | Versionsnummer gesetzt 10.12. (Frank: „setz die Anwendung bitte auf Version 1.0.0“); enthält T-1; Paket mit 1.0.0 noch nicht gebaut |
 
 ## Deliveries
 
