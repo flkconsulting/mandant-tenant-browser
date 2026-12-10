@@ -16,7 +16,7 @@ const ipc = vi.hoisted(() => {
 });
 vi.mock('electron', () => ({ ipcMain: { on: ipc.on, removeListener: ipc.removeListener } }));
 
-import { einsetzenEntscheiden, feldAbfragen, hostVon, rahmenEigenerProzess, zielzeile } from '../../src/main/einsetzen';
+import { einsetzenEntscheiden, feldAbfragen, feldBestaetigen, hostVon, mitZeitlimit, rahmenEigenerProzess, zielzeile } from '../../src/main/einsetzen';
 
 const daten: Anmeldedaten = {
   anmeldename: 'frank.beispiel',
@@ -153,5 +153,40 @@ describe('rahmenEigenerProzess', () => {
   });
   it('anderer Prozess: nicht erlaubt', () => {
     expect(rahmenEigenerProzess({ processId: 11 } as never, haupt as never)).toBe(true);
+  });
+});
+
+describe('feldBestaetigen', () => {
+  const rahmen = (url = 'http://a.example.test/') => ({ url, isDestroyed: () => false });
+  it('gleiche Art und Adresse: bestätigt', async () => {
+    const f = rahmen();
+    expect(await feldBestaetigen(f as never, 'password', f.url, async () => 'password')).toBe(true);
+  });
+  it('geänderte Art: nicht bestätigt', async () => {
+    const f = rahmen();
+    expect(await feldBestaetigen(f as never, 'password', f.url, async () => 'text')).toBe(false);
+    expect(await feldBestaetigen(f as never, 'password', f.url, async () => null)).toBe(false);
+  });
+  it('Adresse vorher oder während der Abfrage geändert: nicht bestätigt', async () => {
+    const f = rahmen('http://b.example.test/');
+    expect(await feldBestaetigen(f as never, 'password', 'http://a.example.test/', async () => 'password')).toBe(false);
+    const g = rahmen();
+    expect(
+      await feldBestaetigen(g as never, 'password', g.url, async () => {
+        g.url = 'http://c.example.test/';
+        return 'password';
+      }),
+    ).toBe(false);
+  });
+  it('zerstörter Rahmen: nicht bestätigt', async () => {
+    const f = { url: 'x', isDestroyed: () => true };
+    expect(await feldBestaetigen(f as never, 'password', 'x', async () => 'password')).toBe(false);
+  });
+});
+
+describe('mitZeitlimit', () => {
+  it('liefert das Ergebnis oder lehnt nach Ablauf ab', async () => {
+    await expect(mitZeitlimit(Promise.resolve(5), 50)).resolves.toBe(5);
+    await expect(mitZeitlimit(new Promise(() => {}), 20)).rejects.toThrow();
   });
 });

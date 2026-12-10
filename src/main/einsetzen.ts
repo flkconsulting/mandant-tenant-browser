@@ -89,3 +89,32 @@ export const MELDUNG_EIGENER_PROZESS = 'In diesem eingebetteten Bereich nicht m�
 export function rahmenEigenerProzess(frame: WebFrameMain, hauptrahmen: WebFrameMain): boolean {
   return frame !== hauptrahmen && frame.processId !== hauptrahmen.processId;
 }
+
+/** Vor dem Einsetzen: Rahmen lebt, Adresse und Feldart sind unverändert gegenüber der ersten Abfrage. */
+export async function feldBestaetigen(
+  frame: WebFrameMain,
+  art: FeldArt,
+  url: string,
+  abfragen: (f: WebFrameMain) => Promise<FeldArt | null> = feldAbfragen,
+): Promise<boolean> {
+  if (frame.isDestroyed() || frame.url !== url) return false;
+  const jetzt = await abfragen(frame);
+  return jetzt === art && !frame.isDestroyed() && frame.url === url;
+}
+
+/** Wartet höchstens `ms`; bei Ablauf wird abgelehnt (der Aufruf selbst läuft weiter). */
+export function mitZeitlimit<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((ok, nein) => {
+    const t = setTimeout(() => nein(new Error('Zeitlimit')), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        ok(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        nein(e);
+      },
+    );
+  });
+}

@@ -32,7 +32,7 @@ export class TabManager {
   private readonly popupTab = new Map<BrowserWindow, string>();
   private bereich: Rectangle = { x: 0, y: 0, width: 800, height: 600 };
   private aktiv: string | null = null;
-  /** Zuletzt fokussiertes Pop-up; das Hauptfenster oder ein Tabwechsel setzt es zurück (D-13). */
+  /** Zuletzt fokussiertes Pop-up; ein Fokus im Inhalt eines Tabs oder ein Tabwechsel setzt es zurück (D-13). */
   private letztesPopup: BrowserWindow | null = null;
 
   constructor(
@@ -43,9 +43,6 @@ export class TabManager {
   ) {
     // Electron zerstört Kind-Ansichten beim Schließen des Fensters nicht selbst.
     fenster.once('closed', () => this.alleSchliessen());
-    fenster.on('focus', () => {
-      this.letztesPopup = null;
-    });
   }
 
   private alleSchliessen(): void {
@@ -210,6 +207,10 @@ export class TabManager {
     wc.on('did-navigate', (_e, url) => this.merken(tabId, url));
     wc.on('did-navigate-in-page', (_e, url, hauptFrame) => {
       if (hauptFrame) this.merken(tabId, url);
+    });
+    // Ein Klick in einen Tab macht den Tab wieder zum Ziel; das Hauptfenster (Seitenleiste) tut das nicht (D-13).
+    wc.on('focus', () => {
+      this.letztesPopup = null;
     });
     this.fensterBehandlung(tabId, wc);
   }

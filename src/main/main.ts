@@ -7,7 +7,7 @@ import type { Anmeldedaten, AppZustand, Id } from '../shared/model';
 import { kundenAnsicht } from './ansicht';
 import { ipcAnfragenRegistrieren, ipcRegistrieren } from './ipc';
 import { anmeldedatenBereinigen, anmeldedatenSetzen } from './anmeldedaten';
-import { einsetzenEntscheiden, feldAbfragen, hostVon, MELDUNG_EIGENER_PROZESS, rahmenEigenerProzess, zielzeile } from './einsetzen';
+import { einsetzenEntscheiden, feldAbfragen, hostVon, feldBestaetigen, MELDUNG_EIGENER_PROZESS, mitZeitlimit, rahmenEigenerProzess, zielzeile } from './einsetzen';
 import type { FeldArt } from '../shared/feldart';
 import { menueVorlage } from './favoritenmenue';
 import {
@@ -374,7 +374,7 @@ function aufforderungSenden(a: Aufforderung): void {
 
 type EinsetzLage =
   | { ok: false; meldung: string }
-  | { ok: true; wc: WebContents; frame: WebFrameMain; art: FeldArt; host: string | null; daten: Anmeldedaten | undefined };
+  | { ok: true; wc: WebContents; frame: WebFrameMain; url: string; art: FeldArt; host: string | null; daten: Anmeldedaten | undefined };
 
 /** Ziel (D-13), Besitzprüfung und Feldart; gemeinsam für Einsetzen und Zielzeile. Nichts hiervon enthält je einen Wert in Meldungen. */
 async function einsetzLage(anwenderId: Id): Promise<EinsetzLage> {
@@ -393,9 +393,10 @@ async function einsetzLage(anwenderId: Id): Promise<EinsetzLage> {
   const frame = ziel.wc.focusedFrame;
   if (!frame || frame.isDestroyed()) return { ok: false, meldung: 'Kein Feld ausgewählt.' };
   if (rahmenEigenerProzess(frame, ziel.wc.mainFrame)) return { ok: false, meldung: MELDUNG_EIGENER_PROZESS };
+  const url = frame.url;
   const art = await feldAbfragen(frame);
   if (art === null) return { ok: false, meldung: 'Kein Feld ausgewählt.' };
-  return { ok: true, wc: ziel.wc, frame, art, host: hostVon(frame), daten: anwender.anmeldedaten };
+  return { ok: true, wc: ziel.wc, frame, url, art, host: hostVon(frame), daten: anwender.anmeldedaten };
 }
 
 async function anmeldungEinsetzen(anwenderId: Id, aktion: 'name' | 'passwort'): Promise<void> {
@@ -404,12 +405,15 @@ async function anmeldungEinsetzen(anwenderId: Id, aktion: 'name' | 'passwort'): 
     if (!lage.ok) return hinweisZeigen(lage.meldung);
     const r = einsetzenEntscheiden({ aktion, art: lage.art, host: lage.host, daten: lage.daten });
     if (!r.ok) return hinweisZeigen(r.meldung);
-    // Der Fokus darf sich während der Abfrage nicht verschoben haben.
-    if (lage.wc.isDestroyed() || lage.frame.isDestroyed() || lage.wc.focusedFrame !== lage.frame) {
+    // Die Abfrage liegt bis zu 1 s zurück: Art und Adresse erneut prüfen, dann ohne weiteres await einsetzen.
+    const unveraendert = await feldBestaetigen(lage.frame, lage.art, lage.url);
+    if (!unveraendert || lage.wc.isDestroyed() || lage.wc.focusedFrame !== lage.frame) {
       return hinweisZeigen('Kein Feld ausgewählt.');
     }
-    await lage.wc.insertText(r.text);
-    hinweisZeigen(r.meldung);
+    const e2 = einsetzenEntscheiden({ aktion, art: lage.art, host: hostVon(lage.frame), daten: lage.daten });
+    if (!e2.ok) return hinweisZeigen(e2.meldung);
+    await mitZeitlimit(lage.wc.insertText(e2.text), 3000);
+    hinweisZeigen(e2.meldung);
   } catch (e) {
     // Nur die Fehlerklasse: Meldungen können Werte enthalten.
     console.error('Einsetzen fehlgeschlagen:', e instanceof Error ? e.name : 'Fehler');
@@ -796,13 +800,14 @@ function testhakenInstallieren(tm: TabManager): void {
       const frame = urlTeil === '' ? wc.mainFrame : wc.mainFrame.framesInSubtree.find((f) => f.url.includes(urlTeil));
       return frame ? frame.executeJavaScript(code) : Promise.reject(new Error('Rahmen nicht gefunden'));
     },
-    /** Das Hauptfenster oder ein Pop-up wirklich fokussieren (löst `focus` aus). */
-    fensterFokus(ziel: 'haupt' | number): void {
-      if (ziel === 'haupt') ui?.focus();
-      else {
-        const wc = tm.popups()[ziel];
-        if (wc) BrowserWindow.fromWebContents(wc)?.focus();
-      }
+    /** Den Inhalt eines Tabs fokussieren (wie ein Klick in die Seite). */
+    tabFokus(tabId: string): void {
+      tm.contents(tabId)?.focus();
+    },
+    /** Ein Pop-up fokussieren (löst `focus` des Fensters aus). */
+    fensterFokus(index: number): void {
+      const wc = tm.popups()[index];
+      if (wc) BrowserWindow.fromWebContents(wc)?.focus();
     },
     schliessen(tabId: string): void {
       befehlAusfuehren({ art: 'tabSchliessen', tabId });

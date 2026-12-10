@@ -157,6 +157,25 @@ test('Rahmen: Host des fokussierten Rahmens zählt, kein www (D-14)', async () =
   });
 });
 
+test('Rahmen: das Passwort der Hauptseite landet nie in einem Rahmen mit anderem Host', async () => {
+  await mitApp(async (l) => {
+    await datenSetzen(l.fenster, K1_A1, [
+      { host: 'www.localhost', passwort: 'Testwert-Haupt' },
+      { host: 'localhost', passwort: SEITE },
+    ]);
+    const tab = await hook<string>(l.app, 'oeffneTab', K1_A1, `http://www.localhost:${l.port}/rahmen`);
+    for (const teil of [`//localhost:${l.port}/anmeldung`, `//www.localhost:${l.port}/anmeldung`]) {
+      await expect.poll(() => hook<boolean>(l.app, 'rahmenAuswerten', tab, teil, 'document.readyState === "complete"').catch(() => false)).toBe(true);
+    }
+    // Rahmen mit anderem Host (localhost): entweder dessen eigenes Passwort oder Abbruch, nie das der Hauptseite.
+    await fokus(l, tab, `//localhost:${l.port}/anmeldung`, 'pw');
+    const meldung = await einsetzen(l, K1_A1, 'passwort');
+    expect([ 'Passwort eingesetzt (Seiten-Passwort für localhost).', 'In diesem eingebetteten Bereich nicht möglich.' ]).toContain(meldung);
+    const ausserhalb = await wert(l, tab, `//localhost:${l.port}/anmeldung`, 'pw').catch(() => '');
+    expect(ausserhalb).not.toBe('Testwert-Haupt');
+  });
+});
+
 test('Fremder Anwender und Wegwerf-Tab: nichts wird eingesetzt', async () => {
   await mitApp(async (l) => {
     await datenSetzen(l.fenster, K1_A1);
@@ -199,8 +218,15 @@ test('Pop-up (D-13): Ziel ist das zuletzt benutzte Pop-up des eigenen Anwenders'
       expect(await einsetzen(l, K1_A2, 'passwort')).toMatch(/^Der aktive Tab gehört zu .+\.$/);
       expect(await wert(l, 'popup:0', '', 'pw')).toBe('');
 
-      // Zurück im Hauptfenster gilt wieder der aktive Tab.
-      await hook(l.app, 'fensterFokus', 'haupt');
+      // Klick in die Seitenleiste (Hauptfenster ohne Fokus in einem Tab): das Pop-up bleibt das Ziel (D-13).
+      await l.fenster.locator('input.url').click(); // echter Klick in die Seitenleiste
+      expect(await einsetzen(l, K1_A1, 'passwort')).toBe('Passwort eingesetzt (Standard-Passwort).');
+      expect(await wert(l, 'popup:0', '', 'pw')).toBe(STANDARD);
+      expect(await wert(l, tab, '', 'pw')).toBe('');
+
+      // Fokus in den Inhalt eines Tabs: wieder gilt der aktive Tab.
+      await leeren(l, 'popup:0', '');
+      await hook(l.app, 'tabFokus', tab);
       await fokus(l, tab, '', 'pw');
       expect(await einsetzen(l, K1_A1, 'passwort')).toBe('Passwort eingesetzt (Standard-Passwort).');
       expect(await wert(l, tab, '', 'pw')).toBe(STANDARD);
