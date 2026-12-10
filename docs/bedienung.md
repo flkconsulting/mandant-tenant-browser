@@ -116,7 +116,7 @@ Hinterlegen:
 Einsetzen:
 - In der Seitenleiste hat jeder Anwender einen Schlüssel-Knopf (🔑) neben „+“ und „✎“. Er ist hervorgehoben, wenn etwas hinterlegt ist. Ein Klick klappt unter der Zeile ein kleines Menü auf; ein weiterer Klick auf den Knopf oder ein Klick daneben schließt es.
 - Das Menü bietet „Anmeldename einsetzen“ und „Passwort einsetzen“. Ist noch nichts hinterlegt, steht dort „Anmeldedaten hinterlegen …“, das den Dialog öffnet.
-- Darunter zeigt das Menü, wohin eingesetzt würde (aktiver Tab oder ein Pop-up-Fenster).
+- Darunter zeigt das Menü als „Ziel“, wohin eingesetzt würde (aktiver Tab oder ein Pop-up-Fenster dieses Anwenders), z. B. „Ziel: Passwortfeld auf portal.example.test · Standard-Passwort“. Bei einem Passwortfeld steht hinten, welches Passwort gilt: „Seiten-Passwort“, „Standard-Passwort“ oder „nichts hinterlegt“. Weitere Zeilen: „Ziel: Textfeld auf …“, „Ziel: anderes Feld auf …“, „Ziel: kein Feld ausgewählt“. Die Zeile fragt nur ab; sie holt weder Tab noch Pop-up nach vorn und zeigt nie einen Wert.
 - Zuerst in der Seite das gewünschte Feld anklicken, dann in der Seitenleiste auf „Anmeldename einsetzen“ oder „Passwort einsetzen“. Der Wert landet in diesem Feld. Das Ergebnis erscheint als kurzer Hinweis, z. B. „Passwort eingesetzt (Standard-Passwort).“; der eingesetzte Wert selbst steht nie im Hinweis.
 
 Regeln (D-12):

@@ -40,11 +40,24 @@ export function zielzeile(p: { art: FeldArt; host: string | null; daten: Anmelde
   const auf = p.host ? ` auf ${p.host}` : '';
   if (p.art === 'password') {
     const w = passwortWaehlen(p.daten, p.host);
-    const quelle = w?.quelle === 'seite' ? 'Seiten-Passwort' : 'Standard-Passwort';
+    const quelle = w === null ? 'nichts hinterlegt' : w.quelle === 'seite' ? 'Seiten-Passwort' : 'Standard-Passwort';
     return `Ziel: Passwortfeld${auf} · ${quelle}`;
   }
   if (p.art === 'sonstiges') return `Ziel: anderes Feld${auf}`;
   return `Ziel: Textfeld${auf}`;
+}
+
+/**
+ * Wahl des Ziel-Tabs (D-13, Spec 7.4.1): das zuletzt benutzte Pop-up, wenn sein Tab dem Anwender gehört,
+ * sonst der aktive Tab (dort greifen die Besitz- und Wegwerf-Prüfungen).
+ */
+export function einsetzTabWaehlen(p: {
+  popupTabId: string | null;
+  aktivTabId: string | null;
+  gehoertDazu: (tabId: string) => boolean;
+}): { tabId: string; popup: boolean } | null {
+  if (p.popupTabId && p.gehoertDazu(p.popupTabId)) return { tabId: p.popupTabId, popup: true };
+  return p.aktivTabId ? { tabId: p.aktivTabId, popup: false } : null;
 }
 
 /** Host eines Rahmens, nur für http und https. */

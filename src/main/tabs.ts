@@ -1,5 +1,6 @@
 import { BrowserWindow, WebContentsView, type BaseWindow, type Rectangle, type WebContents } from 'electron';
 import path from 'node:path';
+import { einsetzTabWaehlen } from './einsetzen';
 import { popupTitel } from './popup';
 import { sitzungFuer } from './sitzung';
 import { unsichtbarModus } from './unsichtbar';
@@ -163,16 +164,19 @@ export class TabManager {
     return null;
   }
 
-  /** Ziel des Einsetzens (D-13): zuletzt benutztes Pop-up, falls vorhanden und offen, sonst der aktive Tab. */
-  einsetzZiel(): { tabId: string; wc: WebContents } | null {
+  /** Ziel des Einsetzens (D-13, Spec 7.4.1): zuletzt benutztes Pop-up, falls offen und sein Tab zum Anwender gehört, sonst der aktive Tab. */
+  einsetzZiel(gehoertDazu: (tabId: string) => boolean): { tabId: string; wc: WebContents } | null {
     const p = this.letztesPopup;
-    if (p && !p.isDestroyed() && !p.webContents.isDestroyed()) {
-      const tabId = this.popupTab.get(p);
-      if (tabId) return { tabId, wc: p.webContents };
-    }
-    if (!this.aktiv) return null;
-    const wc = this.contents(this.aktiv);
-    return wc && !wc.isDestroyed() ? { tabId: this.aktiv, wc } : null;
+    const offen = p && !p.isDestroyed() && !p.webContents.isDestroyed() ? p : null;
+    const w = einsetzTabWaehlen({
+      popupTabId: offen ? (this.popupTab.get(offen) ?? null) : null,
+      aktivTabId: this.aktiv,
+      gehoertDazu,
+    });
+    if (!w) return null;
+    if (w.popup && offen) return { tabId: w.tabId, wc: offen.webContents };
+    const wc = this.contents(w.tabId);
+    return wc && !wc.isDestroyed() ? { tabId: w.tabId, wc } : null;
   }
 
   popups(): WebContents[] {

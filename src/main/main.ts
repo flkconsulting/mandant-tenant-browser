@@ -377,9 +377,9 @@ type EinsetzLage =
   | { ok: true; wc: WebContents; frame: WebFrameMain; url: string; art: FeldArt; host: string | null; daten: Anmeldedaten | undefined };
 
 /** Ziel (D-13), Besitzprüfung und Feldart; gemeinsam für Einsetzen und Zielzeile. Nichts hiervon enthält je einen Wert in Meldungen. */
-async function einsetzLage(anwenderId: Id): Promise<EinsetzLage> {
+async function einsetzLage(anwenderId: Id, fokussieren: boolean): Promise<EinsetzLage> {
   const anwender = zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === anwenderId);
-  const ziel = tabManager?.einsetzZiel() ?? null;
+  const ziel = tabManager?.einsetzZiel((tabId) => zustand.tabs.find((t) => t.id === tabId)?.anwenderId === anwenderId) ?? null;
   if (!anwender || !ziel) return { ok: false, meldung: 'Kein Feld ausgewählt.' };
   if (wegwerfTabs.has(ziel.tabId)) return { ok: false, meldung: 'Im Wegwerf-Tab nicht möglich.' };
   const tab = zustand.tabs.find((t) => t.id === ziel.tabId);
@@ -389,7 +389,8 @@ async function einsetzLage(anwenderId: Id): Promise<EinsetzLage> {
     return { ok: false, meldung: `Der aktive Tab gehört zu ${besitzer?.name ?? 'einem anderen Anwender'}.` };
   }
   // Nach einem Klick in die Seitenleiste hat der Tab den Fokus nicht; focus() stellt ihn her (F-6).
-  ziel.wc.focus();
+  // Die Zielzeile fragt nur und holt weder Tab noch Pop-up nach vorn.
+  if (fokussieren) ziel.wc.focus();
   const frame = ziel.wc.focusedFrame;
   if (!frame || frame.isDestroyed()) return { ok: false, meldung: 'Kein Feld ausgewählt.' };
   if (rahmenEigenerProzess(frame, ziel.wc.mainFrame)) return { ok: false, meldung: MELDUNG_EIGENER_PROZESS };
@@ -401,7 +402,7 @@ async function einsetzLage(anwenderId: Id): Promise<EinsetzLage> {
 
 async function anmeldungEinsetzen(anwenderId: Id, aktion: 'name' | 'passwort'): Promise<void> {
   try {
-    const lage = await einsetzLage(anwenderId);
+    const lage = await einsetzLage(anwenderId, true);
     if (!lage.ok) return hinweisZeigen(lage.meldung);
     const r = einsetzenEntscheiden({ aktion, art: lage.art, host: lage.host, daten: lage.daten });
     if (!r.ok) return hinweisZeigen(r.meldung);
@@ -422,7 +423,7 @@ async function anmeldungEinsetzen(anwenderId: Id, aktion: 'name' | 'passwort'): 
 }
 
 async function anmeldungZielzeile(anwenderId: Id): Promise<string> {
-  const lage = await einsetzLage(anwenderId);
+  const lage = await einsetzLage(anwenderId, false);
   return lage.ok ? zielzeile({ art: lage.art, host: lage.host, daten: lage.daten }) : lage.meldung;
 }
 

@@ -213,10 +213,11 @@ test('Pop-up (D-13): Ziel ist das zuletzt benutzte Pop-up des eigenen Anwenders'
       expect(await wert(l, 'popup:0', '', 'pw')).toBe(STANDARD);
       expect(await wert(l, tab, '', 'pw')).toBe('');
 
-      // Pop-up gehört zu einem Tab eines anderen Anwenders: nichts eingesetzt.
+      // Pop-up gehört zu einem Tab eines anderen Anwenders: Rückfall auf den aktiven Tab (Spec 7.4.1), der A1 gehört -> Hinweis, nichts im Pop-up.
       await leeren(l, 'popup:0', '');
       expect(await einsetzen(l, K1_A2, 'passwort')).toMatch(/^Der aktive Tab gehört zu .+\.$/);
       expect(await wert(l, 'popup:0', '', 'pw')).toBe('');
+      expect(await wert(l, tab, '', 'pw')).toBe('');
 
       // Klick in die Seitenleiste (Hauptfenster ohne Fokus in einem Tab): das Pop-up bleibt das Ziel (D-13).
       await l.fenster.locator('input.url').click(); // echter Klick in die Seitenleiste

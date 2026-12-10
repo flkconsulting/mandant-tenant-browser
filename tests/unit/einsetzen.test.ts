@@ -16,7 +16,7 @@ const ipc = vi.hoisted(() => {
 });
 vi.mock('electron', () => ({ ipcMain: { on: ipc.on, removeListener: ipc.removeListener } }));
 
-import { einsetzenEntscheiden, feldAbfragen, feldBestaetigen, hostVon, mitZeitlimit, rahmenEigenerProzess, zielzeile } from '../../src/main/einsetzen';
+import { einsetzenEntscheiden, feldAbfragen, feldBestaetigen, hostVon, mitZeitlimit, rahmenEigenerProzess, zielzeile, einsetzTabWaehlen } from '../../src/main/einsetzen';
 
 const daten: Anmeldedaten = {
   anmeldename: 'frank.beispiel',
@@ -90,9 +90,27 @@ describe('zielzeile', () => {
     expect(zielzeile({ art: 'keins', host: 'a.example.test', daten })).toBe('Ziel: kein Feld ausgewählt');
     expect(zielzeile({ art: 'password', host: null, daten })).toBe('Ziel: Passwortfeld · Standard-Passwort');
   });
+  it('Passwortfeld ohne hinterlegtes Passwort: nichts hinterlegt', () => {
+    expect(zielzeile({ art: 'password', host: 'a.example.test', daten: undefined })).toBe('Ziel: Passwortfeld auf a.example.test · nichts hinterlegt');
+    expect(zielzeile({ art: 'password', host: 'a.example.test', daten: { anmeldename: 'x', passwort: '', seiten: [] } })).toBe('Ziel: Passwortfeld auf a.example.test · nichts hinterlegt');
+  });
   it('enthält nie einen Wert', () => {
     expect(zielzeile({ art: 'password', host: 'portal.example.test', daten })).not.toContain('Testwert');
     expect(zielzeile({ art: 'text', host: 'x.example.test', daten })).not.toContain('frank.beispiel');
+  });
+});
+
+describe('einsetzTabWaehlen (D-13, Spec 7.4.1)', () => {
+  const gehoertA = (id: string): boolean => id.startsWith('a');
+  it('Pop-up eines eigenen Tabs gewinnt vor dem aktiven Tab', () => {
+    expect(einsetzTabWaehlen({ popupTabId: 'a1', aktivTabId: 'a2', gehoertDazu: gehoertA })).toEqual({ tabId: 'a1', popup: true });
+  });
+  it('Pop-up eines fremden Tabs: Rückfall auf den aktiven Tab', () => {
+    expect(einsetzTabWaehlen({ popupTabId: 'b1', aktivTabId: 'a2', gehoertDazu: gehoertA })).toEqual({ tabId: 'a2', popup: false });
+  });
+  it('ohne Pop-up der aktive Tab, ohne beides null', () => {
+    expect(einsetzTabWaehlen({ popupTabId: null, aktivTabId: 'b2', gehoertDazu: gehoertA })).toEqual({ tabId: 'b2', popup: false });
+    expect(einsetzTabWaehlen({ popupTabId: null, aktivTabId: null, gehoertDazu: gehoertA })).toBeNull();
   });
 });
 
