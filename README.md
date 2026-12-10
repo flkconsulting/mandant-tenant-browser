@@ -96,4 +96,4 @@ Die Arbeitsregeln für Mitwirkende und Coding-Agents stehen in [AGENTS.md](AGENT
 
 ## Lizenz
 
-Noch nicht festgelegt.
+[MIT](LICENSE)

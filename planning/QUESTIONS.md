@@ -2,7 +2,6 @@
 
 ## Present to user
 <!-- Open Q-entries the user must see first; keep the list short. -->
-- Q-16 Lizenz für das öffentliche Repo
 
 ## All questions
 Format: `Q-<n>` | question | recommendation with reason | state (`open` / `answered -> D-x` / `obsolete`)
@@ -22,4 +21,4 @@ Q-12 | T-1: Gilt „Anmeldename/Passwort einsetzen“ auch in Pop-up-Fenstern, d
 Q-13 | T-1: Gilt ein Seiten-Passwort nur für genau den eingetragenen Host (portal.x.de) oder auch für www bzw. Subdomänen? | Empfehlung: nur genau der Host; braucht eine zweite Adresse dasselbe Passwort, wird sie als eigene Zeile eingetragen. Weil sonst ein Passwort an eine Seite gehen kann, für die es nicht gedacht ist. | answered -> D-14
 Q-14 | T-1: Soll das Einsetzen auch in eingebetteten Rahmen fremder Herkunft (eigener Prozess) gehen? Heute bricht der MTB dort mit Meldung ab (F-7). Ersatzweg wäre frame.executeJavaScript mit execCommand('insertText'); dabei steht der Wert im Skripttext, der in der Seite läuft. | Empfehlung: vorerst nein (Meldung), erst bei konkretem Bedarf an einem echten Portal prüfen. | answered -> D-15
 Q-15 | T-1: Ein eingebetteter Rahmen ohne eigene Adresse (about:blank, srcdoc, blob) hat keinen Host; der MTB setzt dort heute das Standard-Passwort ein, auch wenn die Seite drumherum ein eigenes Seiten-Passwort hat (Schlussreview T-1, Minor 2). Spec und D-14 decken das wörtlich. Soll das so bleiben? A: so lassen (kein Aufwand, Standard-Passwort kann dorthin gelangen) · B: Host aus der Herkunft des Rahmens ableiten, ohne erkennbare Herkunft nichts einsetzen (kleiner Ausbau, vorher prüfen, ob Electron 45 die Herkunft liefert). | Empfehlung: B, weil kein Passwort an eine nicht gemeinte Stelle gehen soll; passt zu D-14. | answered -> D-16
-Q-16 | Repo öffentlich stellen: Unter welcher Lizenz? Ohne LICENSE-Datei ist öffentlicher Code nur lesbar, nicht nutzbar (alle Rechte vorbehalten). A: MIT (kurz, erlaubt alles inkl. kommerzieller Nutzung, nur Hinweis behalten) · B: Apache-2.0 (wie MIT, plus Patentklausel) · C: GPL-3.0 (Ableitungen müssen offen bleiben) · D: keine Lizenz (nur zum Ansehen). | Empfehlung: MIT, weil Electron und fast alle Abhängigkeiten MIT sind und ein Werkzeug ohne Geschäftsmodell so am einfachsten nutzbar ist. | open
+Q-16 | Repo öffentlich stellen: Unter welcher Lizenz? Ohne LICENSE-Datei ist öffentlicher Code nur lesbar, nicht nutzbar (alle Rechte vorbehalten). A: MIT (kurz, erlaubt alles inkl. kommerzieller Nutzung, nur Hinweis behalten) · B: Apache-2.0 (wie MIT, plus Patentklausel) · C: GPL-3.0 (Ableitungen müssen offen bleiben) · D: keine Lizenz (nur zum Ansehen). | Empfehlung: MIT, weil Electron und fast alle Abhängigkeiten MIT sind und ein Werkzeug ohne Geschäftsmodell so am einfachsten nutzbar ist. | answered -> D-18
