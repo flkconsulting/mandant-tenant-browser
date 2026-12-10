@@ -5,4 +5,4 @@ One row per ticket. Columns: `nr` (T-x), `since` (YYYY-MM-DD), `kind` (bug, feat
 | nr | since | kind | rank | effort | state | version | source | summary |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 <!-- | T-1 | 2026-01-01 | bug | normal | S | new | | customer A, mail | example | -->
-| T-1 | 2026-12-10 | feature | high | M | in-train | 1.0.0 | Frank, eigene Nutzung | Anmeldename und Passwort je Anwender in der Seitenleiste hinterlegen; zwei kleine Schaltflächen am Anwender setzen Anmeldename bzw. Passwort in das Feld der aktiven Seite ein, kein automatisches Ausfüllen. Grund: viele Sites melden nach Inaktivität ab und verlangen eine vollständige neue Anmeldung. Hängt an Q-10. |
+| T-1 | 2026-12-10 | feature | high | M | shipped | 1.0.0 | Frank, eigene Nutzung | Anmeldename und Passwort je Anwender in der Seitenleiste hinterlegen; zwei kleine Schaltflächen am Anwender setzen Anmeldename bzw. Passwort in das Feld der aktiven Seite ein, kein automatisches Ausfüllen. Grund: viele Sites melden nach Inaktivität ab und verlangen eine vollständige neue Anmeldung. Hängt an Q-10. |
