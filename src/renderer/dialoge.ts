@@ -39,7 +39,9 @@ function zeigen<T>(id: string, farbe: string, ueber: Ueber, vorbereiten: (f: HTM
     };
     d.onclose = ende;
     d.showModal();
-    ((f.querySelector('[data-panel]:not([hidden]) input') ?? f.querySelector('input')) as HTMLInputElement | null)?.focus();
+    // Erstes bedienbares Feld des sichtbaren Reiters (ein gesperrter Reiter hat nur deaktivierte Felder), sonst des Dialogs.
+    const bedienbar = 'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled])';
+    (f.querySelector<HTMLElement>(`[data-panel]:not([hidden]) :is(${bedienbar})`) ?? d.querySelector<HTMLElement>(`:is(${bedienbar})`))?.focus();
   });
 }
 

@@ -429,3 +429,79 @@ test('Dialog: Beschriftungen eindeutig; ungültiger Name wechselt zurück; Host-
     await dlg.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   });
 });
+
+// ---------- Schlüssel-Knopf und Aufklapper ----------
+
+const schluessel = (fenster: Page, name = 'Anwender 1') => liste(fenster).getByRole('button', { name: `Anmeldedaten von ${name}`, exact: true });
+
+test('Schlüssel: ohne Daten nur „Anmeldedaten hinterlegen …“, öffnet den Dialog mit Fokus im Anmeldenamen', async () => {
+  await mitApp(async (l) => {
+    await expect(schluessel(l.fenster)).toHaveCount(1);
+    await expect(liste(l.fenster).locator('.urow.w .key')).toHaveCount(0);
+    await expect(schluessel(l.fenster)).not.toHaveClass(/hat/);
+    await schluessel(l.fenster).click();
+    const auf = l.fenster.locator('.aufkl');
+    await expect(auf).toHaveCount(1);
+    await expect(auf.getByRole('button')).toHaveText(['Anmeldedaten hinterlegen …']);
+    await auf.getByRole('button', { name: 'Anmeldedaten hinterlegen …' }).click();
+    const dlg = l.fenster.locator('#dlg-anwender');
+    await expect(dlg).toBeVisible();
+    await expect(dlg.getByRole('tab', { name: /^Anmeldedaten/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(dlg.locator('input[name=anmeldename]')).toBeFocused();
+    await dlg.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  });
+});
+
+test('Schlüssel: mit Daten Einträge, Zielzeile, Einsetzen mit Meldung; bleibt über Stand-Updates offen', async () => {
+  await mitApp(async (l) => {
+    await datenSetzen(l.fenster, K1_A1, [{ host: '127.0.0.1', passwort: SEITE }]);
+    const tab = await hook<string>(l.app, 'oeffneTab', K1_A1, `${l.basis}/anmeldung`);
+    await fokus(l, tab, '', ID_PW);
+    await expect(schluessel(l.fenster)).toHaveClass(/hat/);
+    await schluessel(l.fenster).click();
+    const auf = l.fenster.locator('.aufkl');
+    await expect(auf.getByRole('button')).toHaveText(['Anmeldename einsetzen', 'Passwort einsetzen']);
+    await expect(auf.locator('.ziel')).toHaveText('Ziel: Passwortfeld auf 127.0.0.1 · Seiten-Passwort');
+    // Ein Stand-Update schließt den Aufklapper nicht.
+    await senden(l.fenster, { art: 'seitenleisteUmschalten' });
+    await senden(l.fenster, { art: 'seitenleisteUmschalten' });
+    await expect(auf).toHaveCount(1);
+    await hook(l.app, 'hinweisLoeschen');
+    await auf.getByRole('button', { name: 'Passwort einsetzen' }).click();
+    await expect(l.fenster.locator('.hinweis')).toHaveText(/Passwort eingesetzt \(Seiten-Passwort für 127\.0\.0\.1\)\./);
+    expect(await wert(l, tab, '', 'pw')).toBe(SEITE);
+    expect(await l.fenster.evaluate(() => document.body.innerText)).not.toContain('Testwert');
+    // Klick außerhalb schließt.
+    await l.fenster.locator('input.url').click();
+    await expect(l.fenster.locator('.aufkl')).toHaveCount(0);
+  });
+});
+
+test('Schlüssel: Anwender ohne aktiven Tab bekommt die Meldung „Der aktive Tab gehört zu …“', async () => {
+  await mitApp(async (l) => {
+    await datenSetzen(l.fenster, K1_A1);
+    await datenSetzen(l.fenster, K1_A2);
+    const tab = await hook<string>(l.app, 'oeffneTab', K1_A1, `${l.basis}/anmeldung`);
+    await fokus(l, tab, '', ID_PW);
+    await schluessel(l.fenster, 'Anwender 2').click();
+    await l.fenster.locator('.aufkl').getByRole('button', { name: 'Passwort einsetzen' }).click();
+    await expect(l.fenster.locator('.hinweis span')).toHaveText(/^Der aktive Tab gehört zu .+\.$/);
+    expect(await wert(l, tab, '', 'pw')).toBe('');
+  });
+});
+
+test('Schlüssel: Reiter gesperrt (Abfrage fehlgeschlagen) – Fokus bleibt im Dialog', async () => {
+  await mitApp(async (l) => {
+    await l.app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('kb:anmeldedaten');
+      ipcMain.handle('kb:anmeldedaten', () => null);
+    });
+    await schluessel(l.fenster).click();
+    await l.fenster.locator('.aufkl').getByRole('button', { name: 'Anmeldedaten hinterlegen …' }).click();
+    const dlg = l.fenster.locator('#dlg-anwender');
+    await expect(dlg.locator('input[name=anmeldename]')).toBeDisabled();
+    await expect.poll(() => l.fenster.evaluate(() => !!document.activeElement?.closest('#dlg-anwender') && document.activeElement !== document.querySelector('#dlg-anwender'))).toBe(true);
+    await expect.poll(() => l.fenster.evaluate(() => (document.activeElement as HTMLInputElement | null)?.disabled ?? true)).toBe(false);
+    await dlg.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  });
+});

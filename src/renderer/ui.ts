@@ -15,6 +15,9 @@ let stand: OberflaechenStand | null = null;
 let aenderKundeId: string | null = null;
 let ueberlagert = 0;
 let hinweisWeg: string | null = null;
+/** Anwender-ID, deren Aufklapper (Schlüssel-Knopf) offen ist; überlebt Stand-Aktualisierungen. */
+let aufklapperFuer: string | null = null;
+let zielText = '';
 let letzterBereich = '';
 let beobachter: ResizeObserver | null = null;
 let seite: HTMLElement | null = null;
@@ -196,6 +199,42 @@ async function anwenderAendernDialog(k: KundeAnsicht, a: AnwenderAnsicht, startR
   if (r.anmeldedaten) senden({ art: 'anmeldedatenSetzen', anwenderId: a.id, anmeldedaten: r.anmeldedaten });
 }
 
+/** Zielzeile neu abfragen; sie enthält nie einen Wert. */
+function zielAbfragen(anwenderId: string): void {
+  window.kb
+    .anmeldungZiel(anwenderId)
+    .then((z) => {
+      if (aufklapperFuer !== anwenderId) return;
+      zielText = z;
+      const e = document.querySelector('.aufkl .ziel');
+      if (e) e.textContent = z;
+    })
+    .catch(() => undefined);
+}
+
+function aufklapperBauen(k: KundeAnsicht, a: AnwenderAnsicht): HTMLElement {
+  const hinterlegt = a.anmeldung.name || a.anmeldung.passwort || a.anmeldung.seiten > 0;
+  const kinder: HTMLElement[] = [];
+  if (hinterlegt) {
+    const einsetzen = (aktion: 'name' | 'passwort'): void => {
+      void window.kb.senden({ art: 'anmeldungEinsetzen', anwenderId: a.id, aktion }).finally(() => zielAbfragen(a.id));
+    };
+    kinder.push(
+      knopf('aitem', 'Anmeldename einsetzen', 'Anmeldename einsetzen', () => einsetzen('name')),
+      knopf('aitem', 'Passwort einsetzen', 'Passwort einsetzen', () => einsetzen('passwort')),
+      el('div', 'ziel', zielText),
+    );
+  } else {
+    kinder.push(knopf('aitem', 'Anmeldedaten hinterlegen …', 'Anmeldedaten hinterlegen …', () => {
+      aufklapperFuer = null;
+      void anwenderAendernDialog(k, a, 'anmeldedaten');
+    }));
+  }
+  const auf = el('div', 'aufkl', undefined, kinder);
+  auf.onmouseenter = () => zielAbfragen(a.id);
+  return auf;
+}
+
 function kundenZeile(s: OberflaechenStand, k: KundeAnsicht, aktiv: KundeAnsicht | null, tab: { anwenderId: string | 'wegwerf' } | null): HTMLElement {
   const zeile = el('div', `crow${k.id === aktiv?.id ? ' on' : ''}${k.ruhend ? ' rest' : ''}`, undefined, [
     el('span', 'sw'),
@@ -222,6 +261,12 @@ function kundenZeile(s: OberflaechenStand, k: KundeAnsicht, aktiv: KundeAnsicht 
       el('span', 'un', a.name),
       el('span', 'cnt', String(meine.length)),
       knopf('mini', '+', `Neuer Tab für ${a.name}`, () => senden({ art: 'tabOeffnen', anwenderId: a.id, kundeId: k.id })),
+      knopf(`mini key${a.anmeldung.name || a.anmeldung.passwort || a.anmeldung.seiten > 0 ? ' hat' : ''}${aufklapperFuer === a.id ? ' open' : ''}`, '🔑', `Anmeldedaten von ${a.name}`, () => {
+        aufklapperFuer = aufklapperFuer === a.id ? null : a.id;
+        zielText = '';
+        if (stand) render(stand);
+        if (aufklapperFuer) zielAbfragen(a.id);
+      }),
       knopf('mini', '✎', `${a.name} ändern`, () => void anwenderAendernDialog(k, a)),
       knopf('mini', '×', `${a.name} löschen`, () => loeschen(a.name, meine.length, k.farbe, { art: 'anwenderLoeschen', anwenderId: a.id })),
     ]);
@@ -230,6 +275,7 @@ function kundenZeile(s: OberflaechenStand, k: KundeAnsicht, aktiv: KundeAnsicht 
       senden(letzter ? { art: 'tabWaehlen', tabId: letzter.id } : { art: 'tabOeffnen', anwenderId: a.id, kundeId: k.id });
     };
     liste.appendChild(u);
+    if (aufklapperFuer === a.id) liste.appendChild(aufklapperBauen(k, a));
   }
   if (k.id === aktiv?.id) {
     const w = wegwerfVon(s, k);
@@ -467,6 +513,15 @@ export function starten(): void {
     render(s);
   });
   window.kb.beiAufforderung(aufforderungBehandeln);
+  // Der Aufklapper bleibt offen, bis außerhalb von Aufklapper und Schlüssel geklickt wird (ohne Neuaufbau, damit der Fokus bleibt).
+  document.addEventListener('mousedown', (ev) => {
+    if (!aufklapperFuer) return;
+    const t = ev.target as Element | null;
+    if (t?.closest('.aufkl, .key')) return;
+    aufklapperFuer = null;
+    document.querySelector('.aufkl')?.remove();
+    document.querySelectorAll('.key.open').forEach((e) => e.classList.remove('open'));
+  });
   window.addEventListener('resize', () => bereichMelden());
   void stand;
 }
