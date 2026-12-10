@@ -1,4 +1,4 @@
-// Brücke der Oberfläche: nur senden sowie Stand und Aufforderungen empfangen; sonst nichts.
+// Brücke der Oberfläche: nur senden, Stand und Aufforderungen empfangen und die Anmeldedaten eines Anwenders gezielt abfragen; sonst nichts.
 import { contextBridge, ipcRenderer } from 'electron';
 import { KANAL_ANMELDEDATEN, KANAL_AUFFORDERUNG, KANAL_BEFEHL, KANAL_STAND, type Aufforderung, type Befehl, type KbApi, type OberflaechenStand } from '../shared/api';
 

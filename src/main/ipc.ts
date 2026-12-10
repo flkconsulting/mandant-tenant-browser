@@ -56,7 +56,7 @@ export function befehlPruefen(roh: unknown): Befehl | null {
       if (!istText(o.name, 100) || !istFarbe(o.farbe)) return null;
       if (o.kuerzel !== undefined && !istText(o.kuerzel, 3)) return null;
       return { art: 'kundeAnlegen', name: o.name, farbe: o.farbe, ...(o.kuerzel !== undefined ? { kuerzel: o.kuerzel as string } : {}) };
-    case 'anwenderAnlegen':
+    case 'anwenderAnlegen': {
       if (!id('kundeId') || !istText(o.name, 100) || !istText(o.kuerzel, 3)) return null;
       if (o.startAdresse !== undefined && !istText(o.startAdresse, MAX_URL, true)) return null;
       let daten: Anmeldedaten | undefined;
@@ -73,6 +73,7 @@ export function befehlPruefen(roh: unknown): Befehl | null {
         ...(o.startAdresse !== undefined ? { startAdresse: o.startAdresse as string } : {}),
         ...(daten ? { anmeldedaten: daten } : {}),
       };
+    }
     case 'anmeldedatenSetzen': {
       const d = anmeldedatenPruefen(o.anmeldedaten);
       return id('anwenderId') && d ? { art: 'anmeldedatenSetzen', anwenderId: o.anwenderId as string, anmeldedaten: d } : null;

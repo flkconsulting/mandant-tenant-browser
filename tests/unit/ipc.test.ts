@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
-import { befehlPruefen } from '../../src/main/ipc';
+import { befehlPruefen, ipcAnfragenRegistrieren, ipcRegistrieren, vonOberflaeche } from '../../src/main/ipc';
+
+const handler = vi.hoisted(() => ({ map: new Map<string, (e: unknown, ...a: unknown[]) => unknown>() }));
+vi.mock('electron', () => ({
+  ipcMain: { handle: (k: string, f: (e: unknown, ...a: unknown[]) => unknown) => handler.map.set(k, f) },
+}));
+
+const ui = { isDestroyed: () => false, mainFrame: { f: 1 } };
+const richtig = { sender: ui, senderFrame: ui.mainFrame };
+const uiFn = () => ui as never;
 
 describe('befehlPruefen', () => {
   it('akzeptiert gültige Befehle', () => {
@@ -139,14 +148,56 @@ describe('befehlPruefen: Anmeldedaten', () => {
     expect(befehlPruefen(n)).toEqual(n);
   });
 
-  it('loggt beim Ablehnen keinen Wert aus dem Befehl', () => {
+  it('loggt beim Ablehnen und bei Fehlern keinen Wert aus dem Befehl', () => {
     const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    befehlPruefen({ ...befehl, anmeldedaten: { ...daten, passwort: 'Testwert-1'.repeat(100) } });
-    befehlPruefen({ ...befehl, anmeldedaten: { ...daten, seiten: 'Testwert-1' } });
-    const alle = JSON.stringify([...fehler.mock.calls, ...log.mock.calls]);
-    expect(alle).not.toContain('Testwert-1');
+    const ausfuehren = vi.fn(() => {
+      throw new Error('Testwert-1');
+    });
+    ipcRegistrieren(uiFn, ausfuehren);
+    const h = handler.map.get('kb:befehl')!;
+    h(richtig, { ...befehl, anmeldedaten: { ...daten, seiten: 'Testwert-1' } });
+    h(richtig, { ...befehl, anmeldedaten: { ...daten, passwort: 'Testwert-1'.repeat(100) } });
+    h({ sender: {}, senderFrame: ui.mainFrame }, befehl);
+    expect(ausfuehren).not.toHaveBeenCalled();
+    h(richtig, befehl);
+    expect(ausfuehren).toHaveBeenCalledTimes(1);
+    expect(fehler).toHaveBeenCalledTimes(4);
+    expect(JSON.stringify([...fehler.mock.calls, ...log.mock.calls])).not.toContain('Testwert-1');
     fehler.mockRestore();
     log.mockRestore();
+  });
+});
+
+describe('vonOberflaeche und ipcAnfragenRegistrieren', () => {
+  it('vonOberflaeche prüft Sender, Frame und Fenster', () => {
+    expect(vonOberflaeche(richtig, uiFn)).toBe(true);
+    expect(vonOberflaeche({ sender: {}, senderFrame: ui.mainFrame }, uiFn)).toBe(false);
+    expect(vonOberflaeche({ sender: ui, senderFrame: {} }, uiFn)).toBe(false);
+    expect(vonOberflaeche(richtig, () => null)).toBe(false);
+    expect(vonOberflaeche(richtig, () => ({ ...ui, isDestroyed: () => true }) as never)).toBe(false);
+  });
+
+  it('liefert nur an die Oberfläche und nur für gültige Ids', () => {
+    const d = { anmeldename: 'a', passwort: 'Testwert-1', seiten: [] };
+    const lesen = vi.fn((id: string) => (id === 'a' ? d : null));
+    ipcAnfragenRegistrieren(uiFn, { anmeldedatenLesen: lesen });
+    const h = handler.map.get('kb:anmeldedaten')!;
+    expect(h(richtig, 'a')).toEqual(d);
+    expect(h(richtig, 'unbekannt')).toBeNull();
+    expect(lesen).toHaveBeenCalledTimes(2);
+    lesen.mockClear();
+    expect(h({ sender: {}, senderFrame: ui.mainFrame }, 'a')).toBeNull();
+    expect(h({ sender: ui, senderFrame: {} }, 'a')).toBeNull();
+    for (const x of [5, null, undefined, '', 'x'.repeat(101), { id: 'a' }]) expect(h(richtig, x)).toBeNull();
+    expect(lesen).not.toHaveBeenCalled();
+  });
+
+  it('gibt bei einem Fehler null zurück und loggt nur die Fehlerklasse', () => {
+    const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
+    ipcAnfragenRegistrieren(uiFn, { anmeldedatenLesen: () => { throw new Error('Testwert-1'); } });
+    expect(handler.map.get('kb:anmeldedaten')!(richtig, 'a')).toBeNull();
+    expect(JSON.stringify(fehler.mock.calls)).not.toContain('Testwert-1');
+    fehler.mockRestore();
   });
 });
