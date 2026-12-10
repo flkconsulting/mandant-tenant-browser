@@ -804,10 +804,14 @@ function testhakenInstallieren(tm: TabManager): void {
     tabFokus(tabId: string): void {
       tm.contents(tabId)?.focus();
     },
-    /** Ein Pop-up fokussieren (löst `focus` des Fensters aus). */
+    /** Ein Pop-up fokussieren; `focus` des Fensters wird zusätzlich selbst ausgelöst (unabhängig vom Fenstermanager). */
     fensterFokus(index: number): void {
       const wc = tm.popups()[index];
-      if (wc) BrowserWindow.fromWebContents(wc)?.focus();
+      const fenster = wc ? BrowserWindow.fromWebContents(wc) : null;
+      if (!fenster) return;
+      fenster.focus();
+      // Der echte Fokus hängt vom Betriebssystem ab (andere Anwendung im Vordergrund): den Weg der App selbst gehen.
+      fenster.emit('focus');
     },
     schliessen(tabId: string): void {
       befehlAusfuehren({ art: 'tabSchliessen', tabId });
