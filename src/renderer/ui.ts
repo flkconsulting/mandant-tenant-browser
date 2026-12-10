@@ -1,7 +1,7 @@
 import type { Aufforderung, Befehl, KbApi, MenueZiel, OberflaechenStand, AnwenderAnsicht, KundeAnsicht } from '../shared/api';
 import { favoritAdresse } from '../shared/adresse';
-import type { Tab } from '../shared/model';
-import { anwenderDialog, favoritDialog, kundeDialog, loeschenDialog, namensDialog, ordnerAktualisieren } from './dialoge';
+import type { Anmeldedaten, Tab } from '../shared/model';
+import { anwenderDialog, type Reiter, favoritDialog, kundeDialog, loeschenDialog, namensDialog, ordnerAktualisieren } from './dialoge';
 
 declare global {
   interface Window {
@@ -182,10 +182,18 @@ function kundeAendernDialog(k: KundeAnsicht): void {
   aenderKundeId = k.id;
 }
 
-function anwenderAendernDialog(k: KundeAnsicht, a: AnwenderAnsicht): void {
-  void anwenderDialog(ueberlagerung, k, { name: a.name, kuerzel: a.kuerzel, startAdresse: a.startAdressen[0] ?? '' }).then((r) => {
-    if (r) senden({ art: 'anwenderAendern', anwenderId: a.id, name: r.name, kuerzel: r.kuerzel, startAdresse: r.startAdresse ?? '' });
-  });
+async function anwenderAendernDialog(k: KundeAnsicht, a: AnwenderAnsicht, startReiter: Reiter = 'anwender'): Promise<void> {
+  let daten: Anmeldedaten | 'fehler';
+  try {
+    daten = (await window.kb.anmeldedatenLesen(a.id)) ?? 'fehler';
+  } catch {
+    daten = 'fehler';
+  }
+  const r = await anwenderDialog(ueberlagerung, k, { name: a.name, kuerzel: a.kuerzel, startAdresse: a.startAdressen[0] ?? '' }, daten, startReiter);
+  daten = 'fehler';
+  if (!r) return;
+  senden({ art: 'anwenderAendern', anwenderId: a.id, name: r.name, kuerzel: r.kuerzel, startAdresse: r.startAdresse ?? '' });
+  if (r.anmeldedaten) senden({ art: 'anmeldedatenSetzen', anwenderId: a.id, anmeldedaten: r.anmeldedaten });
 }
 
 function kundenZeile(s: OberflaechenStand, k: KundeAnsicht, aktiv: KundeAnsicht | null, tab: { anwenderId: string | 'wegwerf' } | null): HTMLElement {
@@ -214,7 +222,7 @@ function kundenZeile(s: OberflaechenStand, k: KundeAnsicht, aktiv: KundeAnsicht 
       el('span', 'un', a.name),
       el('span', 'cnt', String(meine.length)),
       knopf('mini', '+', `Neuer Tab für ${a.name}`, () => senden({ art: 'tabOeffnen', anwenderId: a.id, kundeId: k.id })),
-      knopf('mini', '✎', `${a.name} ändern`, () => anwenderAendernDialog(k, a)),
+      knopf('mini', '✎', `${a.name} ändern`, () => void anwenderAendernDialog(k, a)),
       knopf('mini', '×', `${a.name} löschen`, () => loeschen(a.name, meine.length, k.farbe, { art: 'anwenderLoeschen', anwenderId: a.id })),
     ]);
     u.onclick = () => {

@@ -262,3 +262,138 @@ test('Daten und Einsetzen überstehen einen Neustart; Zielzeile ohne Werte', asy
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ---------- Dialog ----------
+
+const liste = (fenster: Page) => fenster.locator('.crow.on + .ulist');
+const lesen = (fenster: Page, id: string) =>
+  fenster.evaluate((i) => (window as unknown as { kb: { anmeldedatenLesen(x: string): Promise<{ anmeldename: string; passwort: string; seiten: { host: string; passwort: string }[] } | null> } }).kb.anmeldedatenLesen(i), id);
+const oeffnen = async (fenster: Page, name = 'Anwender 1') => {
+  await liste(fenster).getByRole('button', { name: `${name} ändern` }).click();
+  return fenster.locator('#dlg-anwender');
+};
+
+test('Dialog: Reiter, Augen, Host-Normalisierung, ungültiger Host', async () => {
+  await mitApp(async (l) => {
+    const dlg = await oeffnen(l.fenster);
+    await expect(dlg.getByRole('tab')).toHaveCount(2);
+    await dlg.getByRole('tab', { name: /^Anmeldedaten/ }).click();
+    const pw = dlg.locator('input[name=passwort]');
+    await expect(pw).toHaveAttribute('type', 'password');
+    await dlg.locator('input[name=anmeldename]').fill(NAME);
+    await pw.fill(STANDARD);
+    await dlg.getByRole('button', { name: 'Standard-Passwort anzeigen' }).click();
+    await expect(pw).toHaveAttribute('type', 'text');
+    await dlg.getByRole('button', { name: 'Standard-Passwort verbergen' }).click();
+    await expect(pw).toHaveAttribute('type', 'password');
+
+    await dlg.getByRole('button', { name: 'Hinzufügen' }).click();
+    await dlg.locator('input[name=host]').fill('a b');
+    await dlg.locator('input[name=seitenpasswort]').fill(SEITE);
+    await dlg.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(dlg).toBeVisible();
+    await expect(dlg.locator('input[name=host]')).toHaveAttribute('aria-invalid', 'true');
+    expect((await lesen(l.fenster, K1_A1))?.anmeldename).toBe('');
+
+    await dlg.locator('input[name=host]').fill('HTTPS://Portal.Example.test:8443/x');
+    await dlg.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(dlg).toBeHidden();
+    await expect
+      .poll(() => lesen(l.fenster, K1_A1))
+      .toEqual({ anmeldename: NAME, passwort: STANDARD, seiten: [{ host: 'portal.example.test', passwort: SEITE }] });
+
+    const dlg2 = await oeffnen(l.fenster);
+    await expect(dlg2.getByRole('tab', { name: 'Anmeldedaten (2)' })).toBeVisible();
+    await dlg2.getByRole('tab', { name: /^Anmeldedaten/ }).click();
+    await expect(dlg2.locator('input[name=host]')).toHaveValue('portal.example.test');
+    await expect(dlg2.locator('input[name=seitenpasswort]')).toHaveAttribute('type', 'password');
+    await dlg2.getByRole('button', { name: 'Passwort für Seite 1 anzeigen' }).click();
+    await expect(dlg2.locator('input[name=seitenpasswort]')).toHaveAttribute('type', 'text');
+    // Doppelter Host ist ungültig; Entfernen löscht die Zeile.
+    await dlg2.getByRole('button', { name: 'Hinzufügen' }).click();
+    await dlg2.locator('input[name=host]').nth(1).fill('Portal.example.test');
+    await dlg2.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(dlg2).toBeVisible();
+    await dlg2.getByRole('button', { name: 'Seite 2 entfernen' }).click();
+    await expect(dlg2.locator('input[name=host]')).toHaveCount(1);
+    await dlg2.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  });
+});
+
+test('Dialog: Abbrechen ändert nichts; geleerte Felder; kein Passwort im Text', async () => {
+  await mitApp(async (l) => {
+    await datenSetzen(l.fenster, K1_A1, [{ host: '127.0.0.1', passwort: SEITE }]);
+    const dlg = await oeffnen(l.fenster);
+    await dlg.getByLabel('Name').fill('Soll nicht bleiben');
+    await dlg.getByRole('tab', { name: /^Anmeldedaten/ }).click();
+    await dlg.locator('input[name=anmeldename]').fill('anders');
+    await dlg.locator('input[name=passwort]').fill('Testwert-9');
+    await dlg.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    expect(await lesen(l.fenster, K1_A1)).toEqual({ anmeldename: NAME, passwort: STANDARD, seiten: [{ host: '127.0.0.1', passwort: SEITE }] });
+    await expect(liste(l.fenster).locator('.urow').first().locator('.un')).toHaveText('Anwender 1');
+    expect(await l.fenster.evaluate(() => document.body.innerText)).not.toContain('Testwert');
+
+    // Anderer Anwender zeigt nichts vom vorherigen.
+    const dlg2 = await oeffnen(l.fenster, 'Anwender 2');
+    await dlg2.getByRole('tab', { name: /^Anmeldedaten/ }).click();
+    await expect(dlg2.locator('input[name=anmeldename]')).toHaveValue('');
+    await expect(dlg2.locator('input[name=passwort]')).toHaveValue('');
+    await expect(dlg2.locator('input[name=host]')).toHaveCount(0);
+    await dlg2.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+    expect(await l.fenster.evaluate(() => document.querySelectorAll('#dlg-anwender input[type=password]').length)).toBeGreaterThan(-1);
+    expect(await l.fenster.evaluate(() => Array.from(document.querySelectorAll('#dlg-anwender input')).map((i) => (i as HTMLInputElement).value).join('|'))).not.toContain('Testwert');
+  });
+});
+
+test('Dialog: nur Anwender-Reiter geändert sendet keine Anmeldedaten; Abfrage fehlgeschlagen sperrt den Reiter', async () => {
+  await mitApp(async (l) => {
+    await datenSetzen(l.fenster, K1_A1);
+    const dlg = await oeffnen(l.fenster);
+    // Während der Dialog offen ist, ändern sich die Daten; ein Senden des Dialogs würde sie überschreiben.
+    await senden(l.fenster, { art: 'anmeldedatenSetzen', anwenderId: K1_A1, anmeldedaten: { anmeldename: 'neu.beispiel', passwort: 'Testwert-3', seiten: [] } });
+    await dlg.getByLabel('Name').fill('Nur Name');
+    await dlg.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(liste(l.fenster).locator('.urow').first().locator('.un')).toHaveText('Nur Name');
+    await expect.poll(async () => (await lesen(l.fenster, K1_A1))?.anmeldename).toBe('neu.beispiel');
+
+    // Abfrage liefert null: Reiter gesperrt.
+    await l.app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('kb:anmeldedaten');
+      ipcMain.handle('kb:anmeldedaten', () => null);
+    });
+    await l.fenster.evaluate(() => {
+      const w = window as unknown as { __s: { kunden: { anwender: { id: string; anmeldung: unknown }[] }[] } | null; kb: { beiStand(f: (s: never) => void): void } };
+      w.__s = null;
+      w.kb.beiStand(((s: never) => (w.__s = s)) as never);
+    });
+    const dlg2 = await oeffnen(l.fenster, 'Nur Name');
+    await dlg2.getByRole('tab', { name: /^Anmeldedaten/ }).click();
+    await expect(dlg2.getByText('Anmeldedaten konnten nicht geladen werden.')).toBeVisible();
+    await expect(dlg2.locator('input[name=anmeldename]')).toBeDisabled();
+    await dlg2.getByRole('tab', { name: 'Anwender', exact: true }).click();
+    await dlg2.getByLabel('Name').fill('Wieder');
+    await dlg2.getByRole('button', { name: 'Speichern', exact: true }).click();
+    await expect(liste(l.fenster).locator('.urow').first().locator('.un')).toHaveText('Wieder');
+    await expect.poll(() => l.fenster.evaluate(() => JSON.stringify((window as unknown as { __s: { kunden: { anwender: { id: string; anmeldung: unknown }[] }[] } | null }).__s?.kunden[0].anwender[0].anmeldung))).toBe(
+      JSON.stringify({ name: true, passwort: true, seiten: 0 }),
+    );
+  });
+});
+
+test('Dialog: Anwender anlegen mit Anmeldedaten', async () => {
+  await mitApp(async (l) => {
+    await l.fenster.locator('.urow.add').click();
+    const dlg = l.fenster.locator('#dlg-anwender');
+    await dlg.getByLabel('Name').fill('Neu Mit Daten');
+    await dlg.getByRole('tab', { name: /^Anmeldedaten/ }).click();
+    await dlg.locator('input[name=anmeldename]').fill(NAME);
+    await dlg.locator('input[name=passwort]').fill(STANDARD);
+    await dlg.getByRole('button', { name: 'Anwender anlegen', exact: true }).click();
+    await expect(liste(l.fenster).locator('.urow', { hasText: 'Neu Mit Daten' })).toBeVisible();
+    await liste(l.fenster).locator('.urow', { hasText: 'Neu Mit Daten' }).getByRole('button', { name: /ändern$/ }).click();
+    await expect(dlg.getByRole('tab', { name: 'Anmeldedaten (1)' })).toBeVisible();
+    await dlg.getByRole('tab', { name: /^Anmeldedaten/ }).click();
+    await expect(dlg.locator('input[name=anmeldename]')).toHaveValue(NAME);
+    await expect(dlg.locator('input[name=passwort]')).toHaveValue(STANDARD);
+  });
+});

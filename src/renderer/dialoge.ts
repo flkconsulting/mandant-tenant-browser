@@ -1,6 +1,11 @@
+import { hostNormalisieren, MAX_ANMELDENAME, MAX_PASSWORT, MAX_SEITEN } from '../shared/anmeldedaten';
 import { kuerzelVorschlag } from '../shared/kuerzel';
+import type { Anmeldedaten } from '../shared/model';
 
 type Ueber = (offen: boolean) => void;
+
+/** Rückgabe von `lesen`: Eingabe ist ungültig, der Dialog bleibt offen. */
+const OFFEN = Symbol('offen');
 
 function dlg(id: string): { d: HTMLDialogElement; f: HTMLFormElement } {
   const d = document.getElementById(id) as HTMLDialogElement;
@@ -8,7 +13,7 @@ function dlg(id: string): { d: HTMLDialogElement; f: HTMLFormElement } {
 }
 
 /** Öffnet den Dialog modal und liefert das Ergebnis beim Schließen (null bei Abbruch). */
-function zeigen<T>(id: string, farbe: string, ueber: Ueber, vorbereiten: (f: HTMLFormElement) => () => T | null): Promise<T | null> {
+function zeigen<T>(id: string, farbe: string, ueber: Ueber, vorbereiten: (f: HTMLFormElement) => () => T | null | typeof OFFEN): Promise<T | null> {
   const { d, f } = dlg(id);
   d.style.setProperty('--c', farbe);
   f.style.setProperty('--c', farbe);
@@ -27,7 +32,9 @@ function zeigen<T>(id: string, farbe: string, ueber: Ueber, vorbereiten: (f: HTM
     abbrechen.onclick = () => d.close();
     f.onsubmit = (e) => {
       e.preventDefault();
-      ergebnis = lesen();
+      const r = lesen();
+      if (r === OFFEN) return;
+      ergebnis = r;
       d.close();
     };
     d.onclose = ende;
@@ -126,13 +133,133 @@ export function kundeDialog(
   });
 }
 
+export type Reiter = 'anwender' | 'anmeldedaten';
+
+export interface AnwenderErgebnis {
+  name: string;
+  kuerzel: string;
+  startAdresse?: string;
+  /** Nur gesetzt, wenn der Reiter „Anmeldedaten“ geändert wurde. */
+  anmeldedaten?: Anmeldedaten;
+}
+
+function augeSchalten(knopf: HTMLButtonElement, feld: HTMLInputElement, name: string): void {
+  const setzen = (): void => {
+    const offen = feld.type === 'text';
+    knopf.setAttribute('aria-label', `${name} ${offen ? 'verbergen' : 'anzeigen'}`);
+    knopf.title = offen ? 'Verbergen' : 'Anzeigen';
+  };
+  knopf.onclick = () => {
+    feld.type = feld.type === 'password' ? 'text' : 'password';
+    setzen();
+  };
+  setzen();
+}
+
 export function anwenderDialog(
   ueber: Ueber,
   kunde: { name: string; farbe: string },
   vorbelegung?: { name: string; kuerzel: string; startAdresse: string },
-): Promise<{ name: string; kuerzel: string; startAdresse?: string } | null> {
-  return zeigen('dlg-anwender', kunde.farbe, ueber, (f) => {
+  anmeldedaten?: Anmeldedaten | 'fehler',
+  startReiter: Reiter = 'anwender',
+): Promise<AnwenderErgebnis | null> {
+  return zeigen<AnwenderErgebnis>('dlg-anwender', kunde.farbe, ueber, (f) => {
     f.reset();
+    const knoepfe = Array.from(f.querySelectorAll<HTMLButtonElement>('[data-reiter]'));
+    const flaechen = Array.from(f.querySelectorAll<HTMLElement>('[data-panel]'));
+    const reiterWaehlen = (r: Reiter): void => {
+      for (const k of knoepfe) k.setAttribute('aria-selected', String(k.dataset.reiter === r));
+      for (const p of flaechen) p.hidden = p.dataset.panel !== r;
+    };
+    for (const k of knoepfe) k.onclick = () => reiterWaehlen(k.dataset.reiter as Reiter);
+    reiterWaehlen(startReiter);
+
+    const gesperrt = anmeldedaten === 'fehler';
+    const name = eingabe(f, 'anmeldename');
+    const standard = eingabe(f, 'passwort');
+    const zeilen = f.querySelector('[data-seiten]') as HTMLElement;
+    const hinzu = f.querySelector('[data-hinzu]') as HTMLButtonElement;
+    const kopf = knoepfe.find((k) => k.dataset.reiter === 'anmeldedaten') as HTMLButtonElement;
+    let geaendert = false;
+    name.maxLength = MAX_ANMELDENAME;
+    standard.maxLength = MAX_PASSWORT;
+    standard.type = 'password';
+    name.value = '';
+    standard.value = '';
+    zeilen.replaceChildren();
+    (f.querySelector('[data-fehler]') as HTMLElement).hidden = !gesperrt;
+    augeSchalten(f.querySelector('[data-auge]') as HTMLButtonElement, standard, 'Standard-Passwort');
+
+    const zaehlen = (): void => {
+      const n = zeilen.children.length + (name.value !== '' || standard.value !== '' ? 1 : 0);
+      kopf.textContent = `Anmeldedaten (${n})`;
+      hinzu.disabled = gesperrt || zeilen.children.length >= MAX_SEITEN;
+    };
+    const aenderung = (): void => {
+      geaendert = true;
+      zaehlen();
+    };
+    const nummerieren = (): void => {
+      Array.from(zeilen.children).forEach((z, i) => {
+        const [h, p, auge, weg] = Array.from(z.children) as [HTMLInputElement, HTMLInputElement, HTMLButtonElement, HTMLButtonElement];
+        h.setAttribute('aria-label', `Seite ${i + 1}`);
+        p.setAttribute('aria-label', `Passwort für Seite ${i + 1}`);
+        augeSchalten(auge, p, `Passwort für Seite ${i + 1}`);
+        weg.setAttribute('aria-label', `Seite ${i + 1} entfernen`);
+      });
+    };
+    const zeileAnlegen = (host: string, passwort: string): void => {
+      const z = document.createElement('div');
+      z.className = 'seite';
+      const h = document.createElement('input');
+      h.name = 'host';
+      h.autocomplete = 'off';
+      h.placeholder = 'portal.example.test';
+      h.value = host;
+      const p = document.createElement('input');
+      p.name = 'seitenpasswort';
+      p.type = 'password';
+      p.autocomplete = 'off';
+      p.maxLength = MAX_PASSWORT;
+      p.value = passwort;
+      const auge = document.createElement('button');
+      auge.type = 'button';
+      auge.className = 'auge';
+      auge.textContent = '\u{1F441}';
+      const weg = document.createElement('button');
+      weg.type = 'button';
+      weg.textContent = 'Entfernen';
+      weg.onclick = () => {
+        z.remove();
+        nummerieren();
+        aenderung();
+      };
+      h.oninput = () => {
+        h.removeAttribute('aria-invalid');
+        aenderung();
+      };
+      p.oninput = aenderung;
+      z.append(h, p, auge, weg);
+      zeilen.append(z);
+      nummerieren();
+    };
+    if (anmeldedaten && anmeldedaten !== 'fehler') {
+      name.value = anmeldedaten.anmeldename;
+      standard.value = anmeldedaten.passwort;
+      for (const s of anmeldedaten.seiten) zeileAnlegen(s.host, s.passwort);
+    }
+    name.disabled = gesperrt;
+    standard.disabled = gesperrt;
+    name.oninput = aenderung;
+    standard.oninput = aenderung;
+    hinzu.onclick = () => {
+      if (zeilen.children.length >= MAX_SEITEN) return;
+      zeileAnlegen('', '');
+      aenderung();
+      (zeilen.lastElementChild?.firstElementChild as HTMLInputElement).focus();
+    };
+    zaehlen();
+
     if (vorbelegung) {
       titel(f, 'Anwender ändern', 'Speichern');
       eingabe(f, 'name').value = vorbelegung.name;
@@ -147,11 +274,46 @@ export function anwenderDialog(
       kuerzelKoppeln(eingabe(f, 'name'), eingabe(f, 'kuerzel'));
     }
     return () => {
-      const name = eingabe(f, 'name').value.trim();
+      const n = eingabe(f, 'name').value.trim();
       const kuerzel = eingabe(f, 'kuerzel').value.trim();
       const url = eingabe(f, 'url').value.trim();
-      return name && kuerzel ? { name, kuerzel, ...(url || vorbelegung ? { startAdresse: url } : {}) } : null;
+      if (!n || !kuerzel) return null;
+      let daten: Anmeldedaten | undefined;
+      if (geaendert && !gesperrt) {
+        const gesehen = new Set<string>();
+        const seiten: Anmeldedaten['seiten'] = [];
+        let ungueltig: HTMLInputElement | null = null;
+        for (const z of Array.from(zeilen.children)) {
+          const h = z.children[0] as HTMLInputElement;
+          const host = hostNormalisieren(h.value);
+          if (host === null || gesehen.has(host)) {
+            h.setAttribute('aria-invalid', 'true');
+            ungueltig ??= h;
+            continue;
+          }
+          gesehen.add(host);
+          seiten.push({ host, passwort: (z.children[1] as HTMLInputElement).value });
+        }
+        if (ungueltig) {
+          reiterWaehlen('anmeldedaten');
+          ungueltig.focus();
+          return OFFEN;
+        }
+        daten = { anmeldename: name.value, passwort: standard.value, seiten };
+        // Beim Anlegen ohne Eintrag nichts mitsenden.
+        if (!vorbelegung && daten.anmeldename === '' && daten.passwort === '' && seiten.length === 0) daten = undefined;
+      }
+      return { name: n, kuerzel, ...(url || vorbelegung ? { startAdresse: url } : {}), ...(daten ? { anmeldedaten: daten } : {}) };
     };
+  }).finally(() => {
+    // Keine Passwörter im Dialog zurücklassen.
+    const { f } = dlg('dlg-anwender');
+    f.querySelector('[data-seiten]')?.replaceChildren();
+    for (const feld of ['anmeldename', 'passwort']) {
+      const i = eingabe(f, feld);
+      i.value = '';
+      i.type = feld === 'passwort' ? 'password' : 'text';
+    }
   });
 }
 

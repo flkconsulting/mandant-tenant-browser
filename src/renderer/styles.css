@@ -129,3 +129,21 @@ dialog .btns button.pri{background:var(--c);border-color:var(--c);color:#fff;fon
 .A .ordner{flex:none;max-width:180px;padding:3px 6px;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
 .A .ordner:hover{background:#eef0f3}
 .A .fav{max-width:180px;padding:3px 6px;border-radius:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:inherit}
+
+dialog .reiter{display:flex;gap:4px;border-bottom:1px solid #d5d9df;margin-bottom:14px}
+dialog .reiter button{padding:7px 12px;border-bottom:2px solid transparent;font-weight:600;color:#5d6572}
+dialog .reiter button[aria-selected=true]{color:#1f2328;border-bottom-color:var(--c,#888)}
+dialog [hidden]{display:none!important}
+dialog .feld{margin-bottom:12px}
+dialog .lbl{font-weight:600}
+dialog .pwzeile,dialog .seite{display:flex;gap:6px;align-items:center}
+dialog .pwzeile input,dialog .seite input{margin-top:4px}
+dialog .seite{margin-top:6px}
+dialog .seite input[name=host]{flex:1}
+dialog .seite input[name=seitenpasswort]{flex:1}
+dialog .auge,dialog .seite button{padding:5px 8px;border-radius:6px;border:1px solid #bfc4cc;background:#fff;margin-top:4px;white-space:nowrap}
+dialog .seiten{max-height:160px;overflow:auto;margin-bottom:6px}
+dialog .hinzu{padding:5px 10px;border-radius:6px;border:1px solid #bfc4cc;background:#fff;margin:4px 0 10px}
+dialog .hinzu:disabled,dialog input:disabled{opacity:.5;cursor:default}
+dialog input[aria-invalid=true]{border-color:#b3261e;outline:1px solid #b3261e}
+dialog .fehlerhinweis{color:#b3261e;margin-bottom:10px}

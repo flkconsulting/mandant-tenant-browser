@@ -18,9 +18,21 @@
   </form></dialog>
   <dialog id="dlg-anwender"><form method="dialog">
     <h3>Anwender anlegen</h3>
-    <div class="row"><label>Name<input name="name" required autocomplete="off" placeholder="z. B. Testbenutzer Weber"></label><label>Kürzel<input name="kuerzel" maxlength="3" required autocomplete="off"></label></div>
-    <label>Start-Adresse (optional)<input name="url" autocomplete="off" placeholder="admin.microsoft.com"></label>
-    <p class="hint">Der Anwender bekommt eigene Anmeldung, Cookies und Cache. Er sieht nichts von anderen Anwendern.</p>
+    <div class="reiter" role="tablist"><button type="button" role="tab" data-reiter="anwender" aria-selected="true">Anwender</button><button type="button" role="tab" data-reiter="anmeldedaten" aria-selected="false">Anmeldedaten</button></div>
+    <div data-panel="anwender" role="tabpanel">
+      <div class="row"><label>Name<input name="name" required autocomplete="off" placeholder="z. B. Testbenutzer Weber"></label><label>Kürzel<input name="kuerzel" maxlength="3" required autocomplete="off"></label></div>
+      <label>Start-Adresse (optional)<input name="url" autocomplete="off" placeholder="admin.microsoft.com"></label>
+      <p class="hint">Der Anwender bekommt eigene Anmeldung, Cookies und Cache. Er sieht nichts von anderen Anwendern.</p>
+    </div>
+    <div data-panel="anmeldedaten" role="tabpanel" hidden>
+      <p class="fehlerhinweis" data-fehler hidden>Anmeldedaten konnten nicht geladen werden.</p>
+      <div class="feld"><div class="lbl" id="lbl-anmeldename">Anmeldename</div><input name="anmeldename" autocomplete="off" aria-describedby="lbl-anmeldename"></div>
+      <div class="feld"><div class="lbl" id="lbl-passwort">Standard-Passwort</div><div class="pwzeile"><input name="passwort" type="password" autocomplete="off" aria-describedby="lbl-passwort"><button type="button" class="auge" data-auge aria-label="Standard-Passwort anzeigen" title="Anzeigen">&#128065;</button></div></div>
+      <div class="lbl">Seite &rarr; Passwort</div>
+      <div class="seiten" data-seiten></div>
+      <button type="button" class="hinzu" data-hinzu>Hinzufügen</button>
+      <p class="hint">Gilt für genau diesen Host, ohne www und Subdomänen. Sonst gilt das Standard-Passwort.</p>
+    </div>
     <div class="btns"><button type="button" data-x>Abbrechen</button><button class="pri" type="submit">Anwender anlegen</button></div>
   </form></dialog>
   <dialog id="dlg-favorit"><form method="dialog">
