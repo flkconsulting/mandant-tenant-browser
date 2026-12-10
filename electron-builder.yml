@@ -17,8 +17,10 @@ afterPack: scripts/fuses.mjs
 mac:
   target: zip
   category: public.app-category.productivity
+  icon: build/icon.png
 win:
   target: nsis
+  icon: build/icon.png
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
