@@ -45,6 +45,8 @@ await build({
   format: 'cjs',
   target: 'node24',
   external: ['electron'],
+  // Passkey-Probe (D-19): nur beim Bauen mit KB_PASSKEY_PROBE=1 entfällt die WebAuthn-Ablehnung.
+  define: { 'process.env.KB_PASSKEY_PROBE': JSON.stringify(process.env.KB_PASSKEY_PROBE ?? '') },
 });
 
 await build({

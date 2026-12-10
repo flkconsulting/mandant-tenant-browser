@@ -16,6 +16,11 @@ const lauf = (befehl, args, env = process.env) => {
   if (r.status !== 0) process.exit(r.status ?? 1);
 };
 
+if (process.env.KB_PASSKEY_PROBE) {
+  console.error('KB_PASSKEY_PROBE ist gesetzt: Pakete nie ohne WebAuthn-Ablehnung bauen (D-19).');
+  process.exit(2);
+}
+
 lauf(process.execPath, ['scripts/build.mjs']);
 
 const args = [`--${plattform}`, '-c', 'electron-builder.yml'];

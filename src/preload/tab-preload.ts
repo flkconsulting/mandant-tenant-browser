@@ -2,7 +2,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { feldArtVon, KANAL_FELD_ANTWORT, KANAL_FELD_FRAGE, type FeldAntwort, type FeldKnoten } from '../shared/feldart';
 
-contextBridge.executeInMainWorld({
+// Passkey-Probe (D-19): Fassung mit KB_PASSKEY_PROBE=1 gebaut, dann keine Ablehnung (nie für Pakete).
+if (process.env.KB_PASSKEY_PROBE !== '1') contextBridge.executeInMainWorld({
   func: () => {
     const ablehnen = () => Promise.reject(new DOMException('Nicht erlaubt', 'NotAllowedError'));
     const falsch = () => Promise.resolve(false);
