@@ -33,6 +33,14 @@ export async function starteTestserver(): Promise<{ basis: string; stop: () => P
       res.end('synthetischer Inhalt');
       return;
     }
+    if (url.pathname === '/feld') {
+      if (url.searchParams.get('innen') === '1') {
+        res.end('<html><body><input id="c"></body></html>');
+      } else {
+        res.end('<html><body><input id="a"><input id="b" type="password"><iframe id="f" src="/feld?innen=1" width="300" height="80"></iframe></body></html>');
+      }
+      return;
+    }
     if (url.pathname === '/xss') {
       res.end('<html><head><title>&lt;img src=x onerror=window.__xss=1&gt;</title></head><body>xss</body></html>');
       return;

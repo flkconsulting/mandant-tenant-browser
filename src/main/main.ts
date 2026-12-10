@@ -719,6 +719,16 @@ function testhakenInstallieren(tm: TabManager): void {
       const wc = tm.contents(tabId);
       return wc ? wc.executeJavaScript(code) : Promise.reject(new Error('Tab nicht geladen'));
     },
+    /** Einsetz-Probe (F-Eintrag): Fokus-Frame vor und nach `wc.focus()`, dann Text einsetzen. */
+    async probeEinsetzen(tabId: string, text: string): Promise<{ vorher: string | null; nachher: string | null }> {
+      const wc = tm.contents(tabId);
+      if (!wc) throw new Error('Tab nicht geladen');
+      const vorher = wc.focusedFrame?.url ?? null;
+      wc.focus();
+      const nachher = wc.focusedFrame?.url ?? null;
+      await wc.insertText(text);
+      return { vorher, nachher };
+    },
     schliessen(tabId: string): void {
       befehlAusfuehren({ art: 'tabSchliessen', tabId });
     },

@@ -24,3 +24,4 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] Q-8 / F-3: Export und Import der Kundenliste in der Seitenleiste (09.12.)
 - [ ] Zurückgestellt: Erweiterungen je Anwender (D-2). Frank 09.12.: „wir lassen das erstmal mit den Erweiterungen ursprünglich braucht ich nur meinen Passwortmanager“. Befund aus der Electron-45-Doku: nur entpackte Erweiterungen, Laden je Partition bei jedem Start, nicht in Wegwerf-Tabs (In-Memory), nur Teil-API, keine Leisten-Schaltflächen ohne Eigenbau.
 - [x] Favoritenleiste mit Umbenennen und Ordnern, nicht fetter Ordnername, Ein-/Ausblenden mit ▤: lokal geprüft von Frank 10.12. (alles ok), PR #4 gemergt 10.12.; Konzept `docs/superpowers/specs/2026-12-09-mtb-favoriten-ordner-design.md`, Plan `docs/superpowers/plans/2026-12-09-mtb-favoriten-ordner.md`
+- [x] T-1 Plan `.superpowers/sdd/2026-12-10-mtb-anmeldedaten` Aufgabe 1: Einsetz-Probe erledigt 10.12., Ergebnis ja (F-6), Aufgabe 8 Zweig A
