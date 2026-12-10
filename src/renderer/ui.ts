@@ -1,7 +1,7 @@
-import type { Aufforderung, Befehl, KbApi, MenueZiel, OberflaechenStand } from '../shared/api';
+import type { Aufforderung, Befehl, KbApi, MenueZiel, OberflaechenStand, AnwenderAnsicht, KundeAnsicht } from '../shared/api';
 import { favoritAdresse } from '../shared/adresse';
-import type { Anwender, Kunde, Tab } from '../shared/model';
-import { anwenderDialog, favoritDialog, kundeDialog, loeschenDialog, namensDialog, ordnerAktualisieren } from './dialoge';
+import type { Anmeldedaten, Tab } from '../shared/model';
+import { anwenderDialog, type Reiter, favoritDialog, kundeDialog, loeschenDialog, namensDialog, ordnerAktualisieren } from './dialoge';
 
 declare global {
   interface Window {
@@ -15,6 +15,9 @@ let stand: OberflaechenStand | null = null;
 let aenderKundeId: string | null = null;
 let ueberlagert = 0;
 let hinweisWeg: string | null = null;
+/** Anwender-ID, deren Aufklapper (Schlüssel-Knopf) offen ist; überlebt Stand-Aktualisierungen. */
+let aufklapperFuer: string | null = null;
+let zielText = '';
 let letzterBereich = '';
 let beobachter: ResizeObserver | null = null;
 let seite: HTMLElement | null = null;
@@ -62,7 +65,7 @@ function menueOeffnen(ev: MouseEvent, anwenderId: string, ziel: MenueZiel): void
 }
 
 /** Fenster zum Setzen, Ändern oder Entfernen des Favoriten der aktuellen Seite. */
-function favoritFenster(tab: Tab, anw: Anwender, farbe: string): void {
+function favoritFenster(tab: Tab, anw: AnwenderAnsicht, farbe: string): void {
   const href = favoritAdresse(tab.url);
   const vorhanden = href === null ? undefined : anw.favoriten.find((f) => f.url === href);
   void favoritDialog(ueberlagerung, farbe, {
@@ -110,8 +113,8 @@ function bereichMelden(): void {
   senden({ art: 'seitenBereich', ...r });
 }
 
-const tabsVon = (s: OberflaechenStand, k: Kunde): Tab[] => s.tabs.filter((t) => k.anwender.some((a) => a.id === t.anwenderId));
-const wegwerfVon = (s: OberflaechenStand, k: Kunde) => s.wegwerfTabs.filter((t) => t.kundeId === k.id);
+const tabsVon = (s: OberflaechenStand, k: KundeAnsicht): Tab[] => s.tabs.filter((t) => k.anwender.some((a) => a.id === t.anwenderId));
+const wegwerfVon = (s: OberflaechenStand, k: KundeAnsicht) => s.wegwerfTabs.filter((t) => t.kundeId === k.id);
 
 function neuesFarbe(s: OberflaechenStand): string {
   return FARBEN[s.kunden.length % FARBEN.length];
@@ -161,13 +164,13 @@ function kundenDialog(s: OberflaechenStand): void {
   });
 }
 
-function anwenderAnlegen(k: Kunde): void {
+function anwenderAnlegen(k: KundeAnsicht): void {
   void anwenderDialog(ueberlagerung, k).then((r) => {
     if (r) senden({ art: 'anwenderAnlegen', kundeId: k.id, ...r });
   });
 }
 
-function kundeAendernDialog(k: Kunde): void {
+function kundeAendernDialog(k: KundeAnsicht): void {
   void kundeDialog(
     ueberlagerung,
     k.farbe,
@@ -182,13 +185,57 @@ function kundeAendernDialog(k: Kunde): void {
   aenderKundeId = k.id;
 }
 
-function anwenderAendernDialog(k: Kunde, a: Kunde['anwender'][number]): void {
-  void anwenderDialog(ueberlagerung, k, { name: a.name, kuerzel: a.kuerzel, startAdresse: a.startAdressen[0] ?? '' }).then((r) => {
-    if (r) senden({ art: 'anwenderAendern', anwenderId: a.id, name: r.name, kuerzel: r.kuerzel, startAdresse: r.startAdresse ?? '' });
-  });
+async function anwenderAendernDialog(k: KundeAnsicht, a: AnwenderAnsicht, startReiter: Reiter = 'anwender'): Promise<void> {
+  let daten: Anmeldedaten | 'fehler';
+  try {
+    daten = (await window.kb.anmeldedatenLesen(a.id)) ?? 'fehler';
+  } catch {
+    daten = 'fehler';
+  }
+  const r = await anwenderDialog(ueberlagerung, k, { name: a.name, kuerzel: a.kuerzel, startAdresse: a.startAdressen[0] ?? '' }, daten, startReiter);
+  daten = 'fehler';
+  if (!r) return;
+  senden({ art: 'anwenderAendern', anwenderId: a.id, name: r.name, kuerzel: r.kuerzel, startAdresse: r.startAdresse ?? '' });
+  if (r.anmeldedaten) senden({ art: 'anmeldedatenSetzen', anwenderId: a.id, anmeldedaten: r.anmeldedaten });
 }
 
-function kundenZeile(s: OberflaechenStand, k: Kunde, aktiv: Kunde | null, tab: { anwenderId: string | 'wegwerf' } | null): HTMLElement {
+/** Zielzeile neu abfragen; sie enthält nie einen Wert. */
+function zielAbfragen(anwenderId: string): void {
+  window.kb
+    .anmeldungZiel(anwenderId)
+    .then((z) => {
+      if (aufklapperFuer !== anwenderId) return;
+      zielText = z;
+      const e = document.querySelector('.aufkl .ziel');
+      if (e) e.textContent = z;
+    })
+    .catch(() => undefined);
+}
+
+function aufklapperBauen(k: KundeAnsicht, a: AnwenderAnsicht): HTMLElement {
+  const hinterlegt = a.anmeldung.name || a.anmeldung.passwort || a.anmeldung.seiten > 0;
+  const kinder: HTMLElement[] = [];
+  if (hinterlegt) {
+    const einsetzen = (aktion: 'name' | 'passwort'): void => {
+      void window.kb.senden({ art: 'anmeldungEinsetzen', anwenderId: a.id, aktion }).finally(() => zielAbfragen(a.id));
+    };
+    kinder.push(
+      knopf('aitem', 'Anmeldename einsetzen', 'Anmeldename einsetzen', () => einsetzen('name')),
+      knopf('aitem', 'Passwort einsetzen', 'Passwort einsetzen', () => einsetzen('passwort')),
+      el('div', 'ziel', zielText),
+    );
+  } else {
+    kinder.push(knopf('aitem', 'Anmeldedaten hinterlegen …', 'Anmeldedaten hinterlegen …', () => {
+      aufklapperFuer = null;
+      void anwenderAendernDialog(k, a, 'anmeldedaten');
+    }));
+  }
+  const auf = el('div', 'aufkl', undefined, kinder);
+  auf.onmouseenter = () => zielAbfragen(a.id);
+  return auf;
+}
+
+function kundenZeile(s: OberflaechenStand, k: KundeAnsicht, aktiv: KundeAnsicht | null, tab: { anwenderId: string | 'wegwerf' } | null): HTMLElement {
   const zeile = el('div', `crow${k.id === aktiv?.id ? ' on' : ''}${k.ruhend ? ' rest' : ''}`, undefined, [
     el('span', 'sw'),
     el('span', 'cn', k.name),
@@ -214,7 +261,13 @@ function kundenZeile(s: OberflaechenStand, k: Kunde, aktiv: Kunde | null, tab: {
       el('span', 'un', a.name),
       el('span', 'cnt', String(meine.length)),
       knopf('mini', '+', `Neuer Tab für ${a.name}`, () => senden({ art: 'tabOeffnen', anwenderId: a.id, kundeId: k.id })),
-      knopf('mini', '✎', `${a.name} ändern`, () => anwenderAendernDialog(k, a)),
+      knopf(`mini key${a.anmeldung.name || a.anmeldung.passwort || a.anmeldung.seiten > 0 ? ' hat' : ''}${aufklapperFuer === a.id ? ' open' : ''}`, '🔑', `Anmeldedaten von ${a.name}`, () => {
+        aufklapperFuer = aufklapperFuer === a.id ? null : a.id;
+        zielText = '';
+        if (stand) render(stand);
+        if (aufklapperFuer) zielAbfragen(a.id);
+      }),
+      knopf('mini', '✎', `${a.name} ändern`, () => void anwenderAendernDialog(k, a)),
       knopf('mini', '×', `${a.name} löschen`, () => loeschen(a.name, meine.length, k.farbe, { art: 'anwenderLoeschen', anwenderId: a.id })),
     ]);
     u.onclick = () => {
@@ -222,6 +275,7 @@ function kundenZeile(s: OberflaechenStand, k: Kunde, aktiv: Kunde | null, tab: {
       senden(letzter ? { art: 'tabWaehlen', tabId: letzter.id } : { art: 'tabOeffnen', anwenderId: a.id, kundeId: k.id });
     };
     liste.appendChild(u);
+    if (aufklapperFuer === a.id) liste.appendChild(aufklapperBauen(k, a));
   }
   if (k.id === aktiv?.id) {
     const w = wegwerfVon(s, k);
@@ -242,7 +296,7 @@ function kundenZeile(s: OberflaechenStand, k: Kunde, aktiv: Kunde | null, tab: {
   return el('div', '', undefined, [zeile, liste]);
 }
 
-function kachel(k: Kunde, aktiv: Kunde | null): HTMLElement {
+function kachel(k: KundeAnsicht, aktiv: KundeAnsicht | null): HTMLElement {
   const b = el('button', `ctile${k.id === aktiv?.id ? ' on' : ''}${k.ruhend ? ' rest' : ''}`, k.kuerzel);
   b.type = 'button';
   const name = `${k.name}${k.ruhend ? ' (ruht)' : ''}`;
@@ -459,6 +513,15 @@ export function starten(): void {
     render(s);
   });
   window.kb.beiAufforderung(aufforderungBehandeln);
+  // Der Aufklapper bleibt offen, bis außerhalb von Aufklapper und Schlüssel geklickt wird (ohne Neuaufbau, damit der Fokus bleibt).
+  document.addEventListener('mousedown', (ev) => {
+    if (!aufklapperFuer) return;
+    const t = ev.target as Element | null;
+    if (t?.closest('.aufkl, .key')) return;
+    aufklapperFuer = null;
+    document.querySelector('.aufkl')?.remove();
+    document.querySelectorAll('.key.open').forEach((e) => e.classList.remove('open'));
+  });
   window.addEventListener('resize', () => bereichMelden());
   void stand;
 }

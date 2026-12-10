@@ -238,6 +238,52 @@ describe('ZustandsSpeicher', () => {
     expect(r.hinweis).toContain('zustand.bin.defekt-');
   });
 
+  describe('Anmeldedaten (T-1)', () => {
+    const mitAnmeldedaten = (ad: unknown) => {
+      const k = kundeAnlegen(leererZustand(), { name: 'Contoso', farbe: '#123456', downloadOrdner: '' });
+      const a = anwenderAnlegen(k.z, k.kunde.id, { name: 'Admin', kuerzel: 'AD', startAdressen: [] });
+      const z = JSON.parse(JSON.stringify(a.z));
+      if (ad !== undefined) z.kunden[0].anwender[0].anmeldedaten = ad;
+      return z;
+    };
+    const ablegen = (z: unknown) => writeFile(datei, Buffer.from(PRAEFIX + Buffer.from(JSON.stringify(z)).toString('base64')));
+
+    it('alte Datei ohne anmeldedaten: Feld bleibt fehlend', async () => {
+      await ablegen(mitAnmeldedaten(undefined));
+      const r = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r.hinweis).toBeNull();
+      expect('anmeldedaten' in r.zustand.kunden[0].anwender[0]).toBe(false);
+    });
+
+    it('gültige Anmeldedaten: Rundreise identisch', async () => {
+      const ad = { anmeldename: 'admin@example.test', passwort: ' Testwert-1 ', seiten: [{ host: 'a.example.test', passwort: 'Testwert-2' }] };
+      await ablegen(mitAnmeldedaten(ad));
+      const s = new ZustandsSpeicher(datei, fake());
+      const r = await s.laden();
+      expect(r.zustand.kunden[0].anwender[0].anmeldedaten).toEqual(ad);
+      await s.speichern(r.zustand);
+      const r2 = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r2.zustand).toEqual(r.zustand);
+    });
+
+    it('ungültig: bereinigt, Name und Favoriten bleiben', async () => {
+      const n = 60;
+      const viele = Array.from({ length: n }, (_, i) => ({ host: `s${i}.example.test`, passwort: 'Testwert-1' }));
+      const f = [{ titel: 'a', url: 'https://beispiel.test/1' }];
+      for (const ad of ['x', { anmeldename: 'a', passwort: '', seiten: viele }, { anmeldename: 'a', passwort: '', seiten: [{ host: 'A.example.test', passwort: 'q' }, { host: 'a.example.test', passwort: 'r' }] }]) {
+        const z = mitAnmeldedaten(ad);
+        z.kunden[0].anwender[0].favoriten = f;
+        await ablegen(z);
+        const r = await new ZustandsSpeicher(datei, fake()).laden();
+        const a = r.zustand.kunden[0].anwender[0];
+        expect(a.name).toBe('Admin');
+        expect(a.favoriten).toEqual(f);
+        if (typeof ad === 'string') expect('anmeldedaten' in a).toBe(false);
+        else expect(a.anmeldedaten?.seiten.length).toBe(Array.isArray(ad.seiten) && ad.seiten.length === 2 ? 1 : 50);
+      }
+    });
+  });
+
   describe('Favoriten (D-6)', () => {
     const mitAnwender = (favoriten: unknown) => {
       const k = kundeAnlegen(leererZustand(), { name: 'Contoso', farbe: '#123456', downloadOrdner: '' });

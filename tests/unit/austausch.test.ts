@@ -2,6 +2,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { anwenderAnlegen, favoritSetzen, ordnerAnlegen, kundeAnlegen, leererZustand } from '../../src/main/model';
 import { exportieren, importieren } from '../../src/main/austausch';
+import { anmeldedatenSetzen } from '../../src/main/anmeldedaten';
 import { downloadZiel, downloadZielReservieren, ordnerNameBereinigen } from '../../src/main/downloads';
 import type { Kunde } from '../../src/shared/model';
 
@@ -252,5 +253,26 @@ describe('Favoriten-Ordner im Austausch', () => {
     const a = importieren(leererZustand(), json).z.kunden[0].anwender[0];
     expect(a.favoritenOrdner).toHaveLength(20);
     expect(a.favoriten).toEqual([{ titel: 'x', url: u(1) }, { titel: 'y', url: u(2), ordner: 'O3' }]);
+  });
+});
+
+describe('Anmeldedaten im Austausch', () => {
+  it('Export enthält keine Anmeldedaten, Import übernimmt sie nicht', () => {
+    const z = beispiel();
+    const anna = z.kunden[0].anwender[0];
+    const mit = anmeldedatenSetzen(z, anna.id, {
+      anmeldename: 'frank.beispiel',
+      passwort: 'Testwert-1',
+      seiten: [{ host: 'portal.example.test', passwort: 'Testwert-2' }],
+    }).z;
+    const json = exportieren(mit);
+    for (const w of ['frank.beispiel', 'Testwert-1', 'Testwert-2', 'anmeldedaten']) expect(json).not.toContain(w);
+    expect(JSON.parse(json).version).toBe(1);
+
+    const o = JSON.parse(json);
+    o.kunden[0].anwender[0].anmeldedaten = { anmeldename: 'x', passwort: 'y', seiten: [] };
+    const r = importieren(leererZustand(), JSON.stringify(o));
+    for (const k of r.z.kunden) for (const a of k.anwender) expect(a.anmeldedaten).toBeUndefined();
+    expect(JSON.stringify(r.z)).not.toContain('anmeldedaten');
   });
 });

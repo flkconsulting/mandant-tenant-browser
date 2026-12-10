@@ -1,5 +1,6 @@
 import { BrowserWindow, WebContentsView, type BaseWindow, type Rectangle, type WebContents } from 'electron';
 import path from 'node:path';
+import { einsetzTabWaehlen } from './einsetzen';
 import { popupTitel } from './popup';
 import { sitzungFuer } from './sitzung';
 import { unsichtbarModus } from './unsichtbar';
@@ -32,6 +33,8 @@ export class TabManager {
   private readonly popupTab = new Map<BrowserWindow, string>();
   private bereich: Rectangle = { x: 0, y: 0, width: 800, height: 600 };
   private aktiv: string | null = null;
+  /** Zuletzt fokussiertes Pop-up; ein Fokus im Inhalt eines Tabs oder ein Tabwechsel setzt es zurück (D-13). */
+  private letztesPopup: BrowserWindow | null = null;
 
   constructor(
     private readonly fenster: BaseWindow,
@@ -82,6 +85,7 @@ export class TabManager {
   }
 
   zeigen(tabId: string | null): void {
+    if (tabId !== this.aktiv) this.letztesPopup = null;
     this.aktiv = tabId;
     this.anordnen();
   }
@@ -160,6 +164,21 @@ export class TabManager {
     return null;
   }
 
+  /** Ziel des Einsetzens (D-13, Spec 7.4.1): zuletzt benutztes Pop-up, falls offen und sein Tab zum Anwender gehört, sonst der aktive Tab. */
+  einsetzZiel(gehoertDazu: (tabId: string) => boolean): { tabId: string; wc: WebContents } | null {
+    const p = this.letztesPopup;
+    const offen = p && !p.isDestroyed() && !p.webContents.isDestroyed() ? p : null;
+    const w = einsetzTabWaehlen({
+      popupTabId: offen ? (this.popupTab.get(offen) ?? null) : null,
+      aktivTabId: this.aktiv,
+      gehoertDazu,
+    });
+    if (!w) return null;
+    if (w.popup && offen) return { tabId: w.tabId, wc: offen.webContents };
+    const wc = this.contents(w.tabId);
+    return wc && !wc.isDestroyed() ? { tabId: w.tabId, wc } : null;
+  }
+
   popups(): WebContents[] {
     return this.popupFenster.filter((f) => !f.isDestroyed()).map((f) => f.webContents);
   }
@@ -168,6 +187,7 @@ export class TabManager {
     for (const [f, t] of [...this.popupTab]) {
       if (t !== tabId) continue;
       this.popupTab.delete(f);
+      if (this.letztesPopup === f) this.letztesPopup = null;
       if (!f.isDestroyed()) f.destroy();
     }
   }
@@ -191,6 +211,10 @@ export class TabManager {
     wc.on('did-navigate', (_e, url) => this.merken(tabId, url));
     wc.on('did-navigate-in-page', (_e, url, hauptFrame) => {
       if (hauptFrame) this.merken(tabId, url);
+    });
+    // Ein Klick in einen Tab macht den Tab wieder zum Ziel; das Hauptfenster (Seitenleiste) tut das nicht (D-13).
+    wc.on('focus', () => {
+      this.letztesPopup = null;
     });
     this.fensterBehandlung(tabId, wc);
   }
@@ -243,7 +267,11 @@ export class TabManager {
           if (!fenster.isDestroyed()) fenster.setTitle(popupTitel(stil.praefix, titel));
         });
       }
+      fenster.on('focus', () => {
+        this.letztesPopup = fenster;
+      });
       fenster.on('closed', () => {
+        if (this.letztesPopup === fenster) this.letztesPopup = null;
         this.popupTab.delete(fenster);
         const i = this.popupFenster.indexOf(fenster);
         if (i >= 0) this.popupFenster.splice(i, 1);

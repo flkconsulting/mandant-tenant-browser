@@ -1,7 +1,16 @@
-import type { Id, Kunde, Tab } from './model';
+import type { Anmeldedaten, Anwender, Id, Kunde, Tab } from './model';
+
+export interface AnmeldungInfo {
+  name: boolean;
+  passwort: boolean;
+  seiten: number;
+}
+
+export type AnwenderAnsicht = Omit<Anwender, 'anmeldedaten'> & { anmeldung: AnmeldungInfo };
+export type KundeAnsicht = Omit<Kunde, 'anwender'> & { anwender: AnwenderAnsicht[] };
 
 export interface OberflaechenStand {
-  kunden: Kunde[];
+  kunden: KundeAnsicht[];
   tabs: Tab[];
   wegwerfTabs: { id: string; kundeId: string; titel: string; url: string }[];
   aktiverKundeId: Id | null;
@@ -25,7 +34,7 @@ export type Aufforderung =
 
 export type Befehl =
   | { art: 'kundeAnlegen'; name: string; farbe: string; kuerzel?: string }
-  | { art: 'anwenderAnlegen'; kundeId: string; name: string; kuerzel: string; startAdresse?: string }
+  | { art: 'anwenderAnlegen'; kundeId: string; name: string; kuerzel: string; startAdresse?: string; anmeldedaten?: Anmeldedaten }
   | { art: 'kundeWaehlen'; kundeId: string }
   | { art: 'tabOeffnen'; anwenderId: string | 'wegwerf'; kundeId: string }
   | { art: 'tabWaehlen' | 'tabSchliessen' | 'zurueck' | 'vor' | 'neuLaden'; tabId: string }
@@ -47,6 +56,8 @@ export type Befehl =
   | { art: 'favoritEntfernen'; anwenderId: string; url: string }
   | { art: 'anwenderLoeschen'; anwenderId: string }
   | { art: 'kundeLoeschen'; kundeId: string }
+  | { art: 'anmeldedatenSetzen'; anwenderId: string; anmeldedaten: Anmeldedaten }
+  | { art: 'anmeldungEinsetzen'; anwenderId: string; aktion: 'name' | 'passwort' }
   | { art: 'exportieren' }
   | { art: 'importieren' };
 
@@ -54,8 +65,14 @@ export interface KbApi {
   senden(b: Befehl): Promise<void>;
   beiStand(f: (s: OberflaechenStand) => void): void;
   beiAufforderung(f: (a: Aufforderung) => void): void;
+  /** `null` = Anwender unbekannt oder Anfrage abgewiesen. */
+  anmeldedatenLesen(anwenderId: string): Promise<Anmeldedaten | null>;
+  /** Zielzeile für den Einsetz-Knopf; enthält nie einen Wert. */
+  anmeldungZiel(anwenderId: string): Promise<string>;
 }
 
 export const KANAL_BEFEHL = 'kb:befehl';
 export const KANAL_STAND = 'kb:stand';
 export const KANAL_AUFFORDERUNG = 'kb:aufforderung';
+export const KANAL_ANMELDEDATEN = 'kb:anmeldedaten';
+export const KANAL_ANMELDUNG_ZIEL = 'kb:anmeldung-ziel';

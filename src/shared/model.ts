@@ -7,6 +7,19 @@ export interface Favorit {
   ordner?: string;
 }
 
+export interface SeitenPasswort {
+  /** Genauer Host, klein geschrieben, ohne Schema/Pfad/Port (Punycode). */
+  host: string;
+  passwort: string;
+}
+
+export interface Anmeldedaten {
+  anmeldename: string;
+  /** Standard-Passwort; wird nicht getrimmt. */
+  passwort: string;
+  seiten: SeitenPasswort[];
+}
+
 export interface Anwender {
   id: Id;
   kundeId: Id;
@@ -15,6 +28,7 @@ export interface Anwender {
   startAdressen: string[];
   favoriten: Favorit[];
   favoritenOrdner: string[];
+  anmeldedaten?: Anmeldedaten;
 }
 
 export interface Kunde {
