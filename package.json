@@ -13,6 +13,7 @@
     "test": "vitest run",
     "e2e": "playwright test",
     "start": "npm run build && electron .",
+    "probe:passkey": "KB_PASSKEY_PROBE=1 node scripts/build.mjs && electron . --user-data-dir=\"$HOME/Library/Application Support/MTB-Passkey-Probe\"",
     "paket:mac": "node scripts/paket.mjs mac",
     "paket:win": "node scripts/paket.mjs win"
   },
