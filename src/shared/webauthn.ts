@@ -1,9 +1,10 @@
 // WebAuthn-Regeln für Tab-Seiten (D-1, D-20). Läuft per contextBridge.executeInMainWorld in der Welt
 // der Seite; Electron serialisiert die Funktion, sie darf deshalb nichts von außen verwenden.
 // nurExtern = false (Mac, Linux): Passkey-Anfragen sofort ablehnen, sonst hängt die Seite (F-1, F-8).
-// nurExtern = true (Windows): Anfragen an den Windows-Dialog durchlassen, aber nur für Handy (QR-Code)
-// und USB-Sicherheitsschlüssel; Windows Hello nicht, weil der Passkey in Windows statt in der
-// Partition des Tabs läge (D-20).
+// nurExtern = true (Windows): Anfragen an den Windows-Dialog durchlassen, bevorzugt für Handy (QR-Code)
+// und USB-Sicherheitsschlüssel (D-20). Neue Passkeys nur dort, weil ein Hello-Passkey in Windows statt
+// in der Partition des Tabs läge. Bei der Anmeldung kann Windows Hello trotzdem erscheinen; die Seite
+// kann es nicht ausschließen, es ist erlaubt (F-10, D-21).
 export function webauthnRegelnSetzen(nurExtern: boolean): void {
   const ablehnen = () => Promise.reject(new DOMException('Nicht erlaubt', 'NotAllowedError'));
   const falsch = () => Promise.resolve(false);
