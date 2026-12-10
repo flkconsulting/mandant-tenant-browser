@@ -1,6 +1,7 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import type { AppZustand } from '../shared/model';
+import { anmeldedatenBereinigen } from './anmeldedaten';
 import { favoritenBereinigen, leererZustand, ordnerBereinigen } from './model';
 
 export interface Verschluesselung {
@@ -54,6 +55,9 @@ function favoritenNormalisieren(z: AppZustand): void {
       if (typeof a !== 'object' || a === null) continue;
       a.favoritenOrdner = ordnerBereinigen((a as { favoritenOrdner?: unknown }).favoritenOrdner);
       a.favoriten = favoritenBereinigen((a as { favoriten?: unknown }).favoriten, a.favoritenOrdner);
+      const ad = anmeldedatenBereinigen((a as { anmeldedaten?: unknown }).anmeldedaten);
+      if (ad) a.anmeldedaten = ad;
+      else delete a.anmeldedaten;
     }
   }
 }

@@ -124,7 +124,7 @@ test('Anwender anlegen mit Start-Adresse öffnet einen aktiven Tab', async () =>
   await mitApp(null, async ({ fenster, basis }) => {
     await fenster.locator('.urow.add').click();
     const dlg = fenster.locator('#dlg-anwender');
-    await dlg.getByLabel('Name').fill('Testbenutzer Weber');
+    await dlg.getByLabel('Name', { exact: true }).fill('Testbenutzer Weber');
     await expect(dlg.getByLabel('Kürzel')).toHaveValue('TW');
     await dlg.getByLabel('Start-Adresse (optional)').fill(`${basis}/zeige`);
     await dlg.getByRole('button', { name: 'Anwender anlegen', exact: true }).click();
@@ -138,7 +138,7 @@ test('Anwender ohne Start-Adresse öffnet eine leere Seite mit leerer Adresszeil
   await mitApp(null, async ({ app, fenster }) => {
     await fenster.locator('.urow.add').click();
     const dlg = fenster.locator('#dlg-anwender');
-    await dlg.getByLabel('Name').fill('Testbenutzer Leer');
+    await dlg.getByLabel('Name', { exact: true }).fill('Testbenutzer Leer');
     await dlg.getByRole('button', { name: 'Anwender anlegen', exact: true }).click();
     await expect(fenster.locator('.tab.on')).toHaveCount(1);
     await expect(fenster.locator('input.url')).toHaveValue('');
@@ -154,7 +154,7 @@ test('Kunde anlegen mit Kürzel-Vorschlag', async () => {
   await mitApp(null, async ({ fenster }) => {
     await fenster.getByRole('button', { name: 'Kunde anlegen' }).click();
     const dlg = fenster.locator('#dlg-kunde');
-    await dlg.getByLabel('Name').fill('Fabrikam Werke');
+    await dlg.getByLabel('Name', { exact: true }).fill('Fabrikam Werke');
     await expect(dlg.getByLabel('Kürzel')).toHaveValue('FW');
     await dlg.getByRole('button', { name: 'Kunde anlegen', exact: true }).click();
     await expect(fenster.locator('.chip.k')).toHaveText('Fabrikam Werke');
@@ -206,8 +206,8 @@ test('Anwender ändern: Name, Kürzel, Start-Adresse; Tabs und Sitzung bleiben; 
     await anwenderListe(fenster).getByRole('button', { name: 'Anwender 1 ändern' }).click();
     const dlg = fenster.locator('#dlg-anwender');
     await expect(dlg.locator('h3')).toHaveText('Anwender ändern');
-    await expect(dlg.getByLabel('Name')).toHaveValue('Anwender 1');
-    await dlg.getByLabel('Name').fill('Neuer Name');
+    await expect(dlg.getByLabel('Name', { exact: true })).toHaveValue('Anwender 1');
+    await dlg.getByLabel('Name', { exact: true }).fill('Neuer Name');
     await dlg.getByLabel('Kürzel').fill('nn');
     await dlg.getByLabel('Start-Adresse (optional)').fill(`${server.basis}/zeige`);
     await dlg.getByRole('button', { name: 'Speichern', exact: true }).click();
@@ -241,21 +241,21 @@ test('Anwender ändern mit ungültiger Start-Adresse: Hinweis, nichts geändert;
     const liste = anwenderListe(fenster);
     await liste.getByRole('button', { name: 'Anwender 1 ändern' }).click();
     const dlg = fenster.locator('#dlg-anwender');
-    await dlg.getByLabel('Name').fill('Soll nicht bleiben');
+    await dlg.getByLabel('Name', { exact: true }).fill('Soll nicht bleiben');
     await dlg.getByLabel('Start-Adresse (optional)').fill('zwei Wörter');
     await dlg.getByRole('button', { name: 'Speichern', exact: true }).click();
     await expect(fenster.locator('.hinweis')).toContainText('Keine Adresse');
     await expect(liste.locator('.urow').first().locator('.un')).toHaveText('Anwender 1');
 
     await liste.getByRole('button', { name: 'Anwender 1 ändern' }).click();
-    await dlg.getByLabel('Name').fill('Abgebrochen');
+    await dlg.getByLabel('Name', { exact: true }).fill('Abgebrochen');
     await dlg.getByRole('button', { name: 'Abbrechen', exact: true }).click();
     await expect(liste.locator('.urow').first().locator('.un')).toHaveText('Anwender 1');
 
     // Der Änderungsmodus bleibt nicht hängen.
     await fenster.locator('.urow.add').click();
     await expect(dlg.locator('h3')).toHaveText('Anwender für Testkunde Eins anlegen');
-    await expect(dlg.getByLabel('Name')).toHaveValue('');
+    await expect(dlg.getByLabel('Name', { exact: true })).toHaveValue('');
     await expect(dlg.getByLabel('Start-Adresse (optional)')).toHaveValue('');
     await expect(dlg.getByRole('button', { name: 'Anwender anlegen', exact: true })).toBeVisible();
   });
@@ -274,7 +274,7 @@ test('Kunde ändern: Name und Farbe; Download-Ordner wählen, abbrechen, Standar
       await fenster.locator('.crow.on').getByRole('button', { name: 'Testkunde Eins ändern' }).click();
       const dlg = fenster.locator('#dlg-kunde');
       await expect(dlg.locator('h3')).toHaveText('Kunde ändern');
-      await expect(dlg.getByLabel('Name')).toHaveValue('Testkunde Eins');
+      await expect(dlg.getByLabel('Name', { exact: true })).toHaveValue('Testkunde Eins');
       await expect(dlg.locator('[data-pfad]')).toHaveText('Standard');
 
       // Abbruch im Systemdialog: Ordner bleibt.
@@ -289,7 +289,7 @@ test('Kunde ändern: Name und Farbe; Download-Ordner wählen, abbrechen, Standar
       await expect(dlg.locator('[data-pfad]')).toHaveText(ordner);
       expect(await lesen()).toBe(ordner);
 
-      await dlg.getByLabel('Name').fill('Kunde Neu');
+      await dlg.getByLabel('Name', { exact: true }).fill('Kunde Neu');
       await dlg.getByLabel('Farbe').fill('#c4461a');
       await dlg.getByRole('button', { name: 'Speichern', exact: true }).click();
       await expect(fenster.locator('.crow.on .cn')).toHaveText('Kunde Neu');
