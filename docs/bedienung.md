@@ -39,7 +39,7 @@ Der Schalter „«“ oben in der Leiste klappt sie ein, „»“ klappt sie aus
 
 Kunde anlegen: Seitenleiste, unten „Kunde anlegen“ (eingeklappt: „+“). Im Dialog Name, Kürzel und Farbe festlegen. Das Kürzel wird aus dem Namen vorgeschlagen und lässt sich überschreiben.
 
-Kunde ändern: In der Zeile des Kunden „✎“. Es öffnet sich derselbe Dialog mit „Kunde ändern“. Änderbar sind Name, Kürzel, Farbe und Download-Ordner (siehe Abschnitt 7).
+Kunde ändern: In der Zeile des Kunden „✎“. Es öffnet sich derselbe Dialog mit „Kunde ändern“. Änderbar sind Name, Kürzel, Farbe und Download-Ordner (siehe Abschnitt 8).
 
 Kunde wählen: Klick auf die Zeile des Kunden (eingeklappt: auf das Kürzel).
 
@@ -103,7 +103,43 @@ Favoriten gehören zum Anwender (D-6), nicht zum Kunden. Sie erscheinen als Leis
 
 Adressen mit Token-Parametern (D-8): Eine Adresse wird als Favorit abgelehnt (Hinweis „Diese Seite lässt sich nicht als Favorit speichern“), wenn in der Query oder im `#`-Teil Parameter wie `access_token`, `id_token`, `refresh_token`, `code`, `token`, `client_secret` oder `SAMLResponse` stehen. Dasselbe gilt für Adressen mit Zugangsdaten (`https://name:kennwort@…`), für andere Schemata als http/https und für Adressen über 2048 Zeichen. Die Prüfung greift auch beim Laden und beim Import gespeicherter Listen. Der übrige `#`-Teil bleibt erhalten.
 
-## 7. Downloads
+## 7. Anmeldedaten
+
+Zu jedem Anwender lassen sich ein Anmeldename und Passwörter hinterlegen (D-11). Der MTB setzt sie nur auf Klick in eine Seite ein; ein automatisches Ausfüllen gibt es nicht.
+
+Hinterlegen:
+- Im Dialog „Anwender ändern“ (oder beim Anlegen) den Reiter „Anmeldedaten“ öffnen. Der Reiter zeigt in Klammern, wie viele Angaben hinterlegt sind.
+- „Anmeldename“ (höchstens 200 Zeichen) und „Standard-Passwort“ (höchstens 500 Zeichen) eintragen. Das Passwort ist verdeckt; das Augen-Symbol daneben zeigt es an und verbirgt es wieder.
+- Unter „Seite → Passwort“ mit „Hinzufügen“ ein eigenes Passwort für eine bestimmte Seite eintragen (höchstens 50 Seiten je Anwender, jede Adresse nur einmal). Auch diese Passwörter haben ein Augen-Symbol; „Entfernen“ löscht die Zeile.
+- Mit „Speichern“ im Dialog werden die Angaben übernommen. Passwörter werden nicht gekürzt; Leerzeichen am Rand bleiben erhalten.
+
+Einsetzen:
+- In der Seitenleiste hat jeder Anwender einen Schlüssel-Knopf (🔑) neben „+“ und „✎“. Er ist hervorgehoben, wenn etwas hinterlegt ist. Ein Klick klappt unter der Zeile ein kleines Menü auf; ein weiterer Klick auf den Knopf oder ein Klick daneben schließt es.
+- Das Menü bietet „Anmeldename einsetzen“ und „Passwort einsetzen“. Ist noch nichts hinterlegt, steht dort „Anmeldedaten hinterlegen …“, das den Dialog öffnet.
+- Darunter zeigt das Menü, wohin eingesetzt würde (aktiver Tab oder ein Pop-up-Fenster).
+- Zuerst in der Seite das gewünschte Feld anklicken, dann in der Seitenleiste auf „Anmeldename einsetzen“ oder „Passwort einsetzen“. Der Wert landet in diesem Feld. Das Ergebnis erscheint als kurzer Hinweis, z. B. „Passwort eingesetzt (Standard-Passwort).“; der eingesetzte Wert selbst steht nie im Hinweis.
+
+Regeln (D-12):
+- Das Passwort wird nur in ein Passwortfeld eingesetzt, der Anmeldename nur in ein Text- oder E-Mail-Feld, nie in ein Passwortfeld. Sonst erscheint ein Hinweis, und es wird nichts eingesetzt.
+- Hat die Seite das Passwort mit einem eigenen Augen-Symbol sichtbar geschaltet, ist das Feld kein Passwortfeld mehr: erst auf der Seite verbergen, dann einsetzen.
+- Die Regeln gelten auch in eingebetteten Bereichen einer Seite.
+
+Welches Passwort (D-14):
+- Gibt es für den Host des Bereichs, der das Feld enthält, ein Seiten-Passwort, wird dieses eingesetzt, sonst das Standard-Passwort. Bei einem eingebetteten Bereich zählt dessen Adresse, nicht die der umgebenden Seite.
+- Der Host muss genau übereinstimmen: ohne „www“ und ohne Subdomänen. Soll dasselbe Passwort für eine weitere Adresse gelten, wird sie als eigene Zeile eingetragen.
+
+Pop-ups (D-13): Öffnet eine Anmeldung ein Pop-up-Fenster (z. B. MFA), gilt das Einsetzen für das zuletzt benutzte Pop-up des Anwenders, sonst für den aktiven Tab.
+
+Nicht eingesetzt wird:
+- im Wegwerf-Tab (Hinweis „Im Wegwerf-Tab nicht möglich.“) und in dessen Pop-ups,
+- wenn der aktive Tab zu einem anderen Anwender gehört (Hinweis „Der aktive Tab gehört zu <Name>.“),
+- in eingebetteten Bereichen einer anderen Adresse, die in einem eigenen Prozess laufen (Hinweis „In diesem eingebetteten Bereich nicht möglich.“; D-15).
+
+Weitere Hinweise: „Kein Feld ausgewählt.“, „Hier lässt sich kein Anmeldename einsetzen.“, „Nichts hinterlegt.“.
+
+Ablage: Die Angaben liegen nur verschlüsselt in der Zustandsdatei des MTB, nie im Export der Kundenliste (Abschnitt 9) und nicht in Protokollen. Auf dem Mac fragt der Schlüsselbund einmal je Fassung nach (siehe `docs/installation.md`).
+
+## 8. Downloads
 
 Downloads starten ohne Rückfrage und landen im Ordner des Kunden, aus dessen Anwender- oder Wegwerf-Tab sie stammen:
 - Standard: `<Downloads-Ordner des Systems>/Mandant-Tenant-Browser/<Kundenname>`. Sonderzeichen im Namen werden durch `_` ersetzt. Haben zwei Kunden denselben Ordnernamen (ohne Beachtung der Groß-/Kleinschreibung), wird den Namen ein Teil der Kunden-ID angehängt.
@@ -112,7 +148,7 @@ Downloads starten ohne Rückfrage und landen im Ordner des Kunden, aus dessen An
 - Kann der Ordner nicht angelegt werden, wird der Download abgebrochen.
 - Beim Löschen eines Kunden bleibt der Download-Ordner stehen.
 
-## 8. Kundenliste exportieren und importieren
+## 9. Kundenliste exportieren und importieren
 
 Exportieren: in der ausgeklappten Seitenleiste unten „Kundenliste exportieren …“, Speicherort wählen. Die Rückmeldung lautet „Kundenliste exportiert.“
 
@@ -129,7 +165,7 @@ Beim Import:
 - Dateien über 5 MB und Dateien in anderem Format werden abgelehnt („Keine Kundenliste des Mandant-Tenant-Browsers“).
 - Die Rückmeldung lautet „Import: N neu, M übersprungen.“
 
-## 9. Rechte und externe Programme
+## 10. Rechte und externe Programme
 
 Rechte (D-4): Seiten dürfen nur in den Vollbildmodus wechseln und in die Zwischenablage schreiben. Alles andere wird ohne Rückfrage abgelehnt, darunter Kamera, Mikrofon, Benachrichtigungen, Standort und Client-Zertifikate. Eine Freigabe je Anwender ist nicht vorgesehen und wird nur bei konkretem Bedarf einzeln entschieden.
 
@@ -137,13 +173,13 @@ Externe Programme: Öffnet eine Seite ein Programm über ein eigenes Link-Schema
 
 Weitere Voreinstellungen: Der Browser gibt sich als aktuelles Chrome aus; Rechtschreibprüfung und Wörterbuch-Download sind aus; es gibt kein Google-Konto, keinen Sync und keine Erweiterungen.
 
-## 10. Entwicklerwerkzeuge (DevTools)
+## 11. Entwicklerwerkzeuge (DevTools)
 
 D-7: Die DevTools zeigen die Seite des aktiven Tabs in einem eigenen Fenster. Sie sind auch im Paket verfügbar. Für die Oberfläche des MTB selbst gibt es keine DevTools.
 
-Öffnen mit F12, auf dem Mac auch Cmd+Opt+I, unter Windows auch Ctrl+Shift+I (siehe Abschnitt 11). Erneut dasselbe Kürzel schließt die DevTools wieder. Es greift auch, wenn die Seite den Tastaturfokus hat.
+Öffnen mit F12, auf dem Mac auch Cmd+Opt+I, unter Windows auch Ctrl+Shift+I (siehe Abschnitt 12). Erneut dasselbe Kürzel schließt die DevTools wieder. Es greift auch, wenn die Seite den Tastaturfokus hat.
 
-## 11. Tastenkürzel
+## 12. Tastenkürzel
 
 | Aktion | macOS | Windows |
 | --- | --- | --- |
@@ -153,12 +189,13 @@ D-7: Die DevTools zeigen die Seite des aktiven Tabs in einem eigenen Fenster. Si
 
 Weitere eigene Kürzel (z. B. für Tabwechsel) gibt es nicht.
 
-## 12. Bekannte Grenzen
+## 13. Bekannte Grenzen
 
 - **Passkey, Touch ID, Windows Hello (D-1):** Der MTB lehnt WebAuthn sofort ab, damit die Seite nicht hängt. Microsoft weicht dann auf den Authenticator oder Kennwort mit MFA aus. Tenants, die ausschließlich Passkey/FIDO2 zulassen, sind nicht bedienbar.
 - **Keine Erweiterungen (D-2):** Erweiterungen sind in der ersten Fassung nicht vorgesehen.
 - **Bedingter Zugriff:** Kunden, die ein konformes Gerät oder einen bekannten Browser verlangen, lehnen den MTB womöglich ab. Gerätebasiertes SSO ist bewusst aus.
-- **Kein Sync, keine Verteilung:** Die Kundenliste wandert nur per Export/Import (Abschnitt 8).
+- **Kein Sync, keine Verteilung:** Die Kundenliste wandert nur per Export/Import (Abschnitt 9).
 - **Verlorene Schlüsselbund-Daten:** Nach einem Wechsel des Rechners oder des Signatur-Zertifikats sind gespeicherte Anmeldungen unlesbar. Neu anmelden.
+- **Anmeldedaten (D-11 bis D-15):** keine Einmalcodes (TOTP), kein Passwort-Generator, kein abweichender Anmeldename je Seite (ein Anmeldename je Anwender), nicht im Wegwerf-Tab, nicht in eingebetteten Bereichen einer anderen Adresse mit eigenem Prozess (Meldung „In diesem eingebetteten Bereich nicht möglich.“).
 - **Updates:** Sicherheitsupdates für Chromium kommen nur mit einer neuen Fassung des MTB; es gibt keine automatische Aktualisierung.
 - **Speicher:** Viele gleichzeitige Tabs brauchen viel Arbeitsspeicher. Ruhen und Tab-Schlaf helfen.
