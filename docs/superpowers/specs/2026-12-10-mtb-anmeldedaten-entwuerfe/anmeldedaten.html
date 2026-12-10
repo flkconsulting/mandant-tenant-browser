@@ -243,7 +243,7 @@ function insert(kind,uid){
  if(t.w)return fb('err','Im Wegwerf-Tab nicht möglich. Dort gibt es keine Anmeldedaten.');
  if(uid!==t.u)return fb('err','Der aktive Tab gehört zu '+at.name+', nicht zu '+u.name+'. Nichts eingesetzt.');
  if(!S.pk)return fb('warn','Kein Feld ausgewählt. Klicke zuerst in ein Feld der Seite, dann erneut.');
- const typ=S.pk==='pw'?'password':'text';
+ const typ=S.pk==='p:pw'?'password':'text';
  if(kind==='pw'&&typ!=='password')return fb('warn','Passwort nur in ein Passwortfeld. Nichts eingesetzt.');
  if(kind==='login'&&typ==='password')return fb('warn','Anmeldename nicht in ein Passwortfeld. Nichts eingesetzt.');
  let val,msg;
