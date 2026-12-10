@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { befehlPruefen } from '../../src/main/ipc';
 
 describe('befehlPruefen', () => {
@@ -100,5 +100,53 @@ describe('befehlPruefen', () => {
     expect(befehlPruefen({ ...m, ziel: { art: 'ordner', name: 'O' } })).toEqual({ ...m, ziel: { art: 'ordner', name: 'O' } });
     expect(befehlPruefen({ ...m, ziel: { art: 'ordnerOeffnen', name: 'O', z: 1 } })).toEqual({ ...m, ziel: { art: 'ordnerOeffnen', name: 'O' } });
     expect(befehlPruefen({ ...m, ziel: { art: 'leiste', q: 1 } })).toEqual({ ...m, ziel: { art: 'leiste' } });
+  });
+});
+
+describe('befehlPruefen: Anmeldedaten', () => {
+  const daten = { anmeldename: 'anna@kunde.example.test', passwort: 'Testwert-1', seiten: [{ host: 'Portal.Example.Test', passwort: 'Testwert-2' }] };
+  const befehl = { art: 'anmeldedatenSetzen', anwenderId: 'a', anmeldedaten: daten };
+
+  it('lässt gültige Anmeldedaten unverändert durch und entfernt überzählige Felder', () => {
+    expect(befehlPruefen(befehl)).toEqual(befehl);
+    const r = befehlPruefen({ ...befehl, extra: 1, anmeldedaten: { ...daten, extra: 2, seiten: [{ host: 'h.example.test', passwort: 'x', extra: 3 }] } });
+    expect(r).toEqual({ art: 'anmeldedatenSetzen', anwenderId: 'a', anmeldedaten: { ...daten, seiten: [{ host: 'h.example.test', passwort: 'x' }] } });
+  });
+
+  it('verwirft ungültige Anmeldedaten', () => {
+    const seiten51 = Array.from({ length: 51 }, (_, i) => ({ host: `h${i}.example.test`, passwort: 'x' }));
+    expect(befehlPruefen({ ...befehl, anmeldedaten: { ...daten, seiten: seiten51 } })).not.toBeNull();
+    expect(befehlPruefen({ ...befehl, anmeldedaten: { ...daten, seiten: [...seiten51, { host: 'z.example.test', passwort: 'x' }] } })).toBeNull();
+    for (const d of [
+      { ...daten, anmeldename: 'x'.repeat(201) },
+      { ...daten, passwort: 'x'.repeat(501) },
+      { ...daten, seiten: [{ host: 'a.example.test', passwort: 'x'.repeat(501) }] },
+      { ...daten, seiten: 'nein' },
+      { ...daten, seiten: [{ host: 'a.example.test' }] },
+      { ...daten, seiten: [{ host: 5, passwort: 'x' }] },
+      { ...daten, seiten: [null] },
+      { ...daten, anmeldename: 5 },
+      null,
+    ]) expect(befehlPruefen({ ...befehl, anmeldedaten: d })).toBeNull();
+    expect(befehlPruefen({ art: 'anmeldedatenSetzen', anwenderId: 'a' })).toBeNull();
+    expect(befehlPruefen({ ...befehl, anwenderId: 5 })).toBeNull();
+  });
+
+  it('anwenderAnlegen mit optionalen Anmeldedaten', () => {
+    const n = { art: 'anwenderAnlegen', kundeId: 'k', name: 'A', kuerzel: 'A' };
+    expect(befehlPruefen({ ...n, anmeldedaten: daten })).toEqual({ ...n, anmeldedaten: daten });
+    expect(befehlPruefen({ ...n, anmeldedaten: { ...daten, passwort: 'x'.repeat(501) } })).toBeNull();
+    expect(befehlPruefen(n)).toEqual(n);
+  });
+
+  it('loggt beim Ablehnen keinen Wert aus dem Befehl', () => {
+    const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+    befehlPruefen({ ...befehl, anmeldedaten: { ...daten, passwort: 'Testwert-1'.repeat(100) } });
+    befehlPruefen({ ...befehl, anmeldedaten: { ...daten, seiten: 'Testwert-1' } });
+    const alle = JSON.stringify([...fehler.mock.calls, ...log.mock.calls]);
+    expect(alle).not.toContain('Testwert-1');
+    fehler.mockRestore();
+    log.mockRestore();
   });
 });

@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type OberflaechenStand } from '../shared/api';
 import type { AppZustand, Id } from '../shared/model';
 import { kundenAnsicht } from './ansicht';
-import { ipcRegistrieren } from './ipc';
+import { ipcAnfragenRegistrieren, ipcRegistrieren } from './ipc';
+import { anmeldedatenBereinigen, anmeldedatenSetzen } from './anmeldedaten';
 import { menueVorlage } from './favoritenmenue';
 import {
   anwenderAendern,
@@ -390,7 +391,19 @@ function befehlAusfuehren(b: Befehl): void {
         startAdressen: adresse ? [adresse] : [],
       });
       zustand = z;
+      if (b.anmeldedaten) {
+        const r = anmeldedatenSetzen(zustand, anwender.id, b.anmeldedaten);
+        if (r.hinweis) hinweisZeigen(r.hinweis);
+        else zustand = r.z;
+        aenderung();
+      }
       tabOeffnen(anwender.id, adresse ?? STANDARD_START);
+      return;
+    }
+    case 'anmeldedatenSetzen': {
+      const r = anmeldedatenSetzen(zustand, b.anwenderId, b.anmeldedaten);
+      if (r.hinweis) hinweisZeigen(r.hinweis);
+      else zustandAendern(r.z);
       return;
     }
     case 'anwenderAendern': {
@@ -1005,6 +1018,13 @@ app.whenReady().then(async () => {
     ladeHinweis === null,
   );
   ipcRegistrieren(() => ui?.webContents ?? null, befehlAusfuehren);
+  ipcAnfragenRegistrieren(() => ui?.webContents ?? null, {
+    anmeldedatenLesen: (id) => {
+      const a = zustand.kunden.flatMap((k) => k.anwender).find((x) => x.id === id);
+      if (!a) return null;
+      return anmeldedatenBereinigen(a.anmeldedaten) ?? { anmeldename: '', passwort: '', seiten: [] };
+    },
+  });
   fensterOeffnen();
   bereit = true;
   app.on('activate', () => {

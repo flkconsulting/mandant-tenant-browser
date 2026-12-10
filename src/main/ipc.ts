@@ -1,6 +1,8 @@
 import { ipcMain, type WebContents } from 'electron';
 import { MAX_URL } from '../shared/adresse';
-import { KANAL_BEFEHL, type Befehl, type MenueZiel } from '../shared/api';
+import { MAX_ANMELDENAME, MAX_PASSWORT, MAX_SEITEN } from '../shared/anmeldedaten';
+import { KANAL_ANMELDEDATEN, KANAL_BEFEHL, type Befehl, type MenueZiel } from '../shared/api';
+import type { Anmeldedaten } from '../shared/model';
 import { MAX_ORDNERNAME, MAX_TITEL } from './model';
 
 
@@ -27,6 +29,23 @@ function menueZielPruefen(roh: unknown): MenueZiel | null {
   }
 }
 
+/** Prüft Form und Längen vollständig (das Modell verwirft Überlanges sonst stillschweigend); gibt eine saubere Kopie zurück. */
+function anmeldedatenPruefen(roh: unknown): Anmeldedaten | null {
+  if (typeof roh !== 'object' || roh === null) return null;
+  const o = roh as Record<string, unknown>;
+  if (!istText(o.anmeldename, MAX_ANMELDENAME, true) || !istText(o.passwort, MAX_PASSWORT, true)) return null;
+  // Eine Seite über der Grenze darf durch: Das Modell meldet „Höchstens 50 Seiten“.
+  if (!Array.isArray(o.seiten) || o.seiten.length > MAX_SEITEN + 1) return null;
+  const seiten: Anmeldedaten['seiten'] = [];
+  for (const s of o.seiten) {
+    if (typeof s !== 'object' || s === null) return null;
+    const e = s as Record<string, unknown>;
+    if (!istText(e.host, 2048, true) || !istText(e.passwort, MAX_PASSWORT, true)) return null;
+    seiten.push({ host: e.host, passwort: e.passwort });
+  }
+  return { anmeldename: o.anmeldename, passwort: o.passwort, seiten };
+}
+
 /** Prüft einen Befehl aus dem Renderer auf Art und Feldtypen; null = verwerfen. */
 export function befehlPruefen(roh: unknown): Befehl | null {
   if (typeof roh !== 'object' || roh === null) return null;
@@ -40,13 +59,24 @@ export function befehlPruefen(roh: unknown): Befehl | null {
     case 'anwenderAnlegen':
       if (!id('kundeId') || !istText(o.name, 100) || !istText(o.kuerzel, 3)) return null;
       if (o.startAdresse !== undefined && !istText(o.startAdresse, MAX_URL, true)) return null;
+      let daten: Anmeldedaten | undefined;
+      if (o.anmeldedaten !== undefined) {
+        const d = anmeldedatenPruefen(o.anmeldedaten);
+        if (!d) return null;
+        daten = d;
+      }
       return {
         art: 'anwenderAnlegen',
         kundeId: o.kundeId as string,
         name: o.name,
         kuerzel: o.kuerzel,
         ...(o.startAdresse !== undefined ? { startAdresse: o.startAdresse as string } : {}),
+        ...(daten ? { anmeldedaten: daten } : {}),
       };
+    case 'anmeldedatenSetzen': {
+      const d = anmeldedatenPruefen(o.anmeldedaten);
+      return id('anwenderId') && d ? { art: 'anmeldedatenSetzen', anwenderId: o.anwenderId as string, anmeldedaten: d } : null;
+    }
     case 'kundeWaehlen':
     case 'ruhenUmschalten':
     case 'kundeLoeschen':
@@ -129,14 +159,22 @@ export function befehlPruefen(roh: unknown): Befehl | null {
   }
 }
 
+/** Nur die Oberfläche (Hauptframe des UI-Fensters) ist ein zulässiger Absender. */
+export function vonOberflaeche(
+  event: { sender: unknown; senderFrame: unknown },
+  ui: () => WebContents | null,
+): boolean {
+  const w = ui();
+  return !!w && !w.isDestroyed() && event.sender === w && event.senderFrame === w.mainFrame;
+}
+
 /**
  * Registriert den Befehlskanal einmal. Nur die Oberfläche (Hauptframe des UI-Fensters) darf senden;
  * Tab-Renderer haben ipcRenderer in ihrer Preload-Welt und werden abgewiesen.
  */
 export function ipcRegistrieren(ui: () => WebContents | null, ausfuehren: (b: Befehl) => void): void {
   ipcMain.handle(KANAL_BEFEHL, (event, roh: unknown) => {
-    const w = ui();
-    if (!w || w.isDestroyed() || event.sender !== w || event.senderFrame !== w.mainFrame) {
+    if (!vonOberflaeche(event, ui)) {
       console.error('Befehl verworfen: Absender nicht zugelassen.');
       return;
     }
@@ -150,6 +188,22 @@ export function ipcRegistrieren(ui: () => WebContents | null, ausfuehren: (b: Be
     } catch (e) {
       // Nur die Fehlerklasse: Meldungen können IDs oder Adressen enthalten.
       console.error('Befehl fehlgeschlagen:', e instanceof Error ? e.name : 'Fehler');
+    }
+  });
+}
+
+/** Gezielte Abfrage für den Dialog; `null` bei falschem Absender, ungültiger Anfrage oder unbekanntem Anwender. */
+export function ipcAnfragenRegistrieren(
+  ui: () => WebContents | null,
+  h: { anmeldedatenLesen(anwenderId: string): Anmeldedaten | null },
+): void {
+  ipcMain.handle(KANAL_ANMELDEDATEN, (event, anwenderId: unknown) => {
+    if (!vonOberflaeche(event, ui) || !istText(anwenderId, 100)) return null;
+    try {
+      return h.anmeldedatenLesen(anwenderId);
+    } catch (e) {
+      console.error('Anfrage fehlgeschlagen:', e instanceof Error ? e.name : 'Fehler');
+      return null;
     }
   });
 }

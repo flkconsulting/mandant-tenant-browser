@@ -1,12 +1,13 @@
 // Brücke der Oberfläche: nur senden sowie Stand und Aufforderungen empfangen; sonst nichts.
 import { contextBridge, ipcRenderer } from 'electron';
-import { KANAL_AUFFORDERUNG, KANAL_BEFEHL, KANAL_STAND, type Aufforderung, type Befehl, type KbApi, type OberflaechenStand } from '../shared/api';
+import { KANAL_ANMELDEDATEN, KANAL_AUFFORDERUNG, KANAL_BEFEHL, KANAL_STAND, type Aufforderung, type Befehl, type KbApi, type OberflaechenStand } from '../shared/api';
 
 const api: KbApi = {
   senden: (b: Befehl) => ipcRenderer.invoke(KANAL_BEFEHL, b),
   beiStand: (f: (s: OberflaechenStand) => void) => {
     ipcRenderer.on(KANAL_STAND, (_e, s: OberflaechenStand) => f(s));
   },
+  anmeldedatenLesen: (anwenderId: string) => ipcRenderer.invoke(KANAL_ANMELDEDATEN, anwenderId),
   beiAufforderung: (f: (a: Aufforderung) => void) => {
     ipcRenderer.on(KANAL_AUFFORDERUNG, (_e, a: Aufforderung) => f(a));
   },
