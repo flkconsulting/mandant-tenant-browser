@@ -32,6 +32,7 @@ Steps that cannot run on the server (for example building a VS Code extension) a
 | Mac-Paket signieren | local | `KB_MAC_IDENTITY=<name> npm run paket:mac` (see `docs/installation.md`) | signed Mac package in `out/` |
 | Windows-Paket | local | `npm run paket:win` | Windows NSIS installer in `out/` |
 | Fuses-Test | local | `npm run paket:mac -- --dir`, then `KB_PAKET_TEST=1 npx vitest run fuses` | Fuses verified in the package |
+| Herstellertests | local | see `docs/herstellertests.md` | Protocol in `docs/security/herstellertests/<date>-<version>.md` (Q-27) |
 
 ## Conventions
 - Follow the existing naming and structure of the repo; reuse existing patterns before adding new ones.
@@ -45,3 +46,4 @@ Steps that cannot run on the server (for example building a VS Code extension) a
 | --- | --- |
 | Roadmap | planning folder, roadmap file |
 | Developer docs | `docs/` |
+| Manufacturer tests (guide, protocols) | `docs/herstellertests.md`, `docs/security/herstellertests/` |
