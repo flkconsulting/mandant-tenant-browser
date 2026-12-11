@@ -20,6 +20,12 @@ describe('befehlPruefen', () => {
     expect(befehlPruefen({ art: 'favoritenleisteUmschalten' })).toEqual({ art: 'favoritenleisteUmschalten' });
     expect(befehlPruefen({ art: 'seitenBereich', x: 0, y: 1, width: 2, height: 3 })).not.toBeNull();
     expect(befehlPruefen({ art: 'anwenderAnlegen', kundeId: 'k', name: 'A', kuerzel: 'A' })).not.toBeNull();
+    expect(befehlPruefen({ art: 'downloadZeigen', downloadId: 'd', pfad: '/etc/passwd' })).toEqual({ art: 'downloadZeigen', downloadId: 'd' });
+    expect(befehlPruefen({ art: 'downloadOeffnen', downloadId: 'd' })).not.toBeNull();
+    expect(befehlPruefen({ art: 'downloadAbbrechen', downloadId: 'd' })).not.toBeNull();
+    expect(befehlPruefen({ art: 'downloadsAufraeumen', kundeId: 'k' })).toEqual({ art: 'downloadsAufraeumen', kundeId: 'k' });
+    expect(befehlPruefen({ art: 'downloadOeffnen' })).toBeNull();
+    expect(befehlPruefen({ art: 'downloadsAufraeumen', kundeId: 5 })).toBeNull();
   });
 
   it('verwirft unbekannte Arten und Nicht-Objekte', () => {

@@ -149,6 +149,12 @@ Downloads starten ohne Rückfrage und landen im Ordner des Kunden, aus dessen An
 - Kann der Ordner nicht angelegt werden, wird der Download abgebrochen.
 - Beim Löschen eines Kunden bleibt der Download-Ordner stehen.
 
+Download-Leiste: Unter der Seite erscheint bei jedem Download eine Leiste mit den Downloads des gewählten Kunden, der neueste oben (sichtbar sind drei, ältere werden gezählt):
+- Während des Ladens: Dateiname, Fortschritt in Prozent (oder geladene Menge, wenn die Größe unbekannt ist) und „Abbrechen“.
+- Fertig: „fertig“, der Ordner, in dem die Datei liegt, sowie „Öffnen“ und „Im Ordner zeigen“. Programme und Skripte (z. B. `.exe`, `.msi`, `.sh`, `.dmg`) öffnet der MTB nicht; für sie gibt es nur „Im Ordner zeigen“.
+- Abgebrochen oder fehlgeschlagen (z. B. Ordner nicht anlegbar): rot markiert.
+- „×“ rechts blendet die erledigten Downloads aus; laufende bleiben stehen. Die Liste gilt nur bis zum Beenden des MTB.
+
 ## 9. Kundenliste exportieren und importieren
 
 Exportieren: in der ausgeklappten Seitenleiste unten „Kundenliste exportieren …“, Speicherort wählen. Die Rückmeldung lautet „Kundenliste exportiert.“

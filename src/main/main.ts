@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, type WebContents, type WebFrameMain } from 'electron';
+import { app, BrowserWindow, dialog, Menu, shell, type DownloadItem, type WebContents, type WebFrameMain } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -43,7 +43,8 @@ import { partitionFuer, wegwerfPartition } from './partition';
 import { zuSchlafen } from './schlaf';
 import { googleFreiNachStart } from './googlefrei';
 import { nacheinander } from './nacheinander';
-import { downloadAufloeserSetzen, externFragerSetzen, sitzungenSpuelen, sitzungFuer, sitzungLeeren } from './sitzung';
+import { Downloadliste } from './downloadliste';
+import { downloadAufloeserSetzen, downloadBeobachterSetzen, externFragerSetzen, sitzungenSpuelen, sitzungFuer, sitzungLeeren } from './sitzung';
 import {
   partitionenEntfernen as cookiesEntfernen,
   schonungNachStart,
@@ -69,6 +70,9 @@ let tabManager: TabManager | null = null;
 // Wegwerf-Tabs nur im Hauptprozess; nie im AppZustand, nie auf der Platte.
 const wegwerfTabs = new Map<string, { kundeId: Id; partition: string; titel: string; url: string }>();
 let aktiverWegwerfId: string | null = null;
+const downloads = new Downloadliste();
+const laufendeDownloads = new Map<string, DownloadItem>();
+let downloadTimer: ReturnType<typeof setTimeout> | null = null;
 let beendet = false;
 // Erst nach dem Laden des Zustands und dem ersten Fenster: vorher öffnet eine zweite Instanz kein eigenes Fenster.
 let bereit = false;
@@ -125,11 +129,59 @@ function stand(): OberflaechenStand {
     seitenleisteEingeklappt: zustand.seitenleisteEingeklappt,
     favoritenleisteAusgeblendet: zustand.favoritenleisteAusgeblendet,
     hinweis: meldung ?? ladeHinweis,
+    downloads: downloads.ansicht(),
   };
 }
 
 function senden(): void {
   if (ui && !ui.isDestroyed() && !ui.webContents.isDestroyed()) ui.webContents.send(KANAL_STAND, stand());
+}
+
+// ---------- Downloads ----------
+
+/** Fortschritt höchstens alle 400 ms an die Oberfläche (jeder Stand baut sie neu auf). */
+function downloadFortschrittSenden(): void {
+  if (downloadTimer) return;
+  downloadTimer = setTimeout(() => {
+    downloadTimer = null;
+    senden();
+  }, 400);
+}
+
+function downloadErfasst(item: DownloadItem, kundeId: Id | null, ziel: string | null): void {
+  const id = randomUUID();
+  if (!ziel) {
+    downloads.hinzufuegen(id, kundeId, item.getFilename() || 'download', 'fehler');
+    senden();
+    return;
+  }
+  downloads.hinzufuegen(id, kundeId, ziel);
+  laufendeDownloads.set(id, item);
+  item.on('updated', (_e, state) => {
+    downloads.fortschritt(id, item.getReceivedBytes(), item.getTotalBytes());
+    if (state === 'interrupted') senden();
+    else downloadFortschrittSenden();
+  });
+  item.once('done', (_e, state) => {
+    laufendeDownloads.delete(id);
+    downloads.fortschritt(id, item.getReceivedBytes(), item.getTotalBytes());
+    downloads.beenden(id, state === 'completed' ? 'fertig' : state === 'cancelled' ? 'abgebrochen' : 'fehler');
+    senden();
+  });
+  senden();
+}
+
+/** Öffnen oder im Ordner zeigen; der Pfad kommt aus der Liste des Hauptprozesses, nie aus dem Befehl. */
+function downloadAktion(art: 'downloadOeffnen' | 'downloadZeigen', id: string): void {
+  const eintrag = downloads.ansicht().find((d) => d.id === id);
+  const pfad = downloads.pfad(id);
+  if (!eintrag || !pfad || eintrag.status !== 'fertig') return;
+  if (!fs.existsSync(pfad)) return hinweisZeigen('Die Datei ist nicht mehr vorhanden.');
+  if (art === 'downloadZeigen') return shell.showItemInFolder(pfad);
+  if (!eintrag.oeffnenErlaubt) return hinweisZeigen('Programme und Skripte öffnet der MTB nicht. Bitte im Ordner prüfen.');
+  void shell.openPath(pfad).then((fehler) => {
+    if (fehler) hinweisZeigen('Die Datei konnte nicht geöffnet werden.');
+  });
 }
 
 function hinweisZeigen(text: string): void {
@@ -492,6 +544,17 @@ function befehlAusfuehren(b: Befehl): void {
       aenderung();
       return;
     }
+    case 'downloadOeffnen':
+    case 'downloadZeigen':
+      downloadAktion(b.art, b.downloadId);
+      return;
+    case 'downloadAbbrechen':
+      laufendeDownloads.get(b.downloadId)?.cancel();
+      return;
+    case 'downloadsAufraeumen':
+      downloads.erledigteEntfernen(b.kundeId);
+      senden();
+      return;
     case 'downloadOrdnerWaehlen':
       void downloadOrdnerDialog(b.kundeId);
       return;
@@ -628,6 +691,8 @@ function befehlAusfuehren(b: Befehl): void {
       const kunde = zustand.kunden.find((k) => k.id === b.kundeId);
       if (!kunde) return;
       wegwerfTabsSchliessen(kunde.id);
+      for (const d of downloads.laufendeVon(kunde.id)) laufendeDownloads.get(d)?.cancel();
+      downloads.kundeEntfernen(kunde.id);
       const ids = new Set(kunde.anwender.map((a) => a.id));
       for (const t of zustand.tabs.filter((x) => ids.has(x.anwenderId))) tm.schliessen(t.id);
       const vorher = zustand.ausstehendeLoeschungen.length;
@@ -856,6 +921,7 @@ function testhakenInstallieren(tm: TabManager): void {
     ansichtLage: (tabId: string) => tm.lage(tabId),
     kundenNamen: (): string[] => zustand.kunden.map((k) => k.name),
     hinweis: (): string | null => meldung,
+    downloads: () => downloads.ansicht(),
     hinweisLoeschen(): void {
       meldung = null;
     },
@@ -991,6 +1057,7 @@ async function abschliessen(): Promise<void> {
 }
 
 downloadAufloeserSetzen(kundeFuerPartition, () => zustand.kunden);
+downloadBeobachterSetzen((item, kunde, ziel) => downloadErfasst(item, kunde?.id ?? null, ziel));
 externFragerSetzen(async (schema, kunde) => {
   // Nur Schema und Kunde, nie die Adresse (Query kann Daten enthalten); Vorgabe ist Ablehnen.
   const opt = {

@@ -33,3 +33,5 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] D-20: Windows Hello geprüft – erscheint und funktioniert (F-10), entschieden: D-21 (zulassen)
 - [x] Zweige feature/passkey-windows und feature/planung-t2-rollen-spiegel gepusht, Entwurfs-PRs #13 und #14 (10.12.); Merge durch Frank
 - [x] D-21: Hinweis zu Windows Hello in `docs/bedienung.md`, README, Konzept (Zweig feature/passkey-windows, 10.12.)
+- [ ] T-3 Download-Leiste (Q-20 B): umgesetzt 11.12. auf Zweig feature/t3-downloads; offen: D-Eintrag (Frank), Merge
+- [ ] Lokal (Frank): T-3 Prüfschritt – auf der SharePoint-Site einen Download starten: Leiste erscheint mit Fortschritt, danach „fertig“ und Ordner; „Öffnen“ und „Im Ordner zeigen“ ausprobieren; Mac und Windows (`npm start` auf feature/t3-downloads)

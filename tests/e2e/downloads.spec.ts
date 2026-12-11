@@ -16,6 +16,8 @@ type Hook = {
   importVon(pfad: string): Promise<string | null>;
   kundenNamen(): string[];
   hinweis(): string | null;
+  ansichtLage(tabId: string): { y: number; height: number } | null;
+  downloads(): { datei: string; status: string; ordner: string; kundeId: string | null }[];
 };
 const hook = (app: ElectronApplication) => ({
   oeffneTab: (a: string, u: string) => app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.oeffneTab(p.a, p.u), { a, u }),
@@ -25,13 +27,15 @@ const hook = (app: ElectronApplication) => ({
   importVon: (pfad: string) => app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.importVon(p), pfad),
   kundenNamen: () => app.evaluate(() => (globalThis as unknown as { __kbTest: Hook }).__kbTest.kundenNamen()),
   hinweis: () => app.evaluate(() => (globalThis as unknown as { __kbTest: Hook }).__kbTest.hinweis()),
+  ansichtLage: (t: string) => app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.ansichtLage(p), t),
+  downloads: () => app.evaluate(() => (globalThis as unknown as { __kbTest: Hook }).__kbTest.downloads()),
 });
 
 test('Downloads landen im Ordner des Kunden (Anwender- und Wegwerf-Tab)', async () => {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-e2e-'));
   const downloads = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-dl-'));
   const server = await starteTestserver();
-  const { app } = await starteApp(userDataDir, { KB_TESTSEED: '1', KB_TEST_DOWNLOADS: downloads });
+  const { app, fenster } = await starteApp(userDataDir, { KB_TESTSEED: '1', KB_TEST_DOWNLOADS: downloads });
   try {
     const h = hook(app);
     const ordner = path.join(downloads, 'Mandant-Tenant-Browser', 'Testkunde Eins');
@@ -40,9 +44,28 @@ test('Downloads landen im Ordner des Kunden (Anwender- und Wegwerf-Tab)', async 
     await expect.poll(() => fs.existsSync(path.join(ordner, 'datei.txt')), { timeout: 10_000 }).toBe(true);
     expect(fs.readFileSync(path.join(ordner, 'datei.txt'), 'utf8')).toBe('synthetischer Inhalt');
 
+    // Download-Leiste: Datei, Zustand und Ablageort sichtbar (T-3).
+    await expect.poll(async () => (await h.downloads()).map((d) => `${d.datei}:${d.status}`)).toEqual(['datei.txt:fertig']);
+    expect((await h.downloads())[0]).toMatchObject({ ordner, kundeId: K1 });
+    const leiste = fenster.locator('.dlleiste');
+    await expect(leiste).toContainText('datei.txt');
+    await expect(leiste).toContainText('fertig');
+    await expect(leiste).toContainText(ordner);
+    await expect(leiste.getByRole('button', { name: 'datei.txt öffnen' })).toBeVisible();
+    await expect(leiste.getByRole('button', { name: 'datei.txt im Ordner zeigen' })).toBeVisible();
+    // Die Seitenansicht endet über der Leiste, verdeckt sie also nicht.
+    const oben = (await leiste.boundingBox())!.y;
+    await expect.poll(async () => { const l = await h.ansichtLage(t1); return l ? l.y + l.height <= Math.ceil(oben) : false; }).toBe(true);
+
     const w = await h.oeffneWegwerfTab(K1, `${server.basis}/zeige`);
     await h.auswerten(w, "void (location.href='/datei.txt')");
     await expect.poll(() => fs.existsSync(path.join(ordner, 'datei (2).txt')), { timeout: 10_000 }).toBe(true);
+    await expect.poll(async () => (await h.downloads()).filter((d) => d.status === 'fertig').length).toBe(2);
+
+    // Ausblenden entfernt die erledigten Einträge, die Leiste verschwindet.
+    await leiste.getByRole('button', { name: 'Erledigte Downloads ausblenden' }).click();
+    await expect(leiste).toHaveCount(0);
+    expect(await h.downloads()).toEqual([]);
   } finally {
     await app.close().catch(() => undefined);
     await server.stop();

@@ -148,6 +148,12 @@ export function befehlPruefen(roh: unknown): Befehl | null {
       return id('anwenderId') && istText(o.url, 2048)
         ? { art: 'favoritEntfernen', anwenderId: o.anwenderId as string, url: o.url as string }
         : null;
+    case 'downloadOeffnen':
+    case 'downloadZeigen':
+    case 'downloadAbbrechen':
+      return id('downloadId') ? ({ art: o.art, downloadId: o.downloadId } as Befehl) : null;
+    case 'downloadsAufraeumen':
+      return id('kundeId') ? { art: 'downloadsAufraeumen', kundeId: o.kundeId as string } : null;
     case 'anwenderLoeschen':
       return id('anwenderId') ? { art: 'anwenderLoeschen', anwenderId: o.anwenderId as string } : null;
     case 'seitenleisteUmschalten':
