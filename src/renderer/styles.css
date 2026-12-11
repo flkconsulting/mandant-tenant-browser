@@ -153,3 +153,9 @@ dialog .hinzu{padding:5px 10px;border-radius:6px;border:1px solid #bfc4cc;backgr
 dialog .hinzu:disabled,dialog input:disabled{opacity:.5;cursor:default}
 dialog input[aria-invalid=true]{border-color:#b3261e;outline:1px solid #b3261e}
 dialog .fehlerhinweis{color:#b3261e;margin-bottom:10px}
+.A .dlknopf{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:15px;color:#4b5260}
+.A .dlknopf:hover,.A .dlknopf[aria-expanded=true]{background:#e0e3e8}
+.A .dlknopf.laeuft{background:conic-gradient(var(--c) var(--p),#dcdfe4 0)}
+.A .dlknopf .dlpfeil{display:grid;place-items:center;width:24px;height:24px;border-radius:12px;font-size:15px;line-height:1}
+.A .dlknopf.laeuft .dlpfeil{background:#fff;color:var(--c)}
+.A .dlknopf.fehler{color:#b42318}

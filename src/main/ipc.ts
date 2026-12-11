@@ -1,7 +1,7 @@
 import { ipcMain, type WebContents } from 'electron';
 import { MAX_URL } from '../shared/adresse';
 import { MAX_ANMELDENAME, MAX_HOST, MAX_PASSWORT, MAX_SEITEN } from '../shared/anmeldedaten';
-import { KANAL_ANMELDEDATEN, KANAL_ANMELDUNG_ZIEL, KANAL_BEFEHL, type Befehl, type MenueZiel } from '../shared/api';
+import { KANAL_ANMELDEDATEN, KANAL_ANMELDUNG_ZIEL, KANAL_BEFEHL, KANAL_BLASE, type BlasenBefehl, type Befehl, type MenueZiel } from '../shared/api';
 import type { Anmeldedaten } from '../shared/model';
 import { MAX_ORDNERNAME, MAX_TITEL } from './model';
 
@@ -148,6 +148,8 @@ export function befehlPruefen(roh: unknown): Befehl | null {
       return id('anwenderId') && istText(o.url, 2048)
         ? { art: 'favoritEntfernen', anwenderId: o.anwenderId as string, url: o.url as string }
         : null;
+    case 'downloadsUmschalten':
+      return { art: 'downloadsUmschalten' };
     case 'anwenderLoeschen':
       return id('anwenderId') ? { art: 'anwenderLoeschen', anwenderId: o.anwenderId as string } : null;
     case 'seitenleisteUmschalten':
@@ -164,7 +166,32 @@ export function befehlPruefen(roh: unknown): Befehl | null {
   }
 }
 
-/** Nur die Oberfläche (Hauptframe des UI-Fensters) ist ein zulässiger Absender. */
+/** Höchste Höhe, die die Blase melden darf (Pixel). */
+const MAX_BLASENHOEHE = 2000;
+
+/** Prüft einen Befehl der Download-Blase; null = verwerfen. Nur Download-Aktionen und Rückmeldungen der Blase. */
+export function blasenBefehlPruefen(roh: unknown): BlasenBefehl | null {
+  if (typeof roh !== 'object' || roh === null) return null;
+  const o = roh as Record<string, unknown>;
+  switch (o.art) {
+    case 'downloadOeffnen':
+    case 'downloadZeigen':
+    case 'downloadAbbrechen':
+      return istText(o.downloadId, 100) ? { art: o.art, downloadId: o.downloadId } : null;
+    case 'downloadsAufraeumen':
+      return { art: 'downloadsAufraeumen' };
+    case 'blaseHoehe':
+      return istZahl(o.hoehe) && o.hoehe >= 0 && o.hoehe <= MAX_BLASENHOEHE ? { art: 'blaseHoehe', hoehe: o.hoehe } : null;
+    case 'blaseZeiger':
+      return typeof o.drin === 'boolean' ? { art: 'blaseZeiger', drin: o.drin } : null;
+    case 'blaseSchliessen':
+      return { art: 'blaseSchliessen' };
+    default:
+      return null;
+  }
+}
+
+/** Nur der Hauptframe der übergebenen Ansicht (Oberfläche oder Blase) ist ein zulässiger Absender. */
 export function vonOberflaeche(
   event: { sender: unknown; senderFrame: unknown },
   ui: () => WebContents | null,
@@ -193,6 +220,26 @@ export function ipcRegistrieren(ui: () => WebContents | null, ausfuehren: (b: Be
     } catch (e) {
       // Nur die Fehlerklasse: Meldungen können IDs oder Adressen enthalten.
       console.error('Befehl fehlgeschlagen:', e instanceof Error ? e.name : 'Fehler');
+    }
+  });
+}
+
+/** Kanal der Download-Blase; nur ihr Hauptframe darf senden, die Oberfläche und Tabs nicht. */
+export function ipcBlaseRegistrieren(blase: () => WebContents | null, ausfuehren: (b: BlasenBefehl) => void): void {
+  ipcMain.handle(KANAL_BLASE, (event, roh: unknown) => {
+    if (!vonOberflaeche(event, blase)) {
+      console.error('Blasen-Befehl verworfen: Absender nicht zugelassen.');
+      return;
+    }
+    const befehl = blasenBefehlPruefen(roh);
+    if (!befehl) {
+      console.error('Blasen-Befehl verworfen: ungültig.');
+      return;
+    }
+    try {
+      ausfuehren(befehl);
+    } catch (e) {
+      console.error('Blasen-Befehl fehlgeschlagen:', e instanceof Error ? e.name : 'Fehler');
     }
   });
 }

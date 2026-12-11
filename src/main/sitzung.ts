@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { session, type Session } from 'electron';
+import { session, type DownloadItem, type Session } from 'electron';
 import type { Kunde } from '../shared/model';
 import { berechtigungEntscheiden, externesSchema, externesSchemaGesperrt } from './berechtigung';
 import { downloadZielReservieren } from './downloads';
@@ -25,6 +25,23 @@ let alleKundenListe: () => readonly Kunde[] = () => [];
 export function downloadAufloeserSetzen(f: KundeFuerPartition, alle: () => readonly Kunde[] = () => []): void {
   kundeAufloeser = f;
   alleKundenListe = alle;
+}
+
+/** `ziel` null: Ziel konnte nicht angelegt werden, der Download ist abgebrochen. */
+type DownloadBeobachter = (item: DownloadItem, kunde: Kunde | null, ziel: string | null) => void;
+let downloadBeobachter: DownloadBeobachter = () => undefined;
+
+/** Main erfährt so von jedem Download (für die Download-Anzeige). */
+export function downloadBeobachterSetzen(f: DownloadBeobachter): void {
+  downloadBeobachter = f;
+}
+
+function downloadMelden(item: DownloadItem, kunde: Kunde | null, ziel: string | null): void {
+  try {
+    downloadBeobachter(item, kunde, ziel);
+  } catch (e) {
+    console.error('Download-Anzeige fehlgeschlagen:', e instanceof Error ? e.name : 'Fehler');
+  }
 }
 
 type ExternFrager = (schema: string, kunde: Kunde | null) => Promise<boolean>;
@@ -76,8 +93,9 @@ export function sitzungFuer(partition: string): Session {
     s.setSpellCheckerLanguages([]);
     s.setSpellCheckerDictionaryDownloadURL(KEIN_WOERTERBUCH_SERVER);
     s.on('will-download', (_e, item) => {
+      let kunde: Kunde | null = null;
       try {
-        const kunde = kundeAufloeser(partition);
+        kunde = kundeAufloeser(partition);
         if (!kunde) console.error('Download aus unbekannter Sitzung: Standardordner.');
         const { ziel, freigeben } = downloadZielReservieren(kunde, item.getFilename(), fs.existsSync, reservierteZiele, undefined, alleKundenListe());
         item.once('done', freigeben);
@@ -91,7 +109,10 @@ export function sitzungFuer(partition: string): Session {
       } catch {
         item.cancel();
         console.error('Download-Ziel konnte nicht angelegt werden.');
+        downloadMelden(item, kunde, null);
+        return;
       }
+      downloadMelden(item, kunde, item.getSavePath());
     });
     if (partition.startsWith('persist:')) persistente.add(s);
   }

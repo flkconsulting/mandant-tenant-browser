@@ -1,4 +1,4 @@
-import { BrowserWindow, WebContentsView, type BaseWindow, type Rectangle, type WebContents } from 'electron';
+import { BrowserWindow, WebContentsView, type BaseWindow, type Rectangle, type View, type WebContents } from 'electron';
 import path from 'node:path';
 import { einsetzTabWaehlen } from './einsetzen';
 import { popupTitel } from './popup';
@@ -35,6 +35,8 @@ export class TabManager {
   private aktiv: string | null = null;
   /** Zuletzt fokussiertes Pop-up; ein Fokus im Inhalt eines Tabs oder ein Tabwechsel setzt es zurück (D-13). */
   private letztesPopup: BrowserWindow | null = null;
+  /** Ansicht, die über allen Tab-Ansichten bleibt (Download-Blase). */
+  private oben: View | null = null;
 
   constructor(
     private readonly fenster: BaseWindow,
@@ -77,6 +79,8 @@ export class TabManager {
     this.tabs.set(tabId, eintrag);
     view.setVisible(false);
     this.fenster.contentView.addChildView(view);
+    // Erneutes Hinzufügen legt eine vorhandene Kind-Ansicht nach oben (Electron View.addChildView).
+    if (this.oben) this.fenster.contentView.addChildView(this.oben);
     this.verbinden(tabId, view.webContents);
     void view.webContents.loadURL(url).catch(() => {
       // Ladefehler zeigt die Seite selbst an; nichts loggen (URL kann Query enthalten).
@@ -88,6 +92,11 @@ export class TabManager {
     if (tabId !== this.aktiv) this.letztesPopup = null;
     this.aktiv = tabId;
     this.anordnen();
+  }
+
+  obenHalten(view: View | null): void {
+    this.oben = view;
+    if (view) this.fenster.contentView.addChildView(view);
   }
 
   seitenBereich(b: Rectangle): void {

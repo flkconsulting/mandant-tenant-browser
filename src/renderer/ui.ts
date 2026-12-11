@@ -1,5 +1,6 @@
-import type { Aufforderung, Befehl, KbApi, MenueZiel, OberflaechenStand, AnwenderAnsicht, KundeAnsicht } from '../shared/api';
+import type { Aufforderung, Befehl, DownloadAnsicht, KbApi, MenueZiel, OberflaechenStand, AnwenderAnsicht, KundeAnsicht } from '../shared/api';
 import { favoritAdresse } from '../shared/adresse';
+import { statusText } from '../shared/download';
 import type { Anmeldedaten, Tab } from '../shared/model';
 import { anwenderDialog, type Reiter, favoritDialog, kundeDialog, loeschenDialog, namensDialog, ordnerAktualisieren } from './dialoge';
 
@@ -50,6 +51,28 @@ function knopf(klasse: string, text: string, label: string, aktion: () => void):
     aktion();
   };
   return b;
+}
+
+/** Download-Symbol rechts in der Werkzeugleiste (Q-21 A): Ring zeigt den Fortschritt, Klick öffnet die Blase. */
+function downloadSymbol(alle: DownloadAnsicht[], kundeId: string, offen: boolean): HTMLElement | null {
+  const liste = alle.filter((d) => d.kundeId === kundeId || d.kundeId === null);
+  if (liste.length === 0) return null;
+  const laufend = liste.filter((d) => d.status === 'laeuft');
+  const fehler = liste.some((d) => d.status === 'fehler');
+  let hinweis = laufend.length === 1 ? '1 Download läuft' : laufend.length > 1 ? `${laufend.length} Downloads laufen` : 'Downloads';
+  const k = knopf(`dlknopf${laufend.length ? ' laeuft' : ''}${fehler && !laufend.length ? ' fehler' : ''}`, '', 'Downloads', () => senden({ art: 'downloadsUmschalten' }));
+  if (laufend.length) {
+    const gesamt = laufend.reduce((n, d) => n + d.gesamt, 0);
+    const empfangen = laufend.reduce((n, d) => n + d.empfangen, 0);
+    const anteil = laufend.every((d) => d.gesamt > 0) && gesamt > 0 ? Math.min(1, empfangen / gesamt) : 0.25;
+    k.style.setProperty('--p', `${Math.round(anteil * 360)}deg`);
+    if (laufend.length === 1) hinweis = `${laufend[0].datei}: ${statusText(laufend[0])}`;
+  }
+  k.title = hinweis;
+  k.setAttribute('aria-haspopup', 'dialog');
+  k.setAttribute('aria-expanded', String(offen));
+  k.appendChild(el('span', 'dlpfeil', '⇣'));
+  return k;
 }
 
 /** Die native Seitenansicht liegt über der Oberfläche: bei offenem Dialog oder Menü Fläche leer melden. */
@@ -431,7 +454,7 @@ function render(s: OberflaechenStand): void {
       sym.setAttribute('aria-pressed', String(sichtbar));
       omni.appendChild(sym);
     }
-    const werkzeug = el('div', 'toolbar', undefined, [nav, omni]);
+    const werkzeug = el('div', 'toolbar', undefined, [nav, omni, downloadSymbol(s.downloads, aktiv.id, s.downloadBlaseOffen)]);
     main.append(leiste, werkzeug);
 
     if (leisteMoeglich && !s.favoritenleisteAusgeblendet && anw) {

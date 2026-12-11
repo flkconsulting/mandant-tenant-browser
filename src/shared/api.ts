@@ -9,6 +9,22 @@ export interface AnmeldungInfo {
 export type AnwenderAnsicht = Omit<Anwender, 'anmeldedaten'> & { anmeldung: AnmeldungInfo };
 export type KundeAnsicht = Omit<Kunde, 'anwender'> & { anwender: AnwenderAnsicht[] };
 
+export type DownloadStatus = 'laeuft' | 'fertig' | 'abgebrochen' | 'fehler';
+
+/** Ein Download für die Download-Blase; `kundeId` null = Herkunft unbekannt (Standardordner). */
+export interface DownloadAnsicht {
+  id: string;
+  kundeId: string | null;
+  datei: string;
+  ordner: string;
+  status: DownloadStatus;
+  empfangen: number;
+  /** 0 = Größe unbekannt. */
+  gesamt: number;
+  /** false bei Programmen und Skripten: nur „Im Ordner zeigen“. */
+  oeffnenErlaubt: boolean;
+}
+
 export interface OberflaechenStand {
   kunden: KundeAnsicht[];
   tabs: Tab[];
@@ -18,6 +34,9 @@ export interface OberflaechenStand {
   seitenleisteEingeklappt: boolean;
   favoritenleisteAusgeblendet: boolean;
   hinweis: string | null;
+  downloads: DownloadAnsicht[];
+  /** Download-Blase unter dem Symbol der Werkzeugleiste ist offen. */
+  downloadBlaseOffen: boolean;
 }
 
 export type MenueZiel =
@@ -46,6 +65,7 @@ export type Befehl =
   | { art: 'anwenderAendern'; anwenderId: string; name: string; kuerzel: string; startAdresse: string }
   | { art: 'kundeAendern'; kundeId: string; name: string; kuerzel: string; farbe: string; downloadOrdner?: '' }
   | { art: 'downloadOrdnerWaehlen'; kundeId: string }
+  | { art: 'downloadsUmschalten' }
   | { art: 'favoritSetzen'; tabId: string; titel: string; ordner: string | null }
   | { art: 'favoritUmbenennen'; anwenderId: string; url: string; titel: string }
   | { art: 'favoritVerschieben'; anwenderId: string; url: string; ordner: string | null }
@@ -71,8 +91,28 @@ export interface KbApi {
   anmeldungZiel(anwenderId: string): Promise<string>;
 }
 
+/** Befehle der Download-Blase (eigene Ansicht über der Seite, eigener Kanal); der Kunde kommt nie aus der Blase. */
+export type BlasenBefehl =
+  | { art: 'downloadOeffnen' | 'downloadZeigen' | 'downloadAbbrechen'; downloadId: string }
+  | { art: 'downloadsAufraeumen' }
+  | { art: 'blaseHoehe'; hoehe: number }
+  | { art: 'blaseZeiger'; drin: boolean }
+  | { art: 'blaseSchliessen' };
+
+/** Downloads des gewählten Kunden (und ohne bekannten Kunden), neueste zuerst. */
+export interface BlasenStand {
+  downloads: DownloadAnsicht[];
+}
+
+export interface BlasenApi {
+  senden(b: BlasenBefehl): Promise<void>;
+  beiStand(f: (s: BlasenStand) => void): void;
+}
+
 export const KANAL_BEFEHL = 'kb:befehl';
 export const KANAL_STAND = 'kb:stand';
 export const KANAL_AUFFORDERUNG = 'kb:aufforderung';
 export const KANAL_ANMELDEDATEN = 'kb:anmeldedaten';
 export const KANAL_ANMELDUNG_ZIEL = 'kb:anmeldung-ziel';
+export const KANAL_BLASE = 'kb:blase';
+export const KANAL_BLASE_STAND = 'kb:blase-stand';
