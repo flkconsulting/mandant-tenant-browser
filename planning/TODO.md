@@ -35,5 +35,5 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] D-21: Hinweis zu Windows Hello in `docs/bedienung.md`, README, Konzept (Zweig feature/passkey-windows, 10.12.)
 - [ ] T-3 Download-Anzeige (Q-20 B, Q-21 A): umgesetzt 11.12. auf Zweig feature/t3-downloads; offen: D-Eintrag (Frank), Merge
 - [x] T-3 Q-21 A (Frank 11.12.): Leiste unten ersetzt durch Download-Symbol in der Werkzeugleiste und Blase über der Seite (eigene Ansicht, eigener Kanal `kb:blase`); Zweig feature/t3-downloads, 11.12.
-- [ ] Lokal (Frank): T-3 Prüfschritt – auf der SharePoint-Site einen Download starten: Symbol oben rechts mit Fortschrittsring, Blase klappt über der Seite auf und schließt nach ~5 s; Klick aufs Symbol öffnet sie wieder, Klick in die Seite schließt sie; „Öffnen“ und „Im Ordner zeigen“ ausprobieren; Mac und Windows (`npm start` auf feature/t3-downloads)
+- [ ] Lokal (Frank): T-3 Prüfschritt – Mac erledigt 11.12. (Frank: „perfekt Danke“, Blase mit Zeile, Öffnen, Im Ordner zeigen); offen: Windows (`npm start` auf feature/t3-downloads)
 - [ ] D-Eintrag zu Q-20/Q-21 (Frank)
