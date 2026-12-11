@@ -47,3 +47,39 @@ describe('downloadZiel mit Kundenliste', () => {
     expect(downloadZiel(e, 'x.txt', () => false, '/d', [e, B])).toBe(path.join('/eigen', 'x.txt'));
   });
 });
+
+describe('downloadZiel mit Steuer- und Richtungszeichen im Dateinamen', () => {
+  const wurzel = path.join(path.sep, 'dl');
+  const nie = () => false;
+  const ordner = path.join(wurzel, 'Mandant-Tenant-Browser', 'Anderer');
+
+  it('entfernt Zeichen, die die Schreibrichtung umkehren (Endung vortäuschen)', () => {
+    const ziel = downloadZiel(C, 'rechnung‮fdp.exe', nie, wurzel, [C]);
+    expect(path.dirname(ziel)).toBe(ordner);
+    expect(path.basename(ziel)).toBe('rechnung_fdp.exe');
+    expect(ziel).not.toMatch(/[‎‏‪-‮⁦-⁩]/);
+  });
+
+  it('entfernt alle Richtungs-Steuerzeichen und C1-Steuerzeichen', () => {
+    const roh = 'a‎b‏c‪d‫e‬f⁦g⁧h⁨i⁩j\u007Fk\u0085l\u009Fm.txt';
+    expect(path.basename(downloadZiel(C, roh, nie, wurzel, [C]))).toBe('a_b_c_d_e_f_g_h_i_j_k_l_m.txt');
+  });
+
+  it('Pfadteile bestimmen nicht den Ablageort', () => {
+    for (const roh of ['../../boese.txt', '..\\..\\boese.txt', '/etc/boese.txt', '\u0000../boese.txt']) {
+      expect(path.dirname(downloadZiel(C, roh, nie, wurzel, [C]))).toBe(ordner);
+    }
+  });
+
+  it('kürzt sehr lange Namen auf höchstens 200 Zeichen und behält die Endung', () => {
+    const datei = path.basename(downloadZiel(C, `${'x'.repeat(5000)}.pdf`, nie, wurzel, [C]));
+    expect(datei.length).toBeLessThanOrEqual(200);
+    expect(datei.endsWith('.pdf')).toBe(true);
+  });
+});
+
+describe('kundenOrdnerName mit Richtungszeichen', () => {
+  it('Kundenname mit Richtungszeichen ergibt einen bereinigten Ordner', () => {
+    expect(kundenOrdnerName(kunde('dddddddd-0000-4000-8000-000000000004', 'Kunde‮abc'), [])).toBe('Kunde_abc');
+  });
+});

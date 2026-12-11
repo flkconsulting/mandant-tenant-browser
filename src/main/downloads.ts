@@ -7,8 +7,10 @@ const RESERVIERT = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 
 /** Macht einen Namen als Datei- oder Ordnername auf Mac, Windows und Linux tauglich. */
 export function ordnerNameBereinigen(name: string, ersatz = 'Kunde', maxLaenge = 80): string {
+  // Steuerzeichen (C0, C1) und Zeichen, die die Schreibrichtung umkehren: Letztere täuschen sonst
+  // eine andere Endung vor (z. B. „rechnung<RLO>fdp.exe“ erscheint als „rechnungexe.pdf“).
   // eslint-disable-next-line no-control-regex
-  let n = String(name).replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim();
+  let n = String(name).replace(/[<>:"/\\|?*\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '_').trim();
   n = n.replace(/[. ]+$/, '');
   if (n.length > maxLaenge) n = n.slice(0, maxLaenge).replace(/[. ]+$/, '');
   if (n === '' || n === '.' || n === '..') return ersatz;
@@ -45,7 +47,8 @@ export function downloadZiel(
 ): string {
   const basis = path.join(downloads, 'Mandant-Tenant-Browser');
   const ordner = !kunde ? basis : kunde.downloadOrdner !== '' ? kunde.downloadOrdner : path.join(basis, kundenOrdnerName(kunde, alleKunden));
-  const roh = ordnerNameBereinigen(path.basename(dateiname.replace(/\\/g, '/')), 'download', 1000);
+  // Ohne Längengrenze bereinigen: gekürzt wird erst der Stamm, damit die Endung erhalten bleibt.
+  const roh = ordnerNameBereinigen(path.basename(dateiname.replace(/\\/g, '/')), 'download', Infinity);
   let ext = path.extname(roh);
   if (ext.length > 20) ext = '';
   const stamm = (ext ? roh.slice(0, -ext.length) : roh).slice(0, Math.max(1, MAX_DATEINAME - ext.length)).replace(/[. ]+$/, '') || 'download';
