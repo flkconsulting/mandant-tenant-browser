@@ -71,6 +71,9 @@ export class TabManager {
         contextIsolation: true,
         sandbox: true,
         nodeIntegration: false,
+        // Kein Node in Rahmen (sandbox): Die Einstellung lässt nur den Tab-Preload auch in eingebetteten Rahmen laufen,
+        // damit die WebAuthn-Regeln (D-1, D-20) dort greifen und jeder Rahmen seine Feldart meldet (D-16).
+        // Der Preload gibt der Seite nichts frei (tests/e2e/unterrahmen.spec.ts).
         nodeIntegrationInSubFrames: true,
         backgroundThrottling: !unsichtbarModus(),
       },
@@ -256,6 +259,7 @@ export class TabManager {
               contextIsolation: true,
               sandbox: true,
               nodeIntegration: false,
+              // Wie bei der Tab-Ansicht: Preload auch in Rahmen, ohne Node (siehe oeffnen).
               nodeIntegrationInSubFrames: true,
             },
           },

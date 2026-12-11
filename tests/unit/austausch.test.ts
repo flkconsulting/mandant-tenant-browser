@@ -276,3 +276,53 @@ describe('Anmeldedaten im Austausch', () => {
     expect(JSON.stringify(r.z)).not.toContain('anmeldedaten');
   });
 });
+
+describe('importieren mit manipulierter Datei (Sicherheit)', () => {
+  const ID_FREMD = '00000000-0000-4000-8000-000000000011';
+
+  it('übernimmt keine IDs, Partitionen, Download-Ordner, Tabs oder Zustandsfelder aus der Datei', () => {
+    const vorher = beispiel();
+    const datei = {
+      format: 'mandant-tenant-browser-liste',
+      version: 1,
+      aktiverKundeId: ID_FREMD,
+      kunden: [
+        {
+          id: ID_FREMD, name: 'Gamma', kuerzel: 'GA', farbe: '#123456', downloadOrdner: '/etc', ruhend: true,
+          anwender: [{ id: ID_FREMD, partition: `persist:k-${ID_FREMD}-a-${ID_FREMD}`, name: 'Eve', kuerzel: 'EV', startAdressen: [], tabs: [{ url: 'https://x.test/' }] }],
+        },
+      ],
+    };
+    const r = importieren(vorher, JSON.stringify(datei));
+    const gamma = r.z.kunden.find((k) => k.name === 'Gamma')!;
+    expect(gamma.id).not.toBe(ID_FREMD);
+    expect(gamma.downloadOrdner).toBe('');
+    expect(gamma.anwender[0].id).not.toBe(ID_FREMD);
+    expect(JSON.stringify(r.z)).not.toContain(ID_FREMD);
+    expect(r.z.aktiverKundeId).toBe(vorher.aktiverKundeId);
+    // Bestehende Kunden bleiben unverändert.
+    expect(r.z.kunden.slice(0, vorher.kunden.length)).toEqual(vorher.kunden);
+  });
+
+  it('__proto__ in der Datei verändert keine Objekt-Prototypen', () => {
+    const json = '{"format":"mandant-tenant-browser-liste","version":1,"kunden":[{"name":"P","kuerzel":"P","__proto__":{"boese":1},"anwender":[{"name":"A","kuerzel":"A","__proto__":{"boese":1}}]}]}';
+    const r = importieren(leererZustand(), json);
+    expect(r.neu).toBe(1);
+    expect(({} as Record<string, unknown>).boese).toBeUndefined();
+    expect((r.z.kunden[0] as unknown as Record<string, unknown>).boese).toBeUndefined();
+  });
+
+  it('tief verschachtelte Datei scheitert sauber mit der Formatmeldung oder wird ignoriert', () => {
+    const tief = '['.repeat(200_000) + ']'.repeat(200_000);
+    const json = `{"format":"mandant-tenant-browser-liste","version":1,"kunden":[{"name":"T","kuerzel":"T","anwender":${tief}}]}`;
+    let ergebnis: unknown;
+    try {
+      ergebnis = importieren(leererZustand(), json);
+    } catch (e) {
+      ergebnis = (e as Error).message;
+    }
+    expect(['Keine Kundenliste des Mandant-Tenant-Browsers', 1]).toContain(
+      typeof ergebnis === 'string' ? ergebnis : (ergebnis as { neu: number }).neu,
+    );
+  });
+});
