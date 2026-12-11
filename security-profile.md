@@ -77,6 +77,6 @@ Import der Kundenliste:
 
 ## Customer report
 
-- Customer report: no
+- Customer report: yes
 - Recipient (role only, no name): Ansprechpartner IT-Sicherheit beim Kunden
 - Language: de
