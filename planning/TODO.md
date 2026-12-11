@@ -33,7 +33,7 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] D-20: Windows Hello geprüft – erscheint und funktioniert (F-10), entschieden: D-21 (zulassen)
 - [x] Zweige feature/passkey-windows und feature/planung-t2-rollen-spiegel gepusht, Entwurfs-PRs #13 und #14 (10.12.); Merge durch Frank
 - [x] D-21: Hinweis zu Windows Hello in `docs/bedienung.md`, README, Konzept (Zweig feature/passkey-windows, 10.12.)
-- [ ] T-3 Download-Anzeige (Q-20 B, Q-21 A): umgesetzt 11.12. auf Zweig feature/t3-downloads; offen: D-Eintrag (Frank), Merge
+- [x] T-3 Download-Anzeige (Q-20 B, Q-21 A, D-22): umgesetzt 11.12. auf Zweig feature/t3-downloads, gemergt mit PR #18 am 11.12.
 - [x] T-3 Q-21 A (Frank 11.12.): Leiste unten ersetzt durch Download-Symbol in der Werkzeugleiste und Blase über der Seite (eigene Ansicht, eigener Kanal `kb:blase`); Zweig feature/t3-downloads, 11.12.
 - [x] Lokal (Frank): T-3 Prüfschritt – Mac erledigt 11.12. (Frank: „perfekt Danke“, Blase mit Zeile, Öffnen, Im Ordner zeigen); Windows erledigt 11.12. (Frank: „ok, Windows passt“)
-- [ ] D-Eintrag zu Q-20/Q-21 (Frank)
+- [x] D-Eintrag zu Q-20/Q-21: D-22 (Frank 11.12.)
