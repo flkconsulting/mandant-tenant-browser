@@ -72,6 +72,7 @@ Import der Kundenliste:
 
 | ID | Reason | Until | Decided by |
 | --- | --- | --- | --- |
+| npm-audit-high-11b96d9a | tar im Paketbau (electron-builder), nicht in der App; Behebung erst mit tar 8, das electron-builder noch nicht unterstützt (Q-24) | 2027-03-11 | Projektleitung |
 
 ## Customer report
 
