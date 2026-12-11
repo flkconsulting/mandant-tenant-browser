@@ -59,6 +59,10 @@ test('Downloads landen im Ordner des Kunden (Anwender- und Wegwerf-Tab)', async 
     const text = String(await h.blaseAuswerten(blasenText));
     expect(text).toContain('datei.txt');
     expect(text).toContain(ordner);
+    // Die Zeile ist wirklich zu sehen: Höhe > 0 und ganz innerhalb der Blase (nicht nur im Text vorhanden).
+    await expect
+      .poll(() => h.blaseAuswerten('(() => { const r = document.querySelector(".dl").getBoundingClientRect(); return r.height > 30 && r.bottom <= innerHeight; })()'))
+      .toBe(true);
     expect(await h.blaseAuswerten(blasenLabels)).toEqual(expect.arrayContaining(['datei.txt öffnen', 'datei.txt im Ordner zeigen', 'Erledigte Downloads ausblenden']));
     // Symbol in der Werkzeugleiste zeigt den Zustand; Klick schließt und öffnet die Blase.
     const symbol = fenster.locator('.toolbar').getByRole('button', { name: 'Downloads' });
