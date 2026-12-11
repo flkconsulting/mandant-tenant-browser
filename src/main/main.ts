@@ -38,6 +38,7 @@ import {
   tabWaehlen,
 } from './model';
 import { exportieren, importieren } from './austausch';
+import { ordnerNameBereinigen } from './downloads';
 import { ausstehendeEntfernen, sofortLeeren } from './loeschen';
 import { partitionFuer, wegwerfPartition } from './partition';
 import { zuSchlafen } from './schlaf';
@@ -166,7 +167,8 @@ function downloadMelden(kundeId: Id | null): void {
 function downloadErfasst(item: DownloadItem, kundeId: Id | null, ziel: string | null): void {
   const id = randomUUID();
   if (!ziel) {
-    downloads.hinzufuegen(id, kundeId, item.getFilename() || 'download', 'fehler');
+    // Auch im Fehlerfall nur den bereinigten Namen zeigen (keine Richtungs- oder Steuerzeichen).
+    downloads.hinzufuegen(id, kundeId, ordnerNameBereinigen(item.getFilename(), 'download', 200), 'fehler');
     downloadMelden(kundeId);
     return;
   }
