@@ -6,4 +6,4 @@
 | review-bidi-dateiname-e4241930 | uploads | low | Steuerzeichen für die Schreibrichtung in Download-Dateinamen konnten eine andere Dateiendung vortäuschen | fixed | Auf dem Zweig fix/security-20261211 behoben und mit Tests belegt. |
 | review-endung-lang-db4e4f1c | uploads | low | Bei sehr langen Download-Dateinamen ging die Dateiendung verloren | fixed | Auf dem Zweig fix/security-20261211 behoben und mit Tests belegt. |
 | review-unterrahmen-07e2845d | base | info | Begründung und Beleg für den Preload in eingebetteten Rahmen fehlten | fixed | Auf dem Zweig fix/security-20261211 behoben und mit Tests belegt. |
-| npm-audit-moderate-4b7e9065 | base | medium | Elf mittlere Schwachstellen in Werkzeugen des Paketbaus (nicht in der App) | open | Nur im Paketbau, nicht in der App; Entscheidung über Zurückstellen steht aus (Q-25). |
+| npm-audit-moderate-4b7e9065 | base | medium | Elf mittlere Schwachstellen in Werkzeugen des Paketbaus (nicht in der App) | deferred | Nur im Paketbau, nicht in der App; Behebung nur mit Rückschritt von electron-builder, neu prüfen bis 2027-03-11. |
