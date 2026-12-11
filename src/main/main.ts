@@ -2,10 +2,10 @@ import { app, BrowserWindow, dialog, Menu, shell, type DownloadItem, type WebCon
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type OberflaechenStand } from '../shared/api';
+import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type BlasenBefehl, type OberflaechenStand } from '../shared/api';
 import type { Anmeldedaten, AppZustand, Id } from '../shared/model';
 import { kundenAnsicht } from './ansicht';
-import { ipcAnfragenRegistrieren, ipcRegistrieren } from './ipc';
+import { ipcAnfragenRegistrieren, ipcBlaseRegistrieren, ipcRegistrieren } from './ipc';
 import { anmeldedatenBereinigen, anmeldedatenSetzen } from './anmeldedaten';
 import { einsetzenEntscheiden, feldAbfragen, hostVon, feldBestaetigen, MELDUNG_EIGENER_PROZESS, mitZeitlimit, rahmenEigenerProzess, zielzeile } from './einsetzen';
 import type { FeldArt } from '../shared/feldart';
@@ -43,6 +43,7 @@ import { partitionFuer, wegwerfPartition } from './partition';
 import { zuSchlafen } from './schlaf';
 import { googleFreiNachStart } from './googlefrei';
 import { nacheinander } from './nacheinander';
+import { blasenAnsichtErzeugen, Downloadblase } from './downloadblase';
 import { Downloadliste } from './downloadliste';
 import { downloadAufloeserSetzen, downloadBeobachterSetzen, externFragerSetzen, sitzungenSpuelen, sitzungFuer, sitzungLeeren } from './sitzung';
 import {
@@ -73,6 +74,8 @@ let aktiverWegwerfId: string | null = null;
 const downloads = new Downloadliste();
 const laufendeDownloads = new Map<string, DownloadItem>();
 let downloadTimer: ReturnType<typeof setTimeout> | null = null;
+/** Download-Blase des Fensters (eigene Ansicht über der Seite); lebt und stirbt mit dem Fenster. */
+let blase: Downloadblase | null = null;
 let beendet = false;
 // Erst nach dem Laden des Zustands und dem ersten Fenster: vorher öffnet eine zweite Instanz kein eigenes Fenster.
 let bereit = false;
@@ -130,11 +133,17 @@ function stand(): OberflaechenStand {
     favoritenleisteAusgeblendet: zustand.favoritenleisteAusgeblendet,
     hinweis: meldung ?? ladeHinweis,
     downloads: downloads.ansicht(),
+    downloadBlaseOffen: blase?.istOffen() ?? false,
   };
 }
 
-function senden(): void {
+function oberflaecheSenden(): void {
   if (ui && !ui.isDestroyed() && !ui.webContents.isDestroyed()) ui.webContents.send(KANAL_STAND, stand());
+}
+
+function senden(): void {
+  blase?.aktualisieren(zustand.aktiverKundeId, downloads.fuerKunde(zustand.aktiverKundeId));
+  oberflaecheSenden();
 }
 
 // ---------- Downloads ----------
@@ -148,11 +157,17 @@ function downloadFortschrittSenden(): void {
   }, 400);
 }
 
+/** Neuer oder beendeter Download des gewählten Kunden (oder ohne Kunden) klappt die Blase auf. */
+function downloadMelden(kundeId: Id | null): void {
+  senden();
+  if (kundeId === null || kundeId === zustand.aktiverKundeId) blase?.automatisch();
+}
+
 function downloadErfasst(item: DownloadItem, kundeId: Id | null, ziel: string | null): void {
   const id = randomUUID();
   if (!ziel) {
     downloads.hinzufuegen(id, kundeId, item.getFilename() || 'download', 'fehler');
-    senden();
+    downloadMelden(kundeId);
     return;
   }
   downloads.hinzufuegen(id, kundeId, ziel);
@@ -166,9 +181,37 @@ function downloadErfasst(item: DownloadItem, kundeId: Id | null, ziel: string | 
     laufendeDownloads.delete(id);
     downloads.fortschritt(id, item.getReceivedBytes(), item.getTotalBytes());
     downloads.beenden(id, state === 'completed' ? 'fertig' : state === 'cancelled' ? 'abgebrochen' : 'fehler');
-    senden();
+    if (state === 'cancelled') senden();
+    else downloadMelden(kundeId);
   });
-  senden();
+  downloadMelden(kundeId);
+}
+
+function blasenBefehlAusfuehren(b: BlasenBefehl): void {
+  switch (b.art) {
+    case 'downloadOeffnen':
+    case 'downloadZeigen':
+      downloadAktion(b.art, b.downloadId);
+      return;
+    case 'downloadAbbrechen':
+      laufendeDownloads.get(b.downloadId)?.cancel();
+      return;
+    case 'downloadsAufraeumen':
+      // Der Kunde kommt aus dem Hauptprozess, nie aus der Blase.
+      if (zustand.aktiverKundeId) downloads.erledigteEntfernen(zustand.aktiverKundeId);
+      senden();
+      return;
+    case 'blaseHoehe':
+      blase?.hoeheSetzen(b.hoehe);
+      return;
+    case 'blaseZeiger':
+      blase?.zeiger(b.drin);
+      return;
+    case 'blaseSchliessen':
+      blase?.schliessen();
+      if (ui && !ui.isDestroyed()) ui.webContents.focus();
+      return;
+  }
 }
 
 /** Öffnen oder im Ordner zeigen; der Pfad kommt aus der Liste des Hauptprozesses, nie aus dem Befehl. */
@@ -544,16 +587,8 @@ function befehlAusfuehren(b: Befehl): void {
       aenderung();
       return;
     }
-    case 'downloadOeffnen':
-    case 'downloadZeigen':
-      downloadAktion(b.art, b.downloadId);
-      return;
-    case 'downloadAbbrechen':
-      laufendeDownloads.get(b.downloadId)?.cancel();
-      return;
-    case 'downloadsAufraeumen':
-      downloads.erledigteEntfernen(b.kundeId);
-      senden();
+    case 'downloadsUmschalten':
+      blase?.umschalten();
       return;
     case 'downloadOrdnerWaehlen':
       void downloadOrdnerDialog(b.kundeId);
@@ -627,6 +662,7 @@ function befehlAusfuehren(b: Befehl): void {
       return;
     case 'seitenBereich':
       tm.seitenBereich({ x: b.x, y: b.y, width: b.width, height: b.height });
+      blase?.bereichSetzen({ x: b.x, y: b.y, width: b.width, height: b.height });
       return;
     case 'favoritSetzen': {
       // Adresse und Anwender stammen aus dem eigenen Tab-Zustand, nicht aus dem Befehl.
@@ -922,6 +958,11 @@ function testhakenInstallieren(tm: TabManager): void {
     kundenNamen: (): string[] => zustand.kunden.map((k) => k.name),
     hinweis: (): string | null => meldung,
     downloads: () => downloads.ansicht(),
+    blaseOffen: (): boolean => blase?.istOffen() ?? false,
+    blaseAuswerten(code: string): Promise<unknown> {
+      const wc = blase?.contents();
+      return wc ? wc.executeJavaScript(code) : Promise.reject(new Error('Keine Blase'));
+    },
     hinweisLoeschen(): void {
       meldung = null;
     },
@@ -987,7 +1028,13 @@ function fensterOeffnen(): void {
   fenster.webContents.on('will-navigate', (e) => e.preventDefault());
   fenster.webContents.on('did-finish-load', senden);
   void fenster.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  tabManager = new TabManager(fenster, ereignisBehandeln, popupStil);
+  const tm = new TabManager(fenster, ereignisBehandeln, popupStil);
+  tabManager = tm;
+  blase = new Downloadblase((fokus) => {
+    const { ansicht, view } = blasenAnsichtErzeugen(fenster, fokus);
+    tm.obenHalten(view);
+    return ansicht;
+  }, oberflaecheSenden);
   schlafTimerStoppen();
   schlafTimer = setInterval(schlafPruefen, SCHLAF_PRUEFUNG_MS);
   // Windows: Abmelden oder Herunterfahren löst kein before-quit aus; hier nur sichern, nie blockieren.
@@ -1002,6 +1049,8 @@ function fensterOeffnen(): void {
     for (const p of new Set([...wegwerfTabs.values()].map((e) => e.partition))) void sitzungLeeren(p);
     wegwerfTabs.clear();
     aktiverWegwerfId = null;
+    blase?.zerstoeren();
+    blase = null;
     tabManager = null;
     ui = null;
     speicher?.speichernVerzoegert(zustand);
@@ -1159,6 +1208,7 @@ app.whenReady().then(async () => {
     ladeHinweis === null,
   );
   ipcRegistrieren(() => ui?.webContents ?? null, befehlAusfuehren);
+  ipcBlaseRegistrieren(() => blase?.contents() ?? null, blasenBefehlAusfuehren);
   ipcAnfragenRegistrieren(() => ui?.webContents ?? null, {
     anmeldedatenLesen: (id) => {
       const a = zustand.kunden.flatMap((k) => k.anwender).find((x) => x.id === id);

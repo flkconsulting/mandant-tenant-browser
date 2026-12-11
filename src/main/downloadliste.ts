@@ -67,6 +67,14 @@ export class Downloadliste {
     this.eintraege = this.eintraege.filter((e) => e.kundeId !== kundeId);
   }
 
+  /** Für die Blase: Downloads des Kunden und solche ohne bekannten Kunden, neueste zuerst. */
+  fuerKunde(kundeId: string | null): DownloadAnsicht[] {
+    if (kundeId === null) return [];
+    return this.ansicht()
+      .filter((d) => d.kundeId === kundeId || d.kundeId === null)
+      .reverse();
+  }
+
   ansicht(): DownloadAnsicht[] {
     return this.eintraege.map((e) => ({
       id: e.id,

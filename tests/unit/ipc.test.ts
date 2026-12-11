@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { befehlPruefen, ipcAnfragenRegistrieren, ipcRegistrieren, vonOberflaeche } from '../../src/main/ipc';
+import { befehlPruefen, blasenBefehlPruefen, ipcAnfragenRegistrieren, ipcBlaseRegistrieren, ipcRegistrieren, vonOberflaeche } from '../../src/main/ipc';
 
 const handler = vi.hoisted(() => ({ map: new Map<string, (e: unknown, ...a: unknown[]) => unknown>() }));
 vi.mock('electron', () => ({
@@ -20,12 +20,10 @@ describe('befehlPruefen', () => {
     expect(befehlPruefen({ art: 'favoritenleisteUmschalten' })).toEqual({ art: 'favoritenleisteUmschalten' });
     expect(befehlPruefen({ art: 'seitenBereich', x: 0, y: 1, width: 2, height: 3 })).not.toBeNull();
     expect(befehlPruefen({ art: 'anwenderAnlegen', kundeId: 'k', name: 'A', kuerzel: 'A' })).not.toBeNull();
-    expect(befehlPruefen({ art: 'downloadZeigen', downloadId: 'd', pfad: '/etc/passwd' })).toEqual({ art: 'downloadZeigen', downloadId: 'd' });
-    expect(befehlPruefen({ art: 'downloadOeffnen', downloadId: 'd' })).not.toBeNull();
-    expect(befehlPruefen({ art: 'downloadAbbrechen', downloadId: 'd' })).not.toBeNull();
-    expect(befehlPruefen({ art: 'downloadsAufraeumen', kundeId: 'k' })).toEqual({ art: 'downloadsAufraeumen', kundeId: 'k' });
-    expect(befehlPruefen({ art: 'downloadOeffnen' })).toBeNull();
-    expect(befehlPruefen({ art: 'downloadsAufraeumen', kundeId: 5 })).toBeNull();
+    expect(befehlPruefen({ art: 'downloadsUmschalten' })).toEqual({ art: 'downloadsUmschalten' });
+    // Download-Aktionen kommen nur aus der Blase, nicht aus der Oberfläche.
+    expect(befehlPruefen({ art: 'downloadOeffnen', downloadId: 'd' })).toBeNull();
+    expect(befehlPruefen({ art: 'downloadsAufraeumen', kundeId: 'k' })).toBeNull();
   });
 
   it('verwirft unbekannte Arten und Nicht-Objekte', () => {
@@ -230,5 +228,44 @@ describe('befehlPruefen anmeldungEinsetzen', () => {
     expect(befehlPruefen({ art: 'anmeldungEinsetzen', anwenderId: 'a', aktion: 'x' })).toBeNull();
     expect(befehlPruefen({ art: 'anmeldungEinsetzen', anwenderId: '', aktion: 'name' })).toBeNull();
     expect(befehlPruefen({ art: 'anmeldungEinsetzen', aktion: 'name' })).toBeNull();
+  });
+});
+
+describe('Blasenkanal', () => {
+  it('blasenBefehlPruefen lässt nur Download-Aktionen und Blasen-Rückmeldungen durch', () => {
+    expect(blasenBefehlPruefen({ art: 'downloadZeigen', downloadId: 'd', pfad: '/etc/passwd' })).toEqual({ art: 'downloadZeigen', downloadId: 'd' });
+    expect(blasenBefehlPruefen({ art: 'downloadOeffnen', downloadId: 'd' })).not.toBeNull();
+    expect(blasenBefehlPruefen({ art: 'downloadAbbrechen', downloadId: 'd' })).not.toBeNull();
+    expect(blasenBefehlPruefen({ art: 'downloadsAufraeumen', kundeId: 'fremd' })).toEqual({ art: 'downloadsAufraeumen' });
+    expect(blasenBefehlPruefen({ art: 'blaseHoehe', hoehe: 120 })).toEqual({ art: 'blaseHoehe', hoehe: 120 });
+    expect(blasenBefehlPruefen({ art: 'blaseZeiger', drin: true })).toEqual({ art: 'blaseZeiger', drin: true });
+    expect(blasenBefehlPruefen({ art: 'blaseSchliessen' })).toEqual({ art: 'blaseSchliessen' });
+    for (const x of [
+      { art: 'downloadOeffnen' },
+      { art: 'downloadOeffnen', downloadId: 'x'.repeat(101) },
+      { art: 'blaseHoehe', hoehe: -1 },
+      { art: 'blaseHoehe', hoehe: 5000 },
+      { art: 'blaseHoehe', hoehe: Number.NaN },
+      { art: 'blaseZeiger', drin: 'ja' },
+      { art: 'kundeLoeschen', kundeId: 'k' },
+      { art: 'navigieren', tabId: 't', eingabe: 'x.de' },
+      null,
+      'downloadOeffnen',
+    ]) expect(blasenBefehlPruefen(x)).toBeNull();
+  });
+
+  it('nimmt nur Befehle der Blase an; die Oberfläche ist dort kein Absender', () => {
+    const blase = { isDestroyed: () => false, mainFrame: { f: 2 } };
+    const ausfuehren = vi.fn();
+    const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
+    ipcBlaseRegistrieren(() => blase as never, ausfuehren);
+    const h = handler.map.get('kb:blase')!;
+    h({ sender: blase, senderFrame: blase.mainFrame }, { art: 'blaseSchliessen' });
+    h(richtig, { art: 'blaseSchliessen' });
+    h({ sender: blase, senderFrame: {} }, { art: 'blaseSchliessen' });
+    h({ sender: blase, senderFrame: blase.mainFrame }, { art: 'kundeLoeschen', kundeId: 'k' });
+    expect(ausfuehren).toHaveBeenCalledTimes(1);
+    expect(ausfuehren).toHaveBeenCalledWith({ art: 'blaseSchliessen' });
+    fehler.mockRestore();
   });
 });

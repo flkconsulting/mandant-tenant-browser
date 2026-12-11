@@ -53,35 +53,26 @@ function knopf(klasse: string, text: string, label: string, aktion: () => void):
   return b;
 }
 
-const DOWNLOADS_SICHTBAR = 3;
-
-/** Download-Leiste unter der Seite: Downloads des Kunden (und solche ohne bekannten Kunden), neueste zuerst. */
-function downloadLeiste(alle: DownloadAnsicht[], kundeId: string): HTMLElement | null {
-  const liste = alle.filter((d) => d.kundeId === kundeId || d.kundeId === null).reverse();
+/** Download-Symbol rechts in der Werkzeugleiste (Q-21 A): Ring zeigt den Fortschritt, Klick öffnet die Blase. */
+function downloadSymbol(alle: DownloadAnsicht[], kundeId: string, offen: boolean): HTMLElement | null {
+  const liste = alle.filter((d) => d.kundeId === kundeId || d.kundeId === null);
   if (liste.length === 0) return null;
-  const leiste = el('div', 'dlleiste');
-  leiste.setAttribute('role', 'region');
-  leiste.setAttribute('aria-label', 'Downloads');
-  const zeilen = el('div', 'dlzeilen');
-  for (const d of liste.slice(0, DOWNLOADS_SICHTBAR)) {
-    const name = el('span', 'dlname', d.datei);
-    name.title = `${d.ordner}`;
-    const status = el('span', `dlstatus ${d.status}`, statusText(d));
-    const ort = el('span', 'dlort', d.status === 'fertig' ? `in ${d.ordner}` : '');
-    ort.title = d.ordner;
-    const knoepfe: HTMLElement[] = [];
-    if (d.status === 'laeuft') knoepfe.push(knopf('dlk', 'Abbrechen', `Download ${d.datei} abbrechen`, () => senden({ art: 'downloadAbbrechen', downloadId: d.id })));
-    if (d.status === 'fertig') {
-      if (d.oeffnenErlaubt) knoepfe.push(knopf('dlk', 'Öffnen', `${d.datei} öffnen`, () => senden({ art: 'downloadOeffnen', downloadId: d.id })));
-      knoepfe.push(knopf('dlk', 'Im Ordner zeigen', `${d.datei} im Ordner zeigen`, () => senden({ art: 'downloadZeigen', downloadId: d.id })));
-    }
-    const zeile = el('div', 'dl', undefined, [el('span', 'dlsym', d.status === 'laeuft' ? '⇣' : d.status === 'fertig' ? '✓' : '!'), name, status, ort, ...knoepfe]);
-    zeile.setAttribute('role', 'status');
-    zeilen.appendChild(zeile);
+  const laufend = liste.filter((d) => d.status === 'laeuft');
+  const fehler = liste.some((d) => d.status === 'fehler');
+  let hinweis = laufend.length === 1 ? '1 Download läuft' : laufend.length > 1 ? `${laufend.length} Downloads laufen` : 'Downloads';
+  const k = knopf(`dlknopf${laufend.length ? ' laeuft' : ''}${fehler && !laufend.length ? ' fehler' : ''}`, '', 'Downloads', () => senden({ art: 'downloadsUmschalten' }));
+  if (laufend.length) {
+    const gesamt = laufend.reduce((n, d) => n + d.gesamt, 0);
+    const empfangen = laufend.reduce((n, d) => n + d.empfangen, 0);
+    const anteil = laufend.every((d) => d.gesamt > 0) && gesamt > 0 ? Math.min(1, empfangen / gesamt) : 0.25;
+    k.style.setProperty('--p', `${Math.round(anteil * 360)}deg`);
+    if (laufend.length === 1) hinweis = `${laufend[0].datei}: ${statusText(laufend[0])}`;
   }
-  if (liste.length > DOWNLOADS_SICHTBAR) zeilen.appendChild(el('div', 'dlmehr', `… und ${liste.length - DOWNLOADS_SICHTBAR} ältere`));
-  leiste.append(zeilen, knopf('dlzu', '×', 'Erledigte Downloads ausblenden', () => senden({ art: 'downloadsAufraeumen', kundeId })));
-  return leiste;
+  k.title = hinweis;
+  k.setAttribute('aria-haspopup', 'dialog');
+  k.setAttribute('aria-expanded', String(offen));
+  k.appendChild(el('span', 'dlpfeil', '⇣'));
+  return k;
 }
 
 /** Die native Seitenansicht liegt über der Oberfläche: bei offenem Dialog oder Menü Fläche leer melden. */
@@ -463,7 +454,7 @@ function render(s: OberflaechenStand): void {
       sym.setAttribute('aria-pressed', String(sichtbar));
       omni.appendChild(sym);
     }
-    const werkzeug = el('div', 'toolbar', undefined, [nav, omni]);
+    const werkzeug = el('div', 'toolbar', undefined, [nav, omni, downloadSymbol(s.downloads, aktiv.id, s.downloadBlaseOffen)]);
     main.append(leiste, werkzeug);
 
     if (leisteMoeglich && !s.favoritenleisteAusgeblendet && anw) {
@@ -510,8 +501,6 @@ function render(s: OberflaechenStand): void {
       seite = el('div', 'page', aktuell ? undefined : 'Kein Tab geöffnet. Mit + einen neuen Tab für einen Anwender öffnen.');
       main.appendChild(seite);
     }
-    const dl = downloadLeiste(s.downloads, aktiv.id);
-    if (dl) main.appendChild(dl);
     main.style.setProperty('--c', aktiv.farbe);
   } else {
     seite = null;

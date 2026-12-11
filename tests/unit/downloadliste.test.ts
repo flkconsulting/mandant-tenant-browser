@@ -32,6 +32,16 @@ describe('Downloadliste', () => {
     expect(l.ansicht().map((d) => d.id)).toEqual(['c']);
   });
 
+  it('fuerKunde: Downloads des Kunden und ohne Kunden, neueste zuerst', () => {
+    const l = new Downloadliste();
+    l.hinzufuegen('a', 'k1', pfad('a'));
+    l.hinzufuegen('b', 'k2', pfad('b'));
+    l.hinzufuegen('c', null, pfad('c'), 'fehler');
+    l.hinzufuegen('d', 'k1', pfad('d'));
+    expect(l.fuerKunde('k1').map((d) => d.id)).toEqual(['d', 'c', 'a']);
+    expect(l.fuerKunde(null)).toEqual([]);
+  });
+
   it('hält höchstens MAX_DOWNLOADS, ältere erledigte fallen weg', () => {
     const l = new Downloadliste();
     for (let i = 0; i < MAX_DOWNLOADS + 5; i++) {

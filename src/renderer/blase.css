@@ -1,0 +1,23 @@
+*{box-sizing:border-box;margin:0}
+html,body{background:#fff;overflow:hidden}
+body{font:12px system-ui,sans-serif;color:#1f2328}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:2px solid #ffb020;outline-offset:1px}
+#blase{border:1px solid #cfd3da;border-radius:10px;overflow:hidden}
+.kopf{display:flex;align-items:center;justify-content:space-between;padding:8px 10px 6px 12px;font-weight:600;font-size:13px}
+.zu{width:22px;height:22px;border-radius:11px;color:#4b5260}
+.zu:hover{background:#e2e4e8}
+.zeilen{max-height:calc(100vh - 80px);overflow-y:auto}
+.dl{display:grid;grid-template-columns:16px 1fr;gap:2px 8px;padding:6px 12px;border-top:1px solid #eceef2}
+.dlsym{grid-row:span 3;color:#4b5260;text-align:center;padding-top:1px}
+.dlname{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlstatus{color:#4b5260}
+.dlstatus.fertig{color:#17855a}
+.dlstatus.fehler,.dlstatus.abgebrochen{color:#b42318}
+.dlort{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#6b7280}
+.dlknoepfe{display:flex;gap:6px;margin-top:3px}
+.dlknoepfe:empty{display:none}
+.dlk{padding:2px 8px;border:1px solid #cfd3da;border-radius:5px;background:#fff;white-space:nowrap}
+.dlk:hover{background:#eef0f3}
+.fuss{display:flex;justify-content:flex-end;padding:6px 10px;border-top:1px solid #eceef2}
+.fuss:empty{display:none}

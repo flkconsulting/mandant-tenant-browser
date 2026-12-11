@@ -153,17 +153,9 @@ dialog .hinzu{padding:5px 10px;border-radius:6px;border:1px solid #bfc4cc;backgr
 dialog .hinzu:disabled,dialog input:disabled{opacity:.5;cursor:default}
 dialog input[aria-invalid=true]{border-color:#b3261e;outline:1px solid #b3261e}
 dialog .fehlerhinweis{color:#b3261e;margin-bottom:10px}
-.A .dlleiste{display:flex;align-items:flex-start;gap:8px;padding:4px 8px 4px 12px;background:#f6f7f9;border-top:1px solid #d5d9e0;font-size:12px}
-.A .dlzeilen{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.A .dl{display:flex;align-items:center;gap:8px;min-height:24px;min-width:0}
-.A .dlsym{width:14px;text-align:center;color:#4b5260}
-.A .dlname{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%}
-.A .dlstatus{white-space:nowrap;color:#4b5260}
-.A .dlstatus.fertig{color:#17855a}
-.A .dlstatus.fehler,.A .dlstatus.abgebrochen{color:#b42318}
-.A .dlort{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#6b7280}
-.A .dlk{padding:2px 8px;border:1px solid #cfd3da;border-radius:5px;background:#fff;white-space:nowrap}
-.A .dlk:hover{background:#eef0f3}
-.A .dlmehr{color:#6b7280;padding-left:22px}
-.A .dlzu{width:22px;height:22px;border-radius:11px;flex:none}
-.A .dlzu:hover{background:#e2e4e8}
+.A .dlknopf{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:15px;color:#4b5260}
+.A .dlknopf:hover,.A .dlknopf[aria-expanded=true]{background:#e0e3e8}
+.A .dlknopf.laeuft{background:conic-gradient(var(--c) var(--p),#dcdfe4 0)}
+.A .dlknopf .dlpfeil{display:grid;place-items:center;width:24px;height:24px;border-radius:12px;font-size:15px;line-height:1}
+.A .dlknopf.laeuft .dlpfeil{background:#fff;color:var(--c)}
+.A .dlknopf.fehler{color:#b42318}

@@ -16,8 +16,9 @@ type Hook = {
   importVon(pfad: string): Promise<string | null>;
   kundenNamen(): string[];
   hinweis(): string | null;
-  ansichtLage(tabId: string): { y: number; height: number } | null;
   downloads(): { datei: string; status: string; ordner: string; kundeId: string | null }[];
+  blaseOffen(): boolean;
+  blaseAuswerten(code: string): Promise<unknown>;
 };
 const hook = (app: ElectronApplication) => ({
   oeffneTab: (a: string, u: string) => app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.oeffneTab(p.a, p.u), { a, u }),
@@ -27,9 +28,15 @@ const hook = (app: ElectronApplication) => ({
   importVon: (pfad: string) => app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.importVon(p), pfad),
   kundenNamen: () => app.evaluate(() => (globalThis as unknown as { __kbTest: Hook }).__kbTest.kundenNamen()),
   hinweis: () => app.evaluate(() => (globalThis as unknown as { __kbTest: Hook }).__kbTest.hinweis()),
-  ansichtLage: (t: string) => app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.ansichtLage(p), t),
   downloads: () => app.evaluate(() => (globalThis as unknown as { __kbTest: Hook }).__kbTest.downloads()),
+  blaseOffen: () => app.evaluate(() => (globalThis as unknown as { __kbTest: Hook }).__kbTest.blaseOffen()),
+  blaseAuswerten: (c: string) => app.evaluate((_e, p) => (globalThis as unknown as { __kbTest: Hook }).__kbTest.blaseAuswerten(p), c),
 });
+
+/** Klick in der Blase über ihre eigene Seite (geht durch Preload und Blasenkanal). */
+const klickInBlase = (label: string) => `(() => { const b = document.querySelector('[aria-label=${JSON.stringify(label)}]'); if (!b) return false; b.click(); return true; })()`;
+const blasenText = 'document.getElementById("blase").innerText';
+const blasenLabels = '[...document.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"))';
 
 test('Downloads landen im Ordner des Kunden (Anwender- und Wegwerf-Tab)', async () => {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-e2e-'));
@@ -44,28 +51,37 @@ test('Downloads landen im Ordner des Kunden (Anwender- und Wegwerf-Tab)', async 
     await expect.poll(() => fs.existsSync(path.join(ordner, 'datei.txt')), { timeout: 10_000 }).toBe(true);
     expect(fs.readFileSync(path.join(ordner, 'datei.txt'), 'utf8')).toBe('synthetischer Inhalt');
 
-    // Download-Leiste: Datei, Zustand und Ablageort sichtbar (T-3).
+    // Download-Blase (Q-21 A): klappt beim Download über der Seite auf; Datei, Zustand und Ablageort sichtbar.
     await expect.poll(async () => (await h.downloads()).map((d) => `${d.datei}:${d.status}`)).toEqual(['datei.txt:fertig']);
     expect((await h.downloads())[0]).toMatchObject({ ordner, kundeId: K1 });
-    const leiste = fenster.locator('.dlleiste');
-    await expect(leiste).toContainText('datei.txt');
-    await expect(leiste).toContainText('fertig');
-    await expect(leiste).toContainText(ordner);
-    await expect(leiste.getByRole('button', { name: 'datei.txt öffnen' })).toBeVisible();
-    await expect(leiste.getByRole('button', { name: 'datei.txt im Ordner zeigen' })).toBeVisible();
-    // Die Seitenansicht endet über der Leiste, verdeckt sie also nicht.
-    const oben = (await leiste.boundingBox())!.y;
-    await expect.poll(async () => { const l = await h.ansichtLage(t1); return l ? l.y + l.height <= Math.ceil(oben) : false; }).toBe(true);
+    await expect.poll(() => h.blaseOffen()).toBe(true);
+    await expect.poll(async () => String(await h.blaseAuswerten(blasenText))).toContain('fertig');
+    const text = String(await h.blaseAuswerten(blasenText));
+    expect(text).toContain('datei.txt');
+    expect(text).toContain(ordner);
+    expect(await h.blaseAuswerten(blasenLabels)).toEqual(expect.arrayContaining(['datei.txt öffnen', 'datei.txt im Ordner zeigen', 'Erledigte Downloads ausblenden']));
+    // Symbol in der Werkzeugleiste zeigt den Zustand; Klick schließt und öffnet die Blase.
+    const symbol = fenster.locator('.toolbar').getByRole('button', { name: 'Downloads' });
+    await expect(symbol).toHaveAttribute('aria-expanded', 'true');
+    await expect(fenster.locator('.dlleiste')).toHaveCount(0);
+    await symbol.click();
+    await expect.poll(() => h.blaseOffen()).toBe(false);
+    await expect(symbol).toHaveAttribute('aria-expanded', 'false');
+    await symbol.click();
+    await expect.poll(() => h.blaseOffen()).toBe(true);
+    await expect(symbol).toHaveAttribute('aria-expanded', 'true');
 
     const w = await h.oeffneWegwerfTab(K1, `${server.basis}/zeige`);
     await h.auswerten(w, "void (location.href='/datei.txt')");
     await expect.poll(() => fs.existsSync(path.join(ordner, 'datei (2).txt')), { timeout: 10_000 }).toBe(true);
     await expect.poll(async () => (await h.downloads()).filter((d) => d.status === 'fertig').length).toBe(2);
 
-    // Ausblenden entfernt die erledigten Einträge, die Leiste verschwindet.
-    await leiste.getByRole('button', { name: 'Erledigte Downloads ausblenden' }).click();
-    await expect(leiste).toHaveCount(0);
-    expect(await h.downloads()).toEqual([]);
+    // Ausblenden in der Blase entfernt die erledigten Einträge; Blase und Symbol verschwinden.
+    await expect.poll(async () => String(await h.blaseAuswerten(blasenText))).toContain('datei (2).txt');
+    expect(await h.blaseAuswerten(klickInBlase('Erledigte Downloads ausblenden'))).toBe(true);
+    await expect.poll(() => h.downloads()).toEqual([]);
+    await expect.poll(() => h.blaseOffen()).toBe(false);
+    await expect(symbol).toHaveCount(0);
   } finally {
     await app.close().catch(() => undefined);
     await server.stop();

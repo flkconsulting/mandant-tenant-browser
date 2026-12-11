@@ -49,6 +49,25 @@ await build({
 
 await build({
   ...gemeinsam,
+  entryPoints: ['src/preload/blase-preload.ts'],
+  outfile: 'dist/blase-preload.js',
+  platform: 'node',
+  format: 'cjs',
+  target: 'node24',
+  external: ['electron'],
+});
+
+await build({
+  ...gemeinsam,
+  entryPoints: ['src/renderer/blase.ts'],
+  outfile: 'dist/renderer/blase.js',
+  platform: 'browser',
+  format: 'iife',
+  target: chromeZiel,
+});
+
+await build({
+  ...gemeinsam,
   entryPoints: ['src/renderer/renderer.ts'],
   outfile: 'dist/renderer/renderer.js',
   platform: 'browser',
@@ -58,3 +77,5 @@ await build({
 
 await cp('src/renderer/index.html', 'dist/renderer/index.html');
 await cp('src/renderer/styles.css', 'dist/renderer/styles.css');
+await cp('src/renderer/blase.html', 'dist/renderer/blase.html');
+await cp('src/renderer/blase.css', 'dist/renderer/blase.css');

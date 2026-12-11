@@ -31,7 +31,7 @@ export function downloadAufloeserSetzen(f: KundeFuerPartition, alle: () => reado
 type DownloadBeobachter = (item: DownloadItem, kunde: Kunde | null, ziel: string | null) => void;
 let downloadBeobachter: DownloadBeobachter = () => undefined;
 
-/** Main erfährt so von jedem Download (für die Download-Leiste). */
+/** Main erfährt so von jedem Download (für die Download-Anzeige). */
 export function downloadBeobachterSetzen(f: DownloadBeobachter): void {
   downloadBeobachter = f;
 }
