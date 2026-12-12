@@ -94,6 +94,38 @@ Issues und Pull Requests sind willkommen. Bitte beachte:
 
 Die Arbeitsregeln für Mitwirkende und Coding-Agents stehen in [AGENTS.md](AGENTS.md).
 
+## Warum nicht Firefox Multi-Account Containers?
+
+**Frage:** Reichen die [Multi-Account Containers](https://github.com/mozilla/multi-account-containers) von Firefox nicht aus, um mehrere Kunden-Tenants und mehrere Konten pro Tenant getrennt zu nutzen?
+
+**Kurze Antwort:** Für gelegentliches Arbeiten ohne strenge Anforderungen oft ja. Eine verlässliche Trennung für die Arbeit mit Microsoft 365 und Entra ID bieten sie nicht. Die Erweiterung trennt nur Cookies zugesichert, und bei der Microsoft-Anmeldung sind mehrere Fehler offen.
+
+Stand der Recherche: 12.12.2026, Erweiterung in Version 8.4.1. Quellen sind die MDN-Doku zu [`contextualIdentities`](https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/contextualIdentities), das GitHub-Repository der Erweiterung und die [Firefox-Doku für Admins](https://firefox-admin-docs.mozilla.org/). Punkte mit „vermutlich“ sind nicht durch eine offizielle Quelle belegt.
+
+| Punkt | Firefox Multi-Account Containers | MTB |
+| --- | --- | --- |
+| Was getrennt ist | Zugesichert sind nur Cookies je Container. Speicher und Cache vermutlich auch. Verlauf, Passwörter, Zertifikate und Erweiterungen sind vermutlich gemeinsam. | Eigene Chromium-Partition je Anwender: Cookies, Speicher und Cache getrennt. Anmeldedaten liegen je Anwender. |
+| Mehrere Konten pro Tenant | Ein Container je Konto | Ein Anwender je Konto |
+| Microsoft-Anmeldung | Offene Fehler: Anmeldefenster hängt ([#2608](https://github.com/mozilla/multi-account-containers/issues/2608)), Fehler im Azure/Entra-Portal ([#2887](https://github.com/mozilla/multi-account-containers/issues/2887)) | Funktioniert |
+| Seite öffnet im falschen Bereich | Offene Fehler bei automatischen Regeln wie „Always open in“ ([#1442](https://github.com/mozilla/multi-account-containers/issues/1442), [#2646](https://github.com/mozilla/multi-account-containers/issues/2646)) | Tabs gehören fest zu einem Anwender |
+| Conditional Access mit konformem Gerät | Container-Tabs senden keine Gerätekennung ([#2670](https://github.com/mozilla/multi-account-containers/issues/2670)); ein normales Firefox-Fenster kann die Geräte-Anmeldung über die Richtlinien [MicrosoftEntraSSO](https://firefox-admin-docs.mozilla.org/reference/policies/microsoftentrasso/) und [WindowsSSO](https://firefox-admin-docs.mozilla.org/reference/policies/windowssso/) nutzen | Nicht möglich (siehe [Bekannte Grenzen](#bekannte-grenzen)) |
+| Passkeys | Firefox kann sie unter macOS und Windows. Ob sie je Container getrennt sind, ist unklar. | Windows ja, Mac nein |
+| Wegwerf-Bereich | Nur über die Erweiterung „Temporary Containers“, deren letzte Version von 2021 ist | Wegwerf-Tab eingebaut |
+| Kundenliste weitergeben | Kein Export der Container-Liste ([#1282](https://github.com/mozilla/multi-account-containers/issues/1282)); Sync über das Firefox-Konto ist fehleranfällig | Export und Import der Kundenliste |
+| Pflege | Aktiv gepflegt, rund 439 000 Nutzer | Eigene Pflege; Chromium-Updates kommen nur mit einer neuen Fassung des MTB |
+
+**Wann Firefox die bessere Wahl ist:**
+
+- **Tenants, die nur Passkeys zulassen, am Mac:** Der MTB lehnt Passkeys am Mac ab.
+- **Tenants, die ein konformes Gerät verlangen:** Dafür ein normales Firefox-Profil ohne Container mit Geräte-Anmeldung. Beides kann der MTB nicht.
+
+**Noch nicht geprüft:**
+
+- Fehlerberichte und CVEs von Mozilla zur Isolation der Container.
+- Ob getrennte Firefox-Profile eine Alternative sind.
+
+Der Befund steht auch als F-12 in [planning/FINDINGS.md](planning/FINDINGS.md).
+
 ## Lizenz
 
 [MIT](LICENSE)
