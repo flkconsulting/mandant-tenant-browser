@@ -83,3 +83,34 @@ describe('kundenOrdnerName mit Richtungszeichen', () => {
     expect(kundenOrdnerName(kunde('dddddddd-0000-4000-8000-000000000004', 'Kunde‮abc'), [])).toBe('Kunde_abc');
   });
 });
+
+describe('Unicode in Kunden- und Dateinamen (Deep-Lauf 12.12.)', () => {
+  const einsam = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+
+  it('trennt Kunden, deren Namen sich nur in der Unicode-Normalform unterscheiden (Mac legt beide in denselben Ordner)', () => {
+    const x = kunde('11111111-0000-4000-8000-000000000001', 'Müller'); // NFD
+    const y = kunde('22222222-0000-4000-8000-000000000002', 'Müller'); // NFC
+    const ox = kundenOrdnerName(x, [x, y]);
+    const oy = kundenOrdnerName(y, [x, y]);
+    expect(ox.normalize('NFC').toLowerCase()).not.toBe(oy.normalize('NFC').toLowerCase());
+    expect(ox).toBe('Müller-11111111');
+    expect(oy).toBe('Müller-22222222');
+  });
+
+  it('kürzt lange Dateinamen nach Bytes, ohne Endung oder Zeichen zu zerteilen', () => {
+    for (const zeichen of ['漢', '😀', 'a']) {
+      const ziel = downloadZiel(null, `${zeichen.repeat(300)}.pdf`, () => false, '/d');
+      const name = path.basename(ziel);
+      expect(name.endsWith('.pdf')).toBe(true);
+      expect(Buffer.byteLength(name)).toBeLessThanOrEqual(200);
+      expect(einsam.test(name)).toBe(false);
+    }
+  });
+
+  it('kürzt lange Kundennamen für den Ordner nach Bytes, ohne Zeichen zu zerteilen', () => {
+    const k = kunde('33333333-0000-4000-8000-000000000003', 'a' + '😀'.repeat(100));
+    const name = kundenOrdnerName(k, [k]);
+    expect(Buffer.byteLength(name)).toBeLessThanOrEqual(240);
+    expect(einsam.test(name)).toBe(false);
+  });
+});

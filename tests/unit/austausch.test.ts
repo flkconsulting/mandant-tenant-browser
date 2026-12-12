@@ -55,6 +55,14 @@ describe('importieren', () => {
     expect(r2.z.kunden).toHaveLength(2);
   });
 
+  it('überspringt Kunden, deren Name sich nur in der Unicode-Normalform unterscheidet', () => {
+    const z = kundeAnlegen(leererZustand(), { name: 'Müller AG', kuerzel: 'MA', farbe: '#336699', downloadOrdner: '' }).z;
+    const json = JSON.stringify({ format: 'mandant-tenant-browser-liste', version: 1, kunden: [{ name: 'Müller AG', kuerzel: 'MB', anwender: [] }] });
+    const r = importieren(z, json);
+    expect(r.neu).toBe(0);
+    expect(r.uebersprungen).toBe(1);
+  });
+
   it('falsches Format wirft die Meldung', () => {
     for (const s of ['{}', 'kein json', '[]', 'null', JSON.stringify({ format: 'mandant-tenant-browser-liste', version: 2, kunden: [] }), JSON.stringify({ format: 'x', version: 1, kunden: [] }), JSON.stringify({ format: 'mandant-tenant-browser-liste', version: 1 })]) {
       expect(() => importieren(leererZustand(), s)).toThrow('Keine Kundenliste des Mandant-Tenant-Browsers');

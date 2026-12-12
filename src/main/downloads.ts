@@ -4,6 +4,28 @@ import type { Kunde } from '../shared/model';
 
 const MAX_DATEINAME = 200;
 const RESERVIERT = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+/** Obergrenze für Ordnernamen in Bytes (UTF-8): Mac und Linux erlauben 255 Bytes je Namen. */
+const MAX_ORDNER_BYTES = 240;
+
+/** Kürzt auf höchstens `maxZeichen` Zeichen und `maxBytes` Bytes (UTF-8), ohne ein Zeichen zu zerteilen. */
+function kuerzen(text: string, maxZeichen: number, maxBytes: number): string {
+  let aus = '';
+  let zeichen = 0;
+  let bytes = 0;
+  for (const z of text) {
+    const b = Buffer.byteLength(z);
+    if (zeichen + 1 > maxZeichen || bytes + b > maxBytes) break;
+    aus += z;
+    zeichen++;
+    bytes += b;
+  }
+  return aus;
+}
+
+/** Vergleichsschlüssel für Ordnernamen: Mac und Windows unterscheiden weder Groß-/Kleinschreibung noch (Mac) die Unicode-Normalform. */
+function ordnerSchluessel(name: string): string {
+  return name.normalize('NFC').toLowerCase();
+}
 
 /** Macht einen Namen als Datei- oder Ordnername auf Mac, Windows und Linux tauglich. */
 export function ordnerNameBereinigen(name: string, ersatz = 'Kunde', maxLaenge = 80): string {
@@ -12,7 +34,8 @@ export function ordnerNameBereinigen(name: string, ersatz = 'Kunde', maxLaenge =
   // eslint-disable-next-line no-control-regex
   let n = String(name).replace(/[<>:"/\\|?*\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '_').trim();
   n = n.replace(/[. ]+$/, '');
-  if (n.length > maxLaenge) n = n.slice(0, maxLaenge).replace(/[. ]+$/, '');
+  const gekuerzt = kuerzen(n, maxLaenge, maxLaenge === Infinity ? Infinity : MAX_ORDNER_BYTES);
+  if (gekuerzt !== n) n = gekuerzt.replace(/[. ]+$/, '');
   if (n === '' || n === '.' || n === '..') return ersatz;
   if (RESERVIERT.test(n)) n = `_${n}`;
   return n;
@@ -20,13 +43,13 @@ export function ordnerNameBereinigen(name: string, ersatz = 'Kunde', maxLaenge =
 
 /**
  * Ordnername eines Kunden: der bereinigte Name, solange kein anderer Kunde auf denselben Namen
- * (ohne Beachtung der Groß-/Kleinschreibung, wegen Mac und Windows) abgebildet wird; sonst für jeden
+ * (ohne Beachtung der Groß-/Kleinschreibung und der Unicode-Normalform, wegen Mac und Windows) abgebildet wird; sonst für jeden
  * Beteiligten `<bereinigt>-<erste 8 Zeichen der ID>`.
  */
 export function kundenOrdnerName(kunde: Kunde, alle: readonly Kunde[]): string {
   const name = ordnerNameBereinigen(kunde.name);
-  const schluessel = name.toLowerCase();
-  const kollision = alle.some((k) => k.id !== kunde.id && ordnerNameBereinigen(k.name).toLowerCase() === schluessel);
+  const schluessel = ordnerSchluessel(name);
+  const kollision = alle.some((k) => k.id !== kunde.id && ordnerSchluessel(ordnerNameBereinigen(k.name)) === schluessel);
   return kollision ? `${name}-${kunde.id.slice(0, 8)}` : name;
 }
 
@@ -51,7 +74,8 @@ export function downloadZiel(
   const roh = ordnerNameBereinigen(path.basename(dateiname.replace(/\\/g, '/')), 'download', Infinity);
   let ext = path.extname(roh);
   if (ext.length > 20) ext = '';
-  const stamm = (ext ? roh.slice(0, -ext.length) : roh).slice(0, Math.max(1, MAX_DATEINAME - ext.length)).replace(/[. ]+$/, '') || 'download';
+  // Gekürzt nach Bytes (UTF-8) und ganzen Zeichen: Mac und Linux erlauben 255 Bytes je Dateiname.
+  const stamm = kuerzen(ext ? roh.slice(0, -ext.length) : roh, Infinity, Math.max(1, MAX_DATEINAME - Buffer.byteLength(ext))).replace(/[. ]+$/, '') || 'download';
   const datei = `${stamm}${ext}`;
   let ziel = path.join(ordner, datei);
   let i = 2;
