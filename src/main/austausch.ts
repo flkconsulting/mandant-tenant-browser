@@ -50,15 +50,15 @@ export function importieren(z: AppZustand, json: string): { z: AppZustand; neu: 
   let stand = z;
   let neu = 0;
   let uebersprungen = 0;
-  const namen = new Set(z.kunden.map((k) => k.name.trim().toLowerCase()));
+  const namen = new Set(z.kunden.map((k) => k.name.trim().normalize('NFC').toLowerCase()));
   for (const eintrag of o.kunden.slice(0, MAX_KUNDEN)) {
     const name = istObjekt(eintrag) ? text(eintrag.name, MAX_NAME) : null;
     const kuerzel = istObjekt(eintrag) ? text(eintrag.kuerzel, MAX_KUERZEL) : null;
-    if (!istObjekt(eintrag) || !name || !kuerzel || namen.has(name.toLowerCase())) {
+    if (!istObjekt(eintrag) || !name || !kuerzel || namen.has(name.normalize('NFC').toLowerCase())) {
       uebersprungen++;
       continue;
     }
-    namen.add(name.toLowerCase());
+    namen.add(name.normalize('NFC').toLowerCase());
     const farbe = typeof eintrag.farbe === 'string' && FARBE.test(eintrag.farbe) ? eintrag.farbe : STANDARD_FARBE;
     const angelegt = kundeAnlegen(stand, { name, kuerzel, farbe, downloadOrdner: '' });
     stand = angelegt.z;
