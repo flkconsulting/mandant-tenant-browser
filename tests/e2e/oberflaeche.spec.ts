@@ -332,3 +332,18 @@ test('Kundenliste exportieren und importieren über die Seitenleiste (Q-8)', asy
     await expect(fenster.getByText(/Import: 0 neu, \d+ übersprungen\./)).toBeVisible();
   });
 });
+
+test('Version unten in der Seitenleiste, ausgeklappt und eingeklappt', async () => {
+  const version = (JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', 'package.json'), 'utf8')) as { version: string }).version;
+  await mitApp(null, async ({ fenster }) => {
+    const ver = fenster.locator('.side .ver');
+    await expect(ver).toHaveText(`Version ${version}`);
+    const seite = await fenster.locator('.side').boundingBox();
+    const box = await ver.boundingBox();
+    // Unten links: linker Rand der Seitenleiste, unteres Ende der Seitenleiste.
+    expect(box && seite && box.x - seite.x).toBeLessThan(20);
+    expect(box && seite && seite.y + seite.height - (box.y + box.height)).toBeLessThan(20);
+    await fenster.locator('.fold').click();
+    await expect(fenster.locator('.side.slim .ver')).toHaveText(version);
+  });
+});

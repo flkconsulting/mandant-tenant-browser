@@ -85,7 +85,10 @@ dialog .row label:last-child{width:90px}
 .A .sh h4{padding-bottom:2px}
 .A .fold{width:26px;height:26px;border-radius:6px;color:#4b5260;font-size:16px;line-height:1}
 .A .fold:hover{background:#e0e3e8}
+.A .side{display:flex;flex-direction:column}
 .A .side.slim{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0}
+.A .ver{margin-top:auto;padding:12px 8px 2px;color:#8a909a;font-size:11px;user-select:text}
+.A .side.slim .ver{padding:8px 0 0;font-size:10px}
 .A .ctile{width:36px;height:36px;border-radius:8px;background:var(--c);color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;flex:none}
 .A .ctile:hover{filter:brightness(1.08)}
 .A .ctile.on{box-shadow:0 0 0 2px #f3f4f6,0 0 0 4px var(--c)}
