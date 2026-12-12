@@ -53,6 +53,13 @@ function knopf(klasse: string, text: string, label: string, aktion: () => void):
   return b;
 }
 
+/** Versionsangabe ganz unten in der Seitenleiste; eingeklappt nur die Nummer. */
+function versionsZeile(text: string, version: string): HTMLElement {
+  const v = el('div', 'ver', text);
+  v.title = `Mandant-Tenant-Browser ${version}`;
+  return v;
+}
+
 /** Download-Symbol rechts in der Werkzeugleiste (Q-21 A): Ring zeigt den Fortschritt, Klick öffnet die Blase. */
 function downloadSymbol(alle: DownloadAnsicht[], kundeId: string, offen: boolean): HTMLElement | null {
   const liste = alle.filter((d) => d.kundeId === kundeId || d.kundeId === null);
@@ -359,6 +366,7 @@ function render(s: OberflaechenStand): void {
       ruhende.forEach((k) => seitenleiste.appendChild(kachel(k, aktiv)));
     }
     seitenleiste.appendChild(knopf('kadd', '+', 'Kunde anlegen', () => kundenDialog(s)));
+    seitenleiste.appendChild(versionsZeile(s.version, s.version));
   } else {
     const falten = knopf('fold', '«', 'Seitenleiste einklappen', () => senden({ art: 'seitenleisteUmschalten' }));
     falten.setAttribute('aria-expanded', 'true');
@@ -381,6 +389,7 @@ function render(s: OberflaechenStand): void {
         knopf('liste', 'Kundenliste importieren …', 'Kundenliste importieren', () => senden({ art: 'importieren' })),
       ]),
     );
+    seitenleiste.appendChild(versionsZeile(`Version ${s.version}`, s.version));
   }
 
   const main = el('div', 'main');

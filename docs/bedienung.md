@@ -24,7 +24,7 @@ Verwechslungsschutz: Die Farbe gehört zum Kunden, das Kürzel zum Anwender. Bei
 
 ## 2. Aufbau des Fensters
 
-- Links die Seitenleiste mit allen Kunden und deren Anwendern.
+- Links die Seitenleiste mit allen Kunden und deren Anwendern. Ganz unten links steht die Version des MTB (eingeklappt nur die Nummer).
 - Oben die Tab-Leiste des gewählten Kunden. Jeder Tab zeigt das Kürzel des Anwenders, den Seitentitel und ein „×“ zum Schließen.
 - Darunter die Adresszeile mit Zurück, Vor, Neu laden. Davor stehen Kunde und Anwender des aktiven Tabs als Markierungen.
 - Unter der Adresszeile, falls der Anwender Favoriten hat: die Favoriten-Leiste.

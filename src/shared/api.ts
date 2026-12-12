@@ -37,6 +37,8 @@ export interface OberflaechenStand {
   downloads: DownloadAnsicht[];
   /** Download-Blase unter dem Symbol der Werkzeugleiste ist offen. */
   downloadBlaseOffen: boolean;
+  /** Version der Anwendung (app.getVersion), unten in der Seitenleiste. */
+  version: string;
 }
 
 export type MenueZiel =

@@ -135,6 +135,7 @@ function stand(): OberflaechenStand {
     hinweis: meldung ?? ladeHinweis,
     downloads: downloads.ansicht(),
     downloadBlaseOffen: blase?.istOffen() ?? false,
+    version: app.getVersion(),
   };
 }
 
