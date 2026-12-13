@@ -41,6 +41,41 @@ Hast du eine Sicherheitslücke gefunden? Dann melde sie bitte nicht als öffentl
 
 Die vollständige Liste steht in [docs/bedienung.md, Abschnitt 13](docs/bedienung.md#13-bekannte-grenzen).
 
+## Abgleich mit Microsoft 365 Lighthouse
+
+Stand: Dezember 2026. Quelle: [Übersicht über Microsoft 365 Lighthouse](https://learn.microsoft.com/de-de/microsoft-365/lighthouse/m365-lighthouse-overview?view=o365-worldwide) und die [Anforderungen](https://learn.microsoft.com/de-de/microsoft-365/lighthouse/m365-lighthouse-requirements?view=o365-worldwide) auf Microsoft Learn.
+
+**Frage:** Deckt Microsoft 365 Lighthouse ab, wofür der MTB gedacht ist?
+
+**Ergebnis:** Nein, die beiden lösen verschiedene Aufgaben. Lighthouse ist ein Verwaltungsportal für Microsoft-Partner im CSP-Programm (Cloud Solution Provider). Es zeigt Daten vieler Kunden-Tenants zusammen und ändert sie zentral. Der Zugriff läuft über delegierte Administratorrechte (GDAP oder DAP) mit einem einzigen Partnerkonto. Der MTB selbst liest und ändert keine Daten. Er ist der Arbeitsplatz, an dem man sich mit mehreren echten Konten gleichzeitig und streng getrennt in Tenants anmeldet. Die beiden ergänzen sich mehr, als dass sie sich überschneiden.
+
+### Abgleich der Funktionen
+
+| Lighthouse | MTB | Bewertung |
+| --- | --- | --- |
+| Tenant-Liste mit Suche, Tags, Filtern und Export | Kundenliste mit Name, Kürzel und Farbe, Export und Import; keine Suche, Tags oder Filter | Teilweise abgedeckt |
+| „Manage services“: Links in die Admin-Center des gewählten Kunden | Start-Adresse und Favoriten je Anwender, von Hand gepflegt | Ähnlicher Zweck, beim MTB ohne Tenant-ID und ohne fertige Linkliste |
+| Notizen und Ansprechpartner je Kunde | fehlt | Kleine Lücke |
+| Zugriff über GDAP/DAP mit Partnerkonto und Rollen je Kunde | eigene Anmeldung je Anwender, mit beliebigem Konto | Anderer Ansatz |
+| Mehrere Konten im selben Tenant gleichzeitig | nicht vorgesehen (ein Partner-Benutzer) | Stärke des MTB |
+| Trennung von Cookies, Speicher und Cache je Kunde und Anwender | nicht relevant (Portal) | Stärke des MTB |
+| Übergreifende Ansichten: Benutzer, Geräte, Bedrohungen, riskante Anmeldungen, Service Health, Warnungen | fehlt | Nicht Aufgabe des MTB |
+| Baselines, Bereitstellungspläne, Abweichungsberichte, Skripte | fehlt | Nicht Aufgabe des MTB |
+| Kennwort zurücksetzen, MFA und SSPR einrichten | im Admin-Center im Tab | Nicht Aufgabe des MTB |
+| Verkaufschancen (Sales Advisor), Copilot-Einblicke | fehlt | Nicht Aufgabe des MTB |
+
+### Wo der MTB mehr leistet
+
+- **Ohne CSP-Programm:** Lighthouse steht nur Partnern im CSP-Programm offen. Den MTB kann jeder nutzen, der in mehreren Tenants arbeitet.
+- **Ohne delegierte Rechte:** Kunden ohne GDAP oder DAP lassen sich in Lighthouse nicht aufnehmen. Im MTB meldet man sich mit dem Konto an, das der Kunde bereitstellt.
+- **Tenants außerhalb der Lighthouse-Grenzen:** Mehr als 2.500 lizenzierte Benutzer, kein passendes Abonnement oder eine andere Region als der Partner: Dann bietet Lighthouse nur GDAP-Verwaltung, Benutzersuche, Tags und Service Health.
+- **Lücken bei GDAP:** Microsoft nennt Funktionen, die auch mit GDAP-Rollen in Lighthouse nicht gehen. Der empfohlene Ausweg ist, das Admin-Center im Kunden-Tenant selbst zu öffnen. Genau dafür ist der MTB gebaut.
+- **Arbeiten als Konto des Kunden:** Mehrere Konten im selben Tenant gleichzeitig, Testbenutzer und SharePoint aus Sicht der Anwender. GDAP vergibt Adminrollen und keine Sicht als Anwender.
+
+### Wo der MTB an Gewicht verliert
+
+Für einen CSP-Partner mit vollständig eingerichtetem GDAP braucht ein Techniker keine eigenen Konten je Kunde mehr: Ein Partnerkonto und die Admin-Center-Links aus Lighthouse reichen. Dann übernimmt Lighthouse den Kern der täglichen Administration. Für den MTB bleiben die Arbeit aus Sicht der Anwender, mehrere Konten gleichzeitig und alle Kunden, die Lighthouse nicht oder nur eingeschränkt aufnimmt.
+
 ## Entwicklung
 
 Voraussetzungen: Node.js (aktuelle LTS-Version) und npm, macOS oder Windows.
