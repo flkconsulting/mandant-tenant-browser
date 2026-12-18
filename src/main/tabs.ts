@@ -1,7 +1,7 @@
 import { BrowserWindow, WebContentsView, type BaseWindow, type Rectangle, type View, type WebContents } from 'electron';
 import path from 'node:path';
 import { einsetzTabWaehlen } from './einsetzen';
-import { popupTitel } from './popup';
+import { alsPopup, popupTitel } from './popup';
 import { sitzungFuer } from './sitzung';
 import { unsichtbarModus } from './unsichtbar';
 
@@ -246,7 +246,7 @@ export class TabManager {
         schemaOk = false;
       }
       if (!schemaOk) return { action: 'deny' };
-      if (details.features) {
+      if (alsPopup(details)) {
         // Pop-up (z. B. MFA): eigenes Fenster, gleiche Partition, Opener bleibt erhalten.
         const stil = this.popupStil(tabId);
         return {
