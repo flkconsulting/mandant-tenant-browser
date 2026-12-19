@@ -96,6 +96,12 @@ export function befehlPruefen(roh: unknown): Befehl | null {
     case 'vor':
     case 'neuLaden':
       return id('tabId') ? ({ art: o.art, tabId: o.tabId } as Befehl) : null;
+    case 'tabVerschieben':
+      return id('tabId') && (o.vorTabId === null || id('vorTabId'))
+        ? { art: 'tabVerschieben', tabId: o.tabId as string, vorTabId: o.vorTabId as string | null }
+        : null;
+    case 'tabMenue':
+      return id('tabId') && istZahl(o.x) && istZahl(o.y) ? { art: 'tabMenue', tabId: o.tabId as string, x: o.x, y: o.y } : null;
     case 'navigieren':
       return id('tabId') && istText(o.eingabe, MAX_URL, true)
         ? { art: 'navigieren', tabId: o.tabId as string, eingabe: o.eingabe as string }

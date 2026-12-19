@@ -82,6 +82,31 @@ export function tabHinzufuegen(
   };
 }
 
+/**
+ * Reiht `id` vor `vorId` ein, bei null hinter dem letzten Eintrag der Gruppe. Beide müssen zur Gruppe gehören;
+ * sonst bleibt die Liste unverändert (dieselbe Referenz).
+ */
+export function einreihen<T extends { id: Id }>(liste: T[], id: Id, vorId: Id | null, inGruppe: (x: T) => boolean): T[] {
+  const eintrag = liste.find((x) => x.id === id);
+  if (!eintrag || !inGruppe(eintrag) || id === vorId) return liste;
+  const rest = liste.filter((x) => x.id !== id);
+  const ziel =
+    vorId === null
+      ? rest.reduce((n, x, i) => (inGruppe(x) ? i + 1 : n), -1)
+      : rest.findIndex((x) => x.id === vorId && inGruppe(x));
+  if (ziel < 0) return liste;
+  return [...rest.slice(0, ziel), eintrag, ...rest.slice(ziel)];
+}
+
+/** Ändert die Position eines Tabs innerhalb seines Kunden; aktiver Tab und Anwender bleiben. */
+export function tabVerschieben(z: AppZustand, tabId: Id, vorTabId: Id | null): AppZustand {
+  const tab = z.tabs.find((t) => t.id === tabId);
+  const kunde = tab && kundeVonAnwender(z, tab.anwenderId);
+  if (!kunde) return z;
+  const tabs = einreihen(z.tabs, tabId, vorTabId, (t) => kunde.anwender.some((a) => a.id === t.anwenderId));
+  return tabs === z.tabs ? z : { ...z, tabs };
+}
+
 /** Nach dem Schließen des aktiven Tabs: Tab desselben Anwenders, sonst linker Nachbar, sonst null. */
 export function tabSchliessen(z: AppZustand, tabId: Id): AppZustand {
   const index = z.tabs.findIndex((t) => t.id === tabId);

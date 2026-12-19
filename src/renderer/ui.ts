@@ -131,6 +131,61 @@ function aufforderungBehandeln(a: Aufforderung): void {
   }
 }
 
+/** Laufendes Ziehen eines Tabs; `aktiv` erst nach ein paar Pixeln, damit ein Klick ein Klick bleibt. */
+let ziehen: { tabId: string; startX: number; aktiv: boolean; vorTabId: string | null } | null = null;
+const ZIEH_SCHWELLE = 5;
+
+const tabElemente = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('.tabbar .tab')];
+
+/** Ziel bestimmen und markieren: vor dem ersten Tab, dessen Mitte rechts vom Zeiger liegt; Wegwerf-Tabs bleiben unter sich. */
+function ziehZiel(x: number): void {
+  if (!ziehen) return;
+  const alle = tabElemente();
+  const selbst = alle.find((e) => e.dataset.tabId === ziehen?.tabId);
+  if (!selbst) return;
+  const gruppe = alle.filter((e) => e.classList.contains('w') === selbst.classList.contains('w'));
+  const ziel = gruppe.find((e) => {
+    const r = e.getBoundingClientRect();
+    return x < r.left + r.width / 2;
+  });
+  ziehen.vorTabId = ziel?.dataset.tabId ?? null;
+  for (const e of alle) {
+    e.classList.toggle('zieht', e === selbst);
+    e.classList.toggle('einvor', e === ziel);
+    e.classList.toggle('einnach', !ziel && e === gruppe[gruppe.length - 1]);
+  }
+}
+
+function ziehenBeenden(ablegen: boolean): void {
+  const z = ziehen;
+  ziehen = null;
+  if (!z?.aktiv) return;
+  for (const e of tabElemente()) e.classList.remove('zieht', 'einvor', 'einnach');
+  // Während des Ziehens ruht der Neuaufbau; jetzt den letzten Stand nachholen.
+  if (stand) render(stand);
+  if (ablegen && z.vorTabId !== z.tabId) senden({ art: 'tabVerschieben', tabId: z.tabId, vorTabId: z.vorTabId });
+}
+
+/**
+ * Tabs ziehen mit Zeigerereignissen statt HTML5-Drag: Die Kundenseite unter dem Zeiger bekommt so keine Drag-Daten.
+ * Die Listener hängen am Dokument, weil ein Neuaufbau die Tab-Elemente ersetzt.
+ */
+function ziehenEinrichten(): void {
+  document.addEventListener('pointermove', (ev) => {
+    if (!ziehen) return;
+    // Taste schon los (z. B. über einem Menü losgelassen): nicht weiterziehen.
+    if ((ev.buttons & 1) === 0) return ziehenBeenden(false);
+    if (!ziehen.aktiv && Math.abs(ev.clientX - ziehen.startX) < ZIEH_SCHWELLE) return;
+    ziehen.aktiv = true;
+    ziehZiel(ev.clientX);
+  });
+  document.addEventListener('pointerup', () => ziehenBeenden(true));
+  document.addEventListener('pointercancel', () => ziehenBeenden(false));
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') ziehenBeenden(false);
+  });
+}
+
 function bereichMelden(): void {
   let r = { x: 0, y: 0, width: 0, height: 0 };
   if (seite && !ueberlagert) {
@@ -409,6 +464,19 @@ function render(s: OberflaechenStand): void {
       ]);
       e.style.setProperty('--c', aktiv.farbe);
       e.title = `${t.titel} (${t.name})`;
+      e.dataset.tabId = t.id;
+      if (!aktiv.ruhend) {
+        e.onpointerdown = (ev) => {
+          // Strg+Klick ist am Mac ein Rechtsklick; „×“ schließt nur.
+          if (ev.button !== 0 || ev.ctrlKey || x.contains(ev.target as Node)) return;
+          ziehen = { tabId: t.id, startX: ev.clientX, aktiv: false, vorTabId: t.id };
+        };
+        e.oncontextmenu = (ev) => {
+          ev.preventDefault();
+          ziehenBeenden(false);
+          senden({ art: 'tabMenue', tabId: t.id, x: ev.clientX, y: ev.clientY });
+        };
+      }
       e.onclick = () => {
         if (!aktiv.ruhend) senden({ art: 'tabWaehlen', tabId: t.id });
       };
@@ -542,9 +610,10 @@ export function starten(): void {
     const ak = aenderKundeId ? s.kunden.find((k) => k.id === aenderKundeId) : null;
     if (ak) ordnerAktualisieren(ak.downloadOrdner);
     if (!s.hinweis) hinweisWeg = null;
-    render(s);
+    if (!ziehen?.aktiv) render(s);
   });
   window.kb.beiAufforderung(aufforderungBehandeln);
+  ziehenEinrichten();
   // Der Aufklapper bleibt offen, bis außerhalb von Aufklapper und Schlüssel geklickt wird (ohne Neuaufbau, damit der Fokus bleibt).
   document.addEventListener('mousedown', (ev) => {
     if (!aufklapperFuer) return;
