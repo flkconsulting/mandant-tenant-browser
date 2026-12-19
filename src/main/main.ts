@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, shell, type DownloadItem, type WebContents, type WebFrameMain } from 'electron';
+import { app, BrowserWindow, dialog, Menu, shell, type DownloadItem, type MenuItemConstructorOptions, type WebContents, type WebFrameMain } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -10,6 +10,7 @@ import { anmeldedatenBereinigen, anmeldedatenSetzen } from './anmeldedaten';
 import { einsetzenEntscheiden, feldAbfragen, hostVon, feldBestaetigen, MELDUNG_EIGENER_PROZESS, mitZeitlimit, rahmenEigenerProzess, zielzeile } from './einsetzen';
 import type { FeldArt } from '../shared/feldart';
 import { menueVorlage } from './favoritenmenue';
+import { tabMenueVorlage } from './tabmenue';
 import {
   anwenderAendern,
   startAdressenAendern,
@@ -34,7 +35,9 @@ import {
   seitenleisteUmschalten,
   favoritenleisteUmschalten,
   tabHinzufuegen,
+  einreihen,
   tabSchliessen,
+  tabVerschieben,
   tabWaehlen,
 } from './model';
 import { exportieren, importieren } from './austausch';
@@ -316,6 +319,36 @@ function wegwerfTabOeffnen(kundeId: Id, url: string, partition: string = wegwerf
   return tabId;
 }
 
+/** Position eines Tabs ändern: Tabs der Anwender und Wegwerf-Tabs je unter sich, immer innerhalb des Kunden. */
+function tabEinreihen(tabId: string, vorTabId: string | null): void {
+  const w = wegwerfTabs.get(tabId);
+  if (!w) {
+    zustand = tabVerschieben(zustand, tabId, vorTabId);
+    return;
+  }
+  const liste = [...wegwerfTabs].map(([id, eintrag]) => ({ id, eintrag }));
+  const neu = einreihen(liste, tabId, vorTabId, (x) => x.eintrag.kundeId === w.kundeId);
+  if (neu === liste) return;
+  wegwerfTabs.clear();
+  for (const x of neu) wegwerfTabs.set(x.id, x.eintrag);
+}
+
+/** Öffnet die Seite eines Tabs noch einmal direkt rechts daneben, in derselben Partition (Adresse aus dem eigenen Zustand). */
+function tabDuplizieren(tabId: string): void {
+  const w = wegwerfTabs.get(tabId);
+  const tab = zustand.tabs.find((t) => t.id === tabId);
+  const kunde = zustand.kunden.find((k) => (w ? k.id === w.kundeId : k.anwender.some((a) => a.id === tab?.anwenderId)));
+  if (!kunde || kunde.ruhend) return;
+  const gruppe = w
+    ? [...wegwerfTabs].filter(([, e]) => e.kundeId === kunde.id).map(([id]) => id)
+    : zustand.tabs.filter((t) => kunde.anwender.some((a) => a.id === t.anwenderId)).map((t) => t.id);
+  const rechts = gruppe[gruppe.indexOf(tabId) + 1] ?? null;
+  const neu = w ? wegwerfTabOeffnen(kunde.id, w.url, w.partition) : tab ? tabOeffnen(tab.anwenderId, tab.url) : null;
+  if (!neu) return;
+  tabEinreihen(neu, rechts);
+  aenderung();
+}
+
 /** Letzter angesehener Tab eines Kunden (normale zuerst, sonst Wegwerf). */
 function letzterTab(kundeId: Id): string | null {
   const kunde = zustand.kunden.find((k) => k.id === kundeId);
@@ -465,6 +498,18 @@ function ergebnisUebernehmen(e: FavoritErgebnis): void {
 const testHaken = (): boolean => process.env.KB_TESTSEED === '1' && app.isPackaged === false;
 /** Nur für E2E: letzter Menü-Befehl statt eines nativen Menüs. */
 let letztesMenueBefehl: Befehl | null = null;
+let letzteMenueVorlage: MenuItemConstructorOptions[] = [];
+
+/** Natives Menü an der Stelle des Klicks; im Test nur merken, weil ein offenes Menü den Lauf anhält. */
+function menueZeigen(b: Befehl & { x: number; y: number }, vorlage: MenuItemConstructorOptions[]): void {
+  if (testHaken()) {
+    letztesMenueBefehl = b;
+    letzteMenueVorlage = vorlage;
+    return;
+  }
+  if (!ui || ui.isDestroyed()) return;
+  Menu.buildFromTemplate(vorlage).popup({ window: ui, x: Math.round(b.x), y: Math.round(b.y) });
+}
 
 function aufforderungSenden(a: Aufforderung): void {
   if (ui && !ui.isDestroyed() && !ui.webContents.isDestroyed()) ui.webContents.send(KANAL_AUFFORDERUNG, a);
@@ -637,6 +682,22 @@ function befehlAusfuehren(b: Befehl): void {
       }
       aenderung();
       return;
+    case 'tabVerschieben':
+      tabEinreihen(b.tabId, b.vorTabId);
+      aenderung();
+      return;
+    case 'tabMenue': {
+      const w = wegwerfTabs.get(b.tabId);
+      const anwender = anwenderSuchen(zustand.tabs.find((t) => t.id === b.tabId)?.anwenderId ?? '');
+      const kundeId = w?.kundeId ?? anwender?.kundeId;
+      if (!kundeId || zustand.kunden.find((k) => k.id === kundeId)?.ruhend !== false) return;
+      const vorlage = tabMenueVorlage(w ? null : (anwender?.name ?? ''), {
+        duplizieren: () => tabDuplizieren(b.tabId),
+        neuerTab: () => befehlAusfuehren({ art: 'tabOeffnen', anwenderId: anwender?.id ?? 'wegwerf', kundeId }),
+      });
+      menueZeigen(b, vorlage);
+      return;
+    }
     case 'zurueck':
       tm.zurueck(b.tabId);
       return;
@@ -706,11 +767,7 @@ function befehlAusfuehren(b: Befehl): void {
         },
       });
       if (vorlage.length === 0) return;
-      if (testHaken()) {
-        letztesMenueBefehl = b;
-        return;
-      }
-      Menu.buildFromTemplate(vorlage).popup({ window: ui, x: Math.round(b.x), y: Math.round(b.y) });
+      menueZeigen(b, vorlage);
       return;
     }
     case 'anwenderLoeschen': {
@@ -956,6 +1013,12 @@ function testhakenInstallieren(tm: TabManager): void {
     favoritenTitel: (anwenderId: string): string[] =>
       zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === anwenderId)?.favoriten.map((f) => `${f.ordner ?? ''}/${f.titel}`) ?? [],
     letztesMenue: (): Befehl | null => letztesMenueBefehl,
+    menuePunkte: (): string[] => letzteMenueVorlage.map((p) => p.label ?? ''),
+    menuePunktWaehlen(label: string): void {
+      const punkt = letzteMenueVorlage.find((p) => p.label === label);
+      if (!punkt?.click) throw new Error('Menüpunkt fehlt');
+      (punkt.click as () => void)();
+    },
     auffordern: (a: Aufforderung): void => aufforderungSenden(a),
     ansichtLage: (tabId: string) => tm.lage(tabId),
     kundenNamen: (): string[] => zustand.kunden.map((k) => k.name),

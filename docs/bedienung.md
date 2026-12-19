@@ -78,6 +78,12 @@ Tab wechseln: Klick auf den Tab in der Tab-Leiste.
 
 Tab schließen: „×“ am Tab.
 
+Tab verschieben: Tab mit gedrückter Maustaste in der Tab-Leiste ziehen; eine blaue Linie zeigt, wo er landet. „Esc“ bricht ab. Die Tabs aller Anwender eines Kunden lassen sich mischen, und die Reihenfolge bleibt nach dem Neustart erhalten. Wegwerf-Tabs stehen immer rechts davon und lassen sich nur untereinander verschieben.
+
+Rechtsklick auf einen Tab:
+- „Tab duplizieren“ öffnet dieselbe Adresse direkt rechts daneben, für denselben Anwender (bei Wegwerf-Tabs: im selben Wegwerf-Bereich). Der Verlauf (Zurück/Vor) und Eingaben auf der Seite werden nicht übernommen.
+- „Neuer Tab für <Anwender>“ öffnet einen Tab mit der Start-Adresse des Anwenders, zu dem der Tab gehört. Bei Wegwerf-Tabs heißt der Eintrag „Neuer Wegwerf-Tab“ und öffnet einen neuen, getrennten Wegwerf-Bereich.
+
 Adresse eingeben: In die Adresszeile tippen, Eingabetaste. Regeln:
 - Mit `http://` oder `https://` wird die Adresse unverändert verwendet.
 - Ohne Schema muss die Eingabe einen Punkt enthalten und darf kein Leerzeichen haben; dann wird `https://` ergänzt.

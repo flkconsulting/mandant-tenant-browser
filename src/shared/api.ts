@@ -60,6 +60,9 @@ export type Befehl =
   | { art: 'tabOeffnen'; anwenderId: string | 'wegwerf'; kundeId: string }
   | { art: 'tabWaehlen' | 'tabSchliessen' | 'zurueck' | 'vor' | 'neuLaden'; tabId: string }
   | { art: 'navigieren'; tabId: string; eingabe: string }
+  /** Reiht den Tab vor `vorTabId` ein; null = hinter den letzten Tab des Kunden. */
+  | { art: 'tabVerschieben'; tabId: string; vorTabId: string | null }
+  | { art: 'tabMenue'; tabId: string; x: number; y: number }
   | { art: 'ruhenUmschalten'; kundeId: string }
   | { art: 'seitenleisteUmschalten' }
   | { art: 'favoritenleisteUmschalten' }
