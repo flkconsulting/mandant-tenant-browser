@@ -156,6 +156,26 @@ npx @electron/fuses read --app "<Pfad zur installierten .exe>"
 
 ---
 
+## Test f: Tasten und Menüs (ab 1.4.0)
+
+**Zweck:** Prüfen, was die automatischen Tests nicht können: echte Tasten und das sichtbare Rechtsklickmenü im installierten Paket.
+
+**Voraussetzung:** Installiertes Paket, ein Kunde mit zwei offenen Tabs. Auf **Mac und Windows**, jeweils getrennt im Protokoll.
+
+**Schritte:** Zuerst in die Seite klicken, dann (Mac Cmd, Windows Strg):
+1. Mit K die Suche öffnen, mit T einen neuen Tab, mit Ctrl+Tab wechseln.
+2. Mit W den Tab schließen: Das Fenster bleibt offen. Mit Umschalt+W schließt das Fenster.
+3. Mit F auf der Seite suchen, mit G zum nächsten Treffer.
+4. Mit Plus, Minus und 0 zoomen, unter Windows zusätzlich Strg+Mausrad. Der andere Tab behält seine Stufe.
+5. Rechtsklick auf einen Link, in ein Textfeld und auf eine leere Fläche: Das Menü erscheint passend.
+6. Mit Umschalt+P die Seite als PDF sichern: Die Datei liegt im Download-Ordner des Kunden.
+
+**Erwartet:** Alle sechs Punkte wie beschrieben.
+
+**Bei Abweichung:** Befund mit Taste und Betriebssystem ins Protokoll.
+
+---
+
 ## Protokoll anlegen
 
 1. Vorlage kopieren (Datum und Version einsetzen):
