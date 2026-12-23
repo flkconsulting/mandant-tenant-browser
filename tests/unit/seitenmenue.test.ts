@@ -7,7 +7,7 @@ const nichts: SeitenKlick = {
 };
 const helfer = () => ({
   linkOeffnen: vi.fn(), textKopieren: vi.fn(), bildKopieren: vi.fn(), bildSichern: vi.fn(), ausschneiden: vi.fn(), kopieren: vi.fn(),
-  einfuegen: vi.fn(), allesAuswaehlen: vi.fn(), zurueck: vi.fn(), vor: vi.fn(), neuLaden: vi.fn(),
+  einfuegen: vi.fn(), allesAuswaehlen: vi.fn(), zurueck: vi.fn(), vor: vi.fn(), neuLaden: vi.fn(), alsPdf: vi.fn(),
 });
 const nav = { zurueck: true, vor: false };
 const namen = (p: Partial<SeitenKlick>) => seitenMenueVorlage({ ...nichts, ...p }, nav, helfer()).map((x) => x.label ?? '-');
@@ -15,11 +15,11 @@ const namen = (p: Partial<SeitenKlick>) => seitenMenueVorlage({ ...nichts, ...p 
 describe('seitenMenueVorlage', () => {
   it('freie Fläche: Navigation', () => {
     const v = seitenMenueVorlage(nichts, nav, helfer());
-    expect(v.map((x) => [x.label, x.enabled])).toEqual([['Zurück', true], ['Vor', false], ['Neu laden', undefined]]);
+    expect(v.map((x) => [x.label, x.enabled])).toEqual([['Zurück', true], ['Vor', false], ['Neu laden', undefined], ['Als PDF sichern', undefined]]);
   });
   it('Link und Auswahl getrennt; fremde Schemata sind kein Link', () => {
     expect(namen({ linkURL: 'https://a.test/x', selectionText: 'x' })).toEqual(['Link in neuem Tab öffnen', 'Link-Adresse kopieren', '-', 'Kopieren']);
-    for (const linkURL of ['javascript:alert(1)', 'file:///etc/passwd', 'mailto:a@b.test']) expect(namen({ linkURL })).toEqual(['Zurück', 'Vor', 'Neu laden']);
+    for (const linkURL of ['javascript:alert(1)', 'file:///etc/passwd', 'mailto:a@b.test']) expect(namen({ linkURL })).toEqual(['Zurück', 'Vor', 'Neu laden', 'Als PDF sichern']);
   });
   it('Bild: Sichern nur bei http(s)', () => {
     expect(namen({ mediaType: 'image', hasImageContents: true, srcURL: 'https://a.test/b.png' })).toEqual(['Bild kopieren', 'Bild sichern']);

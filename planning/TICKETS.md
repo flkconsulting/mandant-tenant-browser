@@ -14,5 +14,5 @@ One row per ticket. Columns: `nr` (T-x), `since` (YYYY-MM-DD), `kind` (bug, feat
 | T-7 | 2026-12-23 | feature | high | S | in-progress | | Frank, eigene Nutzung | Suche auf der Seite (Cmd/Strg+F) mit Trefferzahl (`findInPage`). |
 | T-8 | 2026-12-23 | feature | normal | M | in-progress | | Frank, eigene Nutzung | Tab-Schlaf ohne Verlust: Verlauf, Scrollposition und Formulartext nach dem Aufwecken wiederherstellen (`navigationHistory.restore`), nur im Arbeitsspeicher halten, nie auf die Platte. |
 | T-9 | 2026-12-23 | feature | normal | M | in-progress | | Frank, eigene Nutzung | Ladeanzeige und Hinweis bei Ladefehler, Absturz oder hängender Seite, mit „Neu laden“. |
-| T-10 | 2026-12-23 | feature | normal | S | new | | Frank, eigene Nutzung | Seite als PDF sichern (`printToPDF`), Ablage im Download-Ordner des Kunden. |
-| T-11 | 2026-12-23 | feature | low | S | new | | Frank, eigene Nutzung | Speicherverbrauch je Tab anzeigen (`app.getAppMetrics`), als Hilfe beim Ruhenlassen. |
+| T-10 | 2026-12-23 | feature | normal | S | in-progress | | Frank, eigene Nutzung | Seite als PDF sichern (`printToPDF`), Ablage im Download-Ordner des Kunden. |
+| T-11 | 2026-12-23 | feature | low | S | in-progress | | Frank, eigene Nutzung | Speicherverbrauch je Tab anzeigen (`app.getAppMetrics`), als Hilfe beim Ruhenlassen. |
