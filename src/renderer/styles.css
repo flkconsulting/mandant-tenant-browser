@@ -105,6 +105,8 @@ dialog .row label:last-child{width:90px}
 
 .A .url{flex:1;min-width:0;border:0;background:transparent;font:inherit;outline:0;color:#4b5260}
 .A .url:focus{color:#1f2328}
+.A .zoom{flex:none;height:22px;padding:0 8px;border-radius:11px;background:#fff;border:1px solid #cfd3da;font-size:12px;color:#4b5260}
+.A .zoom:hover{background:#e0e3e8}
 .A .nav button{width:24px;height:24px;border-radius:6px;font-size:15px;line-height:1;color:#4b5260}
 .A .nav button:hover{background:#e0e3e8}
 .A .nav{display:flex;gap:2px;letter-spacing:0}

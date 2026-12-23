@@ -4,10 +4,13 @@ import { einsetzTabWaehlen } from './einsetzen';
 import { alsPopup, popupTitel } from './popup';
 import { sitzungFuer } from './sitzung';
 import { unsichtbarModus } from './unsichtbar';
+import { zoomStufe } from './zoom';
+import type { ZoomRichtung } from '../shared/api';
 
 export type TabEreignis =
   | { art: 'titel' | 'url' | 'hinweis'; tabId: string; wert: string }
-  | { art: 'neuerTab'; ursprungTabId: string; url: string };
+  | { art: 'neuerTab'; ursprungTabId: string; url: string }
+  | { art: 'zoom'; tabId: string; richtung: ZoomRichtung };
 
 type Eintrag = { partition: string; url: string; view: WebContentsView | null };
 
@@ -59,7 +62,7 @@ export class TabManager {
     for (const f of this.popupFenster.splice(0)) if (!f.isDestroyed()) f.destroy();
   }
 
-  oeffnen(tabId: string, partition: string, url: string): void {
+  oeffnen(tabId: string, partition: string, url: string, zoom = 1): void {
     let eintrag = this.tabs.get(tabId);
     if (eintrag?.view) return;
     eintrag = eintrag ?? { partition, url, view: null };
@@ -76,6 +79,9 @@ export class TabManager {
         // Der Preload gibt der Seite nichts frei (tests/e2e/unterrahmen.spec.ts).
         nodeIntegrationInSubFrames: true,
         backgroundThrottling: !unsichtbarModus(),
+        // Je Tab eigener Zoom; der Standard von Chromium gilt für alle Tabs derselben Website und Partition.
+        zoomMode: 'isolated',
+        zoomFactor: zoom,
       },
     });
     eintrag.view = view;
@@ -128,6 +134,17 @@ export class TabManager {
 
   neuLaden(tabId: string): void {
     this.contents(tabId)?.reload();
+  }
+
+  zoomSetzen(tabId: string, faktor: number): void {
+    this.contents(tabId)?.setZoomFactor(faktor);
+  }
+
+  /** Zoom eines Pop-ups, nur für dessen Lebensdauer; false, wenn `wc` kein Pop-up ist. */
+  popupZoomen(wc: WebContents, richtung: ZoomRichtung): boolean {
+    if (!this.popups().includes(wc)) return false;
+    wc.setZoomFactor(zoomStufe(Math.round(wc.getZoomFactor() * 100) / 100, richtung));
+    return true;
   }
 
   /** View zerstören; Partition und letzte Adresse bleiben für späteres Fortsetzen. */
@@ -228,6 +245,8 @@ export class TabManager {
     wc.on('focus', () => {
       this.letztesPopup = null;
     });
+    // Strg+Mausrad; die Tasten behandelt main.ts.
+    wc.on('zoom-changed', (_e, richtung) => this.ereignis({ art: 'zoom', tabId, richtung: richtung === 'in' ? 'groesser' : 'kleiner' }));
     this.fensterBehandlung(tabId, wc);
   }
 
@@ -261,6 +280,8 @@ export class TabManager {
               nodeIntegration: false,
               // Wie bei der Tab-Ansicht: Preload auch in Rahmen, ohne Node (siehe oeffnen).
               nodeIntegrationInSubFrames: true,
+              zoomMode: 'isolated',
+              zoomFactor: 1,
             },
           },
         };
@@ -271,6 +292,9 @@ export class TabManager {
     wc.on('did-create-window', (fenster) => {
       this.popupFenster.push(fenster);
       this.popupTab.set(fenster, tabId);
+      fenster.webContents.on('zoom-changed', (_e, richtung) => {
+        this.popupZoomen(fenster.webContents, richtung === 'in' ? 'groesser' : 'kleiner');
+      });
       const stil = this.popupStil(tabId);
       if (stil) {
         // Der Kunde bleibt im Titel erkennbar; die Seite setzt nur den Rest.

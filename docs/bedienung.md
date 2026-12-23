@@ -109,6 +109,8 @@ Links, die eine Seite in einem neuen Tab öffnen, erscheinen als neuer Tab desse
 
 Der MTB wird nicht als Standardbrowser registriert; Links aus anderen Programmen kommen hier nicht an.
 
+Zoom (T-4): Cmd bzw. Strg mit „+“, „−“ und „0“, unter Windows auch Strg+Mausrad, von 50 bis 300 %. Der Zoom gilt nur für diesen Tab, auch wenn ein anderer Tab dieselbe Seite zeigt. Weicht er von 100 % ab, steht die Prozentzahl in der Adresszeile; ein Klick darauf setzt zurück. Die Stufe bleibt nach Tab-Schlaf, Ruhen und Neustart erhalten. Pop-ups zoomen für sich und beginnen immer mit 100 %.
+
 ## 6. Favoriten
 
 Favoriten gehören zum Anwender (D-6), nicht zum Kunden. Sie erscheinen als Leiste unter der Adresszeile, sobald der aktive Anwender mindestens einen Favoriten oder einen Ordner hat. Im Wegwerf-Tab gibt es keine Favoriten-Leiste.
@@ -218,6 +220,7 @@ D-7: Die DevTools zeigen die Seite des aktiven Tabs in einem eigenen Fenster. Si
 | DevTools des aktiven Tabs öffnen/schließen | F12 oder Cmd+Opt+I | F12 oder Ctrl+Shift+I |
 | Kunden und Anwender suchen | Cmd+K | Ctrl+K |
 | Seitenleiste ein-/ausklappen | Cmd+Shift+S | Ctrl+Shift+S |
+| Tab vergrößern / verkleinern / 100 % | Cmd+Plus / Cmd+Minus / Cmd+0 | Ctrl+Plus / Ctrl+Minus / Ctrl+0 oder Ctrl+Mausrad |
 | Adresse bestätigen | Eingabetaste in der Adresszeile | Eingabetaste in der Adresszeile |
 
 Weitere eigene Kürzel (z. B. für Tabwechsel) gibt es nicht.

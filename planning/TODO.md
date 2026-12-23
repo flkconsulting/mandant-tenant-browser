@@ -39,3 +39,5 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] D-Eintrag zu Q-20/Q-21: D-22 (Frank 11.12.)
 - [x] Neue Seitenleiste mit Schnellsuche (Cmd/Strg+K) und Übersicht: umgesetzt 23.12. auf Zweig feature/seitenleiste-suche, Entwurf `planning/entwuerfe/seitenleiste.html`. Frank 23.12. (Auswahl): „C: Feld mit Ausklapper“, Enter auf Anwender mit offenem Tab „Dorthin wechseln“, Treffer bei ruhendem Kunden „Aufwecken“. Hebt die Ablehnung der Suche aus Q-33 (2) auf.
 - [ ] Lokal (Frank): neue Seitenleiste mit der eigenen Kundenliste ansehen (`npm start`), Cmd+K aus einer Kundenseite, unter Windows Strg+K
+- [ ] T-4 bis T-11 nacheinander umsetzen (Frank 23.12.: „die Tickets eintragen und nacheinander abarbeiten, so bald die Seitenleiste fertig ist“); aufbauend auf Zweig feature/seitenleiste-suche (PR #41)
+- [ ] Lokal (Frank): T-4 unter Windows Strg+Mausrad und Strg+Plus/Minus/0 prüfen

@@ -28,7 +28,7 @@ export interface DownloadAnsicht {
 export interface OberflaechenStand {
   kunden: KundeAnsicht[];
   tabs: Tab[];
-  wegwerfTabs: { id: string; kundeId: string; titel: string; url: string }[];
+  wegwerfTabs: { id: string; kundeId: string; titel: string; url: string; zoom?: number }[];
   aktiverKundeId: Id | null;
   aktiverTabId: string | null;
   seitenleisteEingeklappt: boolean;
@@ -40,6 +40,8 @@ export interface OberflaechenStand {
   /** Version der Anwendung (app.getVersion), unten in der Seitenleiste. */
   version: string;
 }
+
+export type ZoomRichtung = 'groesser' | 'kleiner' | 'zuruecksetzen';
 
 export type MenueZiel =
   | { art: 'favorit'; url: string }
@@ -60,6 +62,7 @@ export type Befehl =
   | { art: 'kundeWaehlen'; kundeId: string }
   | { art: 'tabOeffnen'; anwenderId: string | 'wegwerf'; kundeId: string }
   | { art: 'tabWaehlen' | 'tabSchliessen' | 'zurueck' | 'vor' | 'neuLaden'; tabId: string }
+  | { art: 'zoom'; tabId: string; richtung: ZoomRichtung }
   | { art: 'navigieren'; tabId: string; eingabe: string }
   /** Reiht den Tab vor `vorTabId` ein; null = hinter den letzten Tab des Kunden. */
   | { art: 'tabVerschieben'; tabId: string; vorTabId: string | null }

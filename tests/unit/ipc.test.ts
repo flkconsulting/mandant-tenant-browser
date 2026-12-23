@@ -43,6 +43,13 @@ describe('befehlPruefen', () => {
     expect(befehlPruefen({ ...n, startAdresse: 'x'.repeat(2049) })).toBeNull();
   });
 
+  it('prüft den Zoom-Befehl', () => {
+    const z = { art: 'zoom', tabId: 't', richtung: 'groesser' };
+    expect(befehlPruefen(z)).toEqual(z);
+    expect(befehlPruefen({ ...z, richtung: 2 })).toBeNull();
+    expect(befehlPruefen({ ...z, tabId: 7 })).toBeNull();
+  });
+
   it('verwirft falsche Feldtypen und Grenzen', () => {
     expect(befehlPruefen({ art: 'kundeAnlegen', name: '', farbe: '#1b64d1' })).toBeNull();
     expect(befehlPruefen({ art: 'kundeAnlegen', name: 'A', farbe: 'red; x' })).toBeNull();

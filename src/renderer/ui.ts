@@ -715,6 +715,10 @@ function render(s: OberflaechenStand): void {
       const label = ist ? 'Favorit entfernen' : 'Favorit setzen';
       omni.appendChild(knopf(`star${ist ? ' on' : ''}`, ist ? '★' : '☆', label, () => favoritFenster(normal, anw, aktiv.farbe)));
     }
+    const zoom = aktuell?.zoom ?? 1;
+    if (!aktiv.ruhend && tid && zoom !== 1) {
+      omni.appendChild(knopf('zoom', `${Math.round(zoom * 100)} %`, 'Zoom auf 100 % zurücksetzen', () => senden({ art: 'zoom', tabId: tid, richtung: 'zuruecksetzen' })));
+    }
     const leisteMoeglich = !aktiv.ruhend && !!anw && (anw.favoriten.length > 0 || anw.favoritenOrdner.length > 0) && !weg;
     if (leisteMoeglich) {
       const sichtbar = !s.favoritenleisteAusgeblendet;
