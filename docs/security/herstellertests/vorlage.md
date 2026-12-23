@@ -70,6 +70,17 @@ Je Zeile Mac und Windows getrennt eintragen.
 | Anmeldung mit Windows Hello | | |
 | Neuer Passkey (Handy oder USB-Schlüssel) | | |
 
+## Test f: Tasten und Menüs (ab 1.4.0)
+
+| Prüfpunkt | Ergebnis Mac | Ergebnis Windows | Bemerkung |
+| --- | --- | --- | --- |
+| Suche, neuer Tab, Tab wechseln | | | |
+| W schließt den Tab, Umschalt+W das Fenster | | | |
+| Suche auf der Seite | | | |
+| Zoom je Tab (Windows auch Strg+Mausrad) | | | |
+| Rechtsklickmenü auf Link, Textfeld, Fläche | | | |
+| Seite als PDF sichern | | | |
+
 ## Befunde
 
 | Nr. | Test / Prüfpunkt | Beschreibung | Schwere (schwer / mittel / gering) | Weiteres Vorgehen |
