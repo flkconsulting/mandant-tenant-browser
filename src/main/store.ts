@@ -3,6 +3,7 @@ import { basename, dirname } from 'node:path';
 import type { AppZustand } from '../shared/model';
 import { anmeldedatenBereinigen } from './anmeldedaten';
 import { favoritenBereinigen, leererZustand, ordnerBereinigen } from './model';
+import { zoomBereinigen } from './zoom';
 
 export interface Verschluesselung {
   verfuegbar(): Promise<boolean>;
@@ -49,6 +50,12 @@ function istZustand(x: unknown): x is AppZustand {
 /** Reine Normalisierung (Altformat ohne Favoriten, ungültige Einträge); verwirft nie den Zustand. */
 function favoritenNormalisieren(z: AppZustand): void {
   if (typeof (z as { favoritenleisteAusgeblendet?: unknown }).favoritenleisteAusgeblendet !== 'boolean') z.favoritenleisteAusgeblendet = false;
+  for (const t of z.tabs) {
+    if (typeof t !== 'object' || t === null || t.zoom === undefined) continue;
+    const zoom = zoomBereinigen(t.zoom);
+    if (zoom === 1) delete t.zoom;
+    else t.zoom = zoom;
+  }
   for (const k of z.kunden) {
     if (!Array.isArray((k as { anwender: unknown }).anwender)) continue;
     for (const a of k.anwender) {

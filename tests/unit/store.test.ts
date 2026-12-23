@@ -305,6 +305,15 @@ describe('ZustandsSpeicher', () => {
       expect(r.zustand.kunden).toHaveLength(1);
     });
 
+    it('Zoom je Tab: gültige Stufe bleibt, ungültige gilt als 100 %', async () => {
+      const z = beispiel();
+      const tab = { anwenderId: 'a', url: 'about:blank', titel: '', zuletztAngesehen: 1, geschlafen: false };
+      z.tabs = [{ ...tab, id: 't1', zoom: 1.5 }, { ...tab, id: 't2', zoom: 'gross' as never }, { ...tab, id: 't3' }];
+      await new ZustandsSpeicher(datei, fake()).speichern(z);
+      const r = await new ZustandsSpeicher(datei, fake()).laden();
+      expect(r.zustand.tabs.map((t) => t.zoom)).toEqual([1.5, undefined, undefined]);
+    });
+
     it('favoritenleisteAusgeblendet bleibt beim Speichern und Laden erhalten', async () => {
       const z = leererZustand();
       z.favoritenleisteAusgeblendet = true;

@@ -96,6 +96,10 @@ export function befehlPruefen(roh: unknown): Befehl | null {
     case 'vor':
     case 'neuLaden':
       return id('tabId') ? ({ art: o.art, tabId: o.tabId } as Befehl) : null;
+    case 'zoom':
+      return id('tabId') && (o.richtung === 'groesser' || o.richtung === 'kleiner' || o.richtung === 'zuruecksetzen')
+        ? { art: 'zoom', tabId: o.tabId as string, richtung: o.richtung }
+        : null;
     case 'tabVerschieben':
       return id('tabId') && (o.vorTabId === null || id('vorTabId'))
         ? { art: 'tabVerschieben', tabId: o.tabId as string, vorTabId: o.vorTabId as string | null }

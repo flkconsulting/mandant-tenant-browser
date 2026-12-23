@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, Menu, shell, type DownloadItem, type MenuIt
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type BlasenBefehl, type OberflaechenStand } from '../shared/api';
+import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type BlasenBefehl, type OberflaechenStand, type ZoomRichtung } from '../shared/api';
 import type { Anmeldedaten, AppZustand, Id } from '../shared/model';
 import { kundenAnsicht } from './ansicht';
 import { ipcAnfragenRegistrieren, ipcBlaseRegistrieren, ipcRegistrieren } from './ipc';
@@ -60,6 +60,7 @@ import {
 import { safeStorageVerschluesselung, ZustandsSpeicher } from './store';
 import { adresseAus, TabManager, type TabEreignis } from './tabs';
 import { unsichtbarModus } from './unsichtbar';
+import { zoomBereinigen, zoomStufe, zoomTaste } from './zoom';
 
 /** Anwender ohne Start-Adresse: leere Seite statt einer festen Microsoft-Adresse (Frank 09.12.). */
 const STANDARD_START = 'about:blank';
@@ -73,7 +74,7 @@ let meldungTimer: ReturnType<typeof setTimeout> | null = null;
 let ui: BrowserWindow | null = null;
 let tabManager: TabManager | null = null;
 // Wegwerf-Tabs nur im Hauptprozess; nie im AppZustand, nie auf der Platte.
-const wegwerfTabs = new Map<string, { kundeId: Id; partition: string; titel: string; url: string }>();
+const wegwerfTabs = new Map<string, { kundeId: Id; partition: string; titel: string; url: string; zoom?: number }>();
 let aktiverWegwerfId: string | null = null;
 const downloads = new Downloadliste();
 const laufendeDownloads = new Map<string, DownloadItem>();
@@ -130,7 +131,7 @@ function stand(): OberflaechenStand {
   return {
     kunden: kundenAnsicht(zustand.kunden),
     tabs: zustand.tabs,
-    wegwerfTabs: [...wegwerfTabs].map(([id, w]) => ({ id, kundeId: w.kundeId, titel: w.titel, url: w.url })),
+    wegwerfTabs: [...wegwerfTabs].map(([id, w]) => ({ id, kundeId: w.kundeId, titel: w.titel, url: w.url, zoom: w.zoom })),
     aktiverKundeId: zustand.aktiverKundeId,
     aktiverTabId: aktiverWegwerfId ?? zustand.aktiverTabId,
     seitenleisteEingeklappt: zustand.seitenleisteEingeklappt,
@@ -260,7 +261,7 @@ function sichtbarMachen(): void {
       tm.zeigen(null);
       return;
     }
-    tm.oeffnen(tab.id, partitionFuer(besitzer.id, tab.anwenderId), tab.url);
+    tm.oeffnen(tab.id, partitionFuer(besitzer.id, tab.anwenderId), tab.url, zoomBereinigen(tab.zoom));
     if (tab.geschlafen) zustand = { ...zustand, tabs: zustand.tabs.map((t) => (t.id === id ? { ...t, geschlafen: false } : t)) };
   }
   tm.zeigen(id);
@@ -346,7 +347,35 @@ function tabDuplizieren(tabId: string): void {
   const neu = w ? wegwerfTabOeffnen(kunde.id, w.url, w.partition) : tab ? tabOeffnen(tab.anwenderId, tab.url) : null;
   if (!neu) return;
   tabEinreihen(neu, rechts);
+  zoomSetzen(neu, zoomBereinigen((w ?? tab)?.zoom));
   aenderung();
+}
+
+/** Zoom eines Tabs setzen und merken (Wegwerf-Tabs nur im Speicher); 100 % wird nicht gespeichert. */
+function zoomSetzen(tabId: string, faktor: number): void {
+  const zoom = faktor === 1 ? undefined : faktor;
+  const w = wegwerfTabs.get(tabId);
+  if (w) w.zoom = zoom;
+  else zustand = { ...zustand, tabs: zustand.tabs.map((t) => (t.id === tabId ? { ...t, zoom } : t)) };
+  tabManager?.zoomSetzen(tabId, faktor);
+}
+
+function zoomen(tabId: string, richtung: ZoomRichtung): void {
+  const tab = wegwerfTabs.get(tabId) ?? zustand.tabs.find((t) => t.id === tabId);
+  if (!tab || !tabManager?.istGeladen(tabId)) return;
+  zoomSetzen(tabId, zoomStufe(zoomBereinigen(tab.zoom), richtung));
+  aenderung(!wegwerfTabs.has(tabId));
+}
+
+/** Zoomtaste: Oberfläche und sichtbarer Tab → aktiver Tab, Pop-up → es selbst; sonst (DevTools-Fenster) false. */
+function zoomTasteAusfuehren(quelle: WebContents, richtung: ZoomRichtung): boolean {
+  if (!ui || ui.isDestroyed() || !tabManager) return false;
+  if (tabManager.popupZoomen(quelle, richtung)) return true;
+  const aktiv = aktiverWegwerfId ?? zustand.aktiverTabId;
+  const wc = aktiv ? tabManager.contents(aktiv) : null;
+  if (quelle !== ui.webContents && quelle !== wc) return false;
+  if (aktiv && wc) zoomen(aktiv, richtung);
+  return true;
 }
 
 /** Letzter angesehener Tab eines Kunden (normale zuerst, sonst Wegwerf). */
@@ -434,6 +463,10 @@ function schlafTimerStoppen(): void {
 function ereignisBehandeln(e: TabEreignis): void {
   if (e.art === 'hinweis') {
     hinweisZeigen(e.wert);
+    return;
+  }
+  if (e.art === 'zoom') {
+    zoomen(e.tabId, e.richtung);
     return;
   }
   if (e.art === 'neuerTab') {
@@ -708,6 +741,9 @@ function befehlAusfuehren(b: Befehl): void {
       return;
     case 'neuLaden':
       tm.neuLaden(b.tabId);
+      return;
+    case 'zoom':
+      zoomen(b.tabId, b.richtung);
       return;
     case 'navigieren':
       tm.navigieren(b.tabId, b.eingabe);
@@ -1061,6 +1097,21 @@ function testhakenInstallieren(tm: TabManager): void {
       const modifiers: ('meta' | 'alt' | 'control' | 'shift')[] = taste === 'F12' ? [] : taste === 'K' ? [mac ? 'meta' : 'control'] : mac ? ['meta', 'alt'] : ['control', 'shift'];
       wc.sendInputEvent({ type: 'keyDown', keyCode: taste, modifiers });
     },
+    zoom: (tabId: string): number => Math.round((tm.contents(tabId)?.getZoomFactor() ?? 0) * 100) / 100,
+    uiZoom: (): number => ui?.webContents.getZoomFactor() ?? 0,
+    popupZoom: (index: number): number => Math.round((tm.popups()[index]?.getZoomFactor() ?? 0) * 100) / 100,
+    /** Zoomtaste in Oberfläche ('ui'), Pop-up ('popup:<n>') oder Tab. */
+    zoomTasteDruecken(quelle: string, taste: string): void {
+      const m = /^popup:(\d+)$/.exec(quelle);
+      const wc = quelle === 'ui' ? ui?.webContents : m ? tm.popups()[Number(m[1])] : tm.contents(quelle);
+      wc?.sendInputEvent({ type: 'keyDown', keyCode: taste, modifiers: [process.platform === 'darwin' ? 'meta' : 'control'] });
+    },
+    /** Strg+Mausrad. Am Mac meldet Chromium dafür kein `zoom-changed` (gemessen 23.12.2026): dort das Ereignis selbst auslösen. */
+    zoomRad(tabId: string): void {
+      const wc = tm.contents(tabId);
+      if (process.platform === 'darwin') wc?.emit('zoom-changed', {}, 'in');
+      else wc?.sendInputEvent({ type: 'mouseWheel', x: 50, y: 50, deltaX: 0, deltaY: 120, wheelTicksY: 1, modifiers: ['control'] });
+    },
     devtoolsSchliessen(): void {
       for (const t of zustand.tabs) {
         const wc = tm.contents(t.id);
@@ -1246,6 +1297,12 @@ app.on('web-contents-created', (_e, wc) => {
         if (ziel.isDevToolsOpened()) ziel.closeDevTools();
         else ziel.openDevTools({ mode: 'detach' });
       }
+      return;
+    }
+    const zoom = zoomTaste(input, process.platform === 'darwin');
+    if (zoom) {
+      // preventDefault hält auch die Zoom-Einträge des Menüs an; die Oberfläche zoomt nie.
+      if (zoomTasteAusfuehren(wc, zoom)) ev.preventDefault();
       return;
     }
     const mod = process.platform === 'darwin' ? input.meta : input.control;
