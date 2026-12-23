@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entwürfe Seitenleiste</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;overflow:hidden;font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2328;background:#fff}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:2px solid #ffb020;outline-offset:1px}
+header{display:flex;align-items:center;gap:6px;padding:8px 12px;background:#23272f;color:#fff}
+header b{margin-right:10px}
+header button{padding:5px 12px;border-radius:6px;background:#3a404b;color:#fff}
+header button[aria-pressed=true]{background:#fff;color:#111;font-weight:600}
+header .erkl{margin-left:10px;font-size:12px;opacity:.8}
+.app{flex:1;min-height:0;display:grid;grid-template-columns:260px 1fr;position:relative}
+.side{display:flex;flex-direction:column;min-height:0;background:#f3f4f6;border-right:1px solid #dcdfe4}
+.kopf{padding:12px 8px 4px;position:relative}
+h4{font-size:12px;font-weight:600;color:#667;padding:2px 8px 6px}
+.scroll{flex:1;min-height:0;overflow:auto;padding:0 8px 12px}
+.feld{position:relative}
+.feld input{width:100%;height:30px;padding:0 44px 0 10px;border:1px solid #bfc4cc;border-radius:6px;background:#fff;font:inherit}
+.feld kbd{position:absolute;right:7px;top:6px;font:11px system-ui,sans-serif;color:#7b8391;border:1px solid #d3d7de;border-radius:4px;padding:1px 5px;pointer-events:none}
+.crow,.urow{display:flex;align-items:center;gap:8px;position:relative;cursor:pointer}
+.crow{padding:5px 8px 5px 6px;border-radius:6px;margin-top:2px;min-height:30px}
+.crow:hover{background:#e8eaee}
+.crow.on{background:#fff;box-shadow:0 0 0 1px #d3d7de;margin-top:4px}
+.sw{width:5px;align-self:stretch;min-height:18px;border-radius:3px;background:var(--c);flex:none}
+.cn{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cnt{font-size:11px;color:#7b8391;flex:none}
+.akt{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;gap:2px;align-items:center;padding-left:6px;border-radius:5px;background:#e8eaee;visibility:hidden}
+.crow.on .akt{background:#fff}
+.crow:hover .akt,.urow:hover .akt,.akt:focus-within{visibility:visible}
+.mini{width:20px;height:20px;border-radius:4px;font-size:15px;line-height:1;color:#555}
+.mini:hover{background:#d8dce3}
+.rb{font-size:11px;padding:2px 8px;border:1px solid #c5cad2;border-radius:4px;background:#fff}
+.ulist{margin:2px 0 6px 14px;border-left:2px solid color-mix(in srgb,var(--c) 40%,#fff);padding-left:6px}
+.urow{padding:4px 6px;border-radius:5px;min-height:36px}
+.urow:hover{background:#e8eaee}
+.urow.on{background:color-mix(in srgb,var(--c) 14%,#fff)}
+.urow.on .akt{background:color-mix(in srgb,var(--c) 14%,#fff)}
+.urow.flach{min-height:26px}
+.ab{display:inline-grid;place-items:center;min-width:26px;height:18px;padding:0 3px;border-radius:4px;background:var(--c);color:#fff;font-size:10px;font-weight:700;flex:none}
+.ab.w{background:transparent;color:#555;border:1px dashed #777}
+.ab.plus{background:#fff;color:#444;border:1px solid #bbb}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.txt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.un{flex:1}
+.urow.on .un{font-weight:600}
+.sub{font-size:11px;color:#6b7280;font-weight:400}
+.key{width:6px;height:6px;border-radius:3px;background:#c99700;flex:none}
+.cur{outline:2px solid #1b64d1;outline-offset:-2px}
+mark{background:#ffe58a;color:inherit;border-radius:2px}
+.sec{margin-top:14px;padding-top:6px;border-top:1px solid #d7dae0}
+.klapp{width:100%;text-align:left;padding:4px 8px;font-size:12px;font-weight:600;color:#667;border-radius:6px}
+.klapp:hover,.liste:hover,.addk:hover{background:#e8eaee}
+.ruht .crow{opacity:.65}
+.fuss{border-top:1px solid #dcdfe4;padding:6px 8px 8px}
+.addk{display:flex;align-items:center;gap:8px;width:100%;padding:5px 6px;text-align:left;border-radius:6px;color:#4b5260}
+.liste{width:100%;padding:3px 8px;color:#5d6572;font-size:12px;text-align:left;border-radius:6px}
+.ver{padding:4px 8px 0;color:#8a909a;font-size:11px}
+.leer{padding:10px 8px;color:#667}
+.page{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:#e2e4e8;color:#4b5260;text-align:center;padding:30px;border-top:3px solid var(--c,#888)}
+.page h2{font-size:18px;color:#1f2328}
+.page p{max-width:460px}
+.page button{padding:7px 14px;border-radius:6px;background:#fff;border:1px solid #bfc4cc}
+.schleier{position:absolute;inset:0;background:rgba(10,12,16,.45);display:flex;justify-content:center;align-items:flex-start;padding-top:70px;z-index:20}
+.palette{width:min(600px,92%);background:#fff;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.4);padding:8px}
+.palette .feld input{height:38px;font-size:15px}
+.palette .feld kbd{top:10px}
+.treffer{max-height:min(420px,55vh);overflow:auto;margin-top:6px}
+.drop{position:absolute;left:8px;top:100%;width:380px;background:#fff;border:1px solid #cfd3da;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:4px;z-index:20}
+.drop .treffer{margin-top:0}
+.tr{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:5px;cursor:pointer;min-height:34px}
+.tr:hover{background:#eef1f5}
+.tr.cur{background:#eef1f5}
+.tr .art{font-size:11px;color:#7b8391;flex:none}
+.hilfe{font-size:11px;color:#7b8391;padding:6px 8px 2px;border-top:1px solid #e1e4e9;margin-top:4px}
+</style>
+</head>
+<body>
+<header>
+  <b>Seitenleiste – Entwürfe</b>
+  <button type="button" data-v="A">A · Filter in der Leiste</button>
+  <button type="button" data-v="B">B · Befehlspalette</button>
+  <button type="button" data-v="C">C · Feld + Ausklapper</button>
+  <span class="erkl" id="erkl"></span>
+</header>
+<div class="app" id="app">
+  <aside class="side">
+    <div class="kopf" id="kopf"></div>
+    <div class="scroll" id="liste"></div>
+    <div class="fuss" id="fuss"></div>
+  </aside>
+  <div class="page" id="page"></div>
+</div>
+<script>
+'use strict';
+const FARBEN = ['#1b64d1','#c4461a','#17855a','#7e3fc6','#b8860b','#0e7c86'];
+// Alle Daten sind erfunden; Domains enden auf .example.
+const NAMEN = ['Alpenblick Logistik','Bernstein Werke','Brückner & Sohn Testbau','Cobalt Medien','Dünenhof Hotels','Eichenfeld Energie','Falkenried Pharma','Fjordlicht Reederei','Grünwald Agrar','Hafenkontor Nord','Isarquell Getränke','Juwel Optik','Kiefernpark Kliniken','Kupferkessel Gastro','Lichtbogen Elektro','Marmorsaal Immobilien','Mühlenbach Stiftung','Nebelhorn Versicherung','Orchidee Kosmetik','Pfauenauge Verlag','Quarzsand Baustoffe','Rabenstein Consulting','Silberdistel Pflege','Talweg Verkehrsbetriebe','Ulmenhain Schulen','Vogelsang Akustik','Wellenreiter IT','Zirbelholz Möbel','Sternwarte Software','Kranich Spedition'];
+const RUHEND = ['Cobalt Medien','Juwel Optik','Pfauenauge Verlag','Zirbelholz Möbel'];
+const PERSONEN = ['max.muster','erika.beispiel','lukas.probe','lea.test','tim.vorlage','nora.platzhalter'];
+
+let naechste = 0;
+const kunden = NAMEN.map((name, i) => {
+  const domain = name.split(' ')[0].toLowerCase().replace('ü','ue').replace('ö','oe').replace('ä','ae') + '.example';
+  const p = PERSONEN[i % PERSONEN.length];
+  const [vor, nach] = p.split('.');
+  const Nach = nach[0].toUpperCase() + nach.slice(1);
+  const adm = vor[0].toUpperCase() + '.' + Nach + '_adm';
+  const zweite = PERSONEN[(i + 2) % PERSONEN.length];
+  const alle = [
+    { name: p, sub: domain },
+    { name: p + '.ext', sub: domain },
+    { name: adm, sub: 'Admin' },
+    { name: zweite, sub: domain },
+    { name: p, sub: domain.replace('.example', '-test.example') },
+    { name: 'svc_' + nach, sub: 'Dienstkonto' },
+  ];
+  const n = [3,2,6,1,4,2,5,1,3][i % 9];
+  const woerter = name.split(/\s+/).filter((w) => w !== '&');
+  return {
+    id: 'k' + i, name, farbe: FARBEN[i % FARBEN.length], ruhend: RUHEND.includes(name),
+    kuerzel: (woerter[0][0] + (woerter[1] ? woerter[1][0] : woerter[0][1])).toUpperCase(),
+    anwender: alle.slice(0, n).map((a, j) => ({
+      id: 'a' + naechste++, name: a.name, sub: a.sub,
+      kuerzel: a.sub === 'Admin' ? 'AD' : a.sub === 'Dienstkonto' ? 'SV' : a.name.split('.').slice(0, 2).map((t) => t[0].toUpperCase()).join(''),
+      tabs: RUHEND.includes(name) ? 0 : (i + j) % 4 === 0 ? 2 : (i + j) % 3 === 0 ? 1 : 0,
+      key: (i + j) % 3 !== 1,
+    })),
+  };
+});
+
+const ERKL = {
+  A: 'Suchfeld fest oben, die Liste wird an Ort und Stelle gefiltert.',
+  B: 'Kein Feld. ⌘K / Strg+K öffnet die Palette mittig über der Seite.',
+  C: 'Feld oben mit Ausklapper beim Tippen, darüber der Liste „Zuletzt benutzt“.',
+};
+let variante = 'A', aktiv = kunden[2], aktAnwender = null, frage = '', zeiger = 0, palette = false, ruhendAuf = false;
+let zuletzt = [kunden[9], kunden[15], kunden[26]];
+let meldung = ['Noch nichts gewählt', 'Einen Kunden oder Anwender anklicken oder mit ⌘K / Strg+K suchen.'];
+
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text, kinder) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  if (kinder) e.append(...kinder);
+  return e;
+}
+const klein = (t) => t.toLowerCase();
+const woerterVon = () => klein(frage).split(/[\s@]+/).filter(Boolean);
+const passt = (text, w) => w.every((t) => klein(text).includes(t));
+
+function markiert(cls, text) {
+  const e = el('span', cls);
+  const tief = klein(text);
+  const an = new Array(text.length).fill(false);
+  for (const w of woerterVon()) {
+    for (let i = tief.indexOf(w); i >= 0; i = tief.indexOf(w, i + 1)) an.fill(true, i, i + w.length);
+  }
+  for (let i = 0; i < text.length; ) {
+    let j = i;
+    while (j < text.length && an[j] === an[i]) j++;
+    e.append(an[i] ? el('mark', '', text.slice(i, j)) : text.slice(i, j));
+    i = j;
+  }
+  return e;
+}
+
+// Treffer: Kunde passt über den Namen; Anwender über Name, Domain/Notiz, auch zusammen mit dem Kundennamen.
+function suchen() {
+  const w = woerterVon();
+  if (!w.length) return [];
+  return kunden.map((k) => {
+    const kundeTrifft = passt(k.name, w);
+    const anwender = k.anwender.filter((a) => {
+      const eigen = a.name + ' ' + a.sub;
+      return passt(eigen + ' ' + k.name, w) && w.some((t) => klein(eigen).includes(t));
+    });
+    const rang = (klein(k.name).startsWith(w[0]) ? 0 : kundeTrifft ? 1 : 2) + (k.ruhend ? 10 : 0);
+    return { k, kundeTrifft, anwender, rang };
+  }).filter((g) => g.kundeTrifft || g.anwender.length).sort((a, b) => a.rang - b.rang || a.k.name.localeCompare(b.k.name, 'de'));
+}
+function flach() {
+  const aus = [];
+  for (const g of suchen()) {
+    if (g.kundeTrifft) aus.push({ k: g.k, a: null });
+    for (const a of g.anwender) aus.push({ k: g.k, a });
+  }
+  return aus;
+}
+
+function waehlen(k, a) {
+  aktiv = k;
+  aktAnwender = a;
+  zuletzt = [k, ...zuletzt.filter((x) => x !== k)].slice(0, 3);
+  const ruht = k.ruhend ? ' Der Kunde ruht: angezeigt würde er mit „Fortsetzen“, Tabs werden erst dann geladen.' : '';
+  if (!a) meldung = ['Zu Kunde „' + k.name + '“ gewechselt', 'Die Tab-Leiste zeigt die Tabs dieses Kunden.' + ruht];
+  else if (k.ruhend) meldung = [a.name + ' · ' + k.name, ruht.trim()];
+  else if (a.tabs) meldung = ['Offener Tab von ' + a.name + ' gewählt', k.name + ' · ' + a.sub + ' – zuletzt angesehener Tab dieses Anwenders.'];
+  else { a.tabs = 1; meldung = ['Neuer Tab für ' + a.name + ' geöffnet', k.name + ' · ' + a.sub]; }
+  frage = '';
+  zeiger = 0;
+  palette = false;
+  zeichnen();
+  const z = document.querySelector('#liste .crow.on');
+  if (z) z.scrollIntoView({ block: 'nearest' });
+}
+function sagen(titel, text) { meldung = [titel, text || 'Im Entwurf ohne Funktion.']; seiteZeichnen(); }
+
+function mini(zeichen, titel, fn, cls) {
+  const b = el('button', cls || 'mini', zeichen);
+  b.type = 'button';
+  b.title = titel;
+  b.setAttribute('aria-label', titel);
+  b.onclick = (ev) => { ev.stopPropagation(); (fn || (() => sagen(titel)))(); };
+  return b;
+}
+
+function anwenderZeile(k, a, cur) {
+  const u = el('div', 'urow' + (k === aktiv && a === aktAnwender ? ' on' : '') + (cur ? ' cur' : ''), undefined, [
+    el('span', 'ab', a.kuerzel),
+    el('span', 'txt', undefined, [markiert('un', a.name), markiert('sub', a.sub)]),
+  ]);
+  if (a.key) {
+    const p = el('span', 'key');
+    p.title = 'Anmeldedaten hinterlegt';
+    u.append(p);
+  }
+  u.append(el('span', 'cnt', a.tabs ? String(a.tabs) : ''), el('span', 'akt', undefined, [
+    mini('+', 'Neuer Tab für ' + a.name, () => { a.tabs++; sagen('Neuer Tab für ' + a.name + ' geöffnet', k.name); zeichnen(); }),
+    mini('🔑', 'Anmeldedaten von ' + a.name),
+    mini('✎', a.name + ' ändern'),
+    mini('×', a.name + ' löschen'),
+  ]));
+  u.style.setProperty('--c', k.farbe);
+  u.onclick = () => waehlen(k, a);
+  return u;
+}
+
+function kundenBlock(k, opt) {
+  const tabs = k.anwender.reduce((s, a) => s + a.tabs, 0);
+  const zeile = el('div', 'crow' + (opt.on ? ' on' : '') + (opt.cur ? ' cur' : ''), undefined, [
+    el('span', 'sw'),
+    markiert('cn', k.name),
+    el('span', 'cnt', tabs ? String(tabs) : ''),
+    el('span', 'akt', undefined, [
+      mini(k.ruhend ? 'Fortsetzen' : 'Ruhen', k.ruhend ? 'Fortsetzen' : 'Ruhen', () => { k.ruhend = !k.ruhend; if (k.ruhend) k.anwender.forEach((a) => { a.tabs = 0; }); zeichnen(); }, 'rb'),
+      mini('✎', k.name + ' ändern'),
+      mini('×', k.name + ' löschen'),
+    ]),
+  ]);
+  zeile.onclick = () => waehlen(k, null);
+  const block = el('div', '', undefined, [zeile]);
+  block.style.setProperty('--c', k.farbe);
+  if (opt.anwender) {
+    const liste = el('div', 'ulist');
+    for (const a of opt.anwender) liste.append(anwenderZeile(k, a, opt.curA === a));
+    if (opt.fuss) {
+      const w = el('div', 'urow flach', undefined, [el('span', 'ab w', 'W'), el('span', 'un', 'Wegwerf-Tab öffnen')]);
+      w.onclick = () => sagen('Wegwerf-Tab geöffnet', k.name);
+      const n = el('div', 'urow flach', undefined, [el('span', 'ab plus', '+'), el('span', 'un', 'Anwender anlegen')]);
+      n.onclick = () => sagen('Anwender anlegen', 'Dialog wie heute, Kunde ' + k.name + '.');
+      liste.append(w, n);
+    }
+    block.append(liste);
+  }
+  return block;
+}
+
+const normalBlock = (k) => kundenBlock(k, { on: k === aktiv, anwender: k === aktiv ? k.anwender : null, fuss: k === aktiv && !k.ruhend });
+
+function listeZeichnen() {
+  const box = $('liste');
+  const oben = box.scrollTop;
+  box.textContent = '';
+  if (variante === 'A' && woerterVon().length) {
+    const treffer = flach();
+    const c = treffer[zeiger];
+    const gruppen = suchen();
+    if (!gruppen.length) box.append(el('div', 'leer', 'Kein Kunde oder Anwender passt.'));
+    let ruhendKopf = false;
+    for (const g of gruppen) {
+      if (g.k.ruhend && !ruhendKopf) { box.append(el('div', 'sec', undefined, [el('h4', '', 'Ruhend')])); ruhendKopf = true; }
+      const b = kundenBlock(g.k, { cur: c && c.k === g.k && !c.a, anwender: g.anwender.length ? g.anwender : null, curA: c && c.a });
+      if (g.k.ruhend) b.className = 'ruht';
+      box.append(b);
+    }
+    const z = box.querySelector('.cur');
+    if (z) z.scrollIntoView({ block: 'nearest' });
+    return;
+  }
+  if (variante === 'C') {
+    box.append(el('h4', '', 'Zuletzt benutzt'));
+    for (const k of zuletzt) box.append(kundenBlock(k, {}));
+    box.append(el('div', 'sec', undefined, [el('h4', '', 'Alle Kunden')]));
+  }
+  for (const k of kunden.filter((k) => !k.ruhend)) box.append(normalBlock(k));
+  const ruhende = kunden.filter((k) => k.ruhend);
+  const auf = ruhendAuf || aktiv.ruhend;
+  const kopf = el('button', 'klapp', (auf ? '▾ ' : '▸ ') + 'Ruhend (' + ruhende.length + ')');
+  kopf.type = 'button';
+  kopf.setAttribute('aria-expanded', String(auf));
+  kopf.onclick = () => { ruhendAuf = !auf; if (aktiv.ruhend && auf) aktiv = kunden.find((k) => !k.ruhend); zeichnen(); };
+  const sec = el('div', 'sec ruht', undefined, [kopf]);
+  if (auf) for (const k of ruhende) sec.append(normalBlock(k));
+  box.append(sec);
+  box.scrollTop = oben;
+}
+
+function trefferListe() {
+  const box = el('div', 'treffer');
+  const alle = flach();
+  // Ohne Eingabe bietet die Palette die zuletzt benutzten Kunden an.
+  const zeilen = woerterVon().length ? alle : zuletzt.map((k) => ({ k, a: null }));
+  if (!zeilen.length) box.append(el('div', 'leer', 'Kein Kunde oder Anwender passt.'));
+  zeilen.forEach((t, i) => {
+    const haupt = t.a
+      ? el('span', 'txt', undefined, [markiert('', t.a.name), el('span', 'sub', undefined, [markiert('', t.k.name), ' · ', markiert('', t.a.sub)])])
+      : markiert('cn', t.k.name);
+    const z = el('div', 'tr' + (i === zeiger ? ' cur' : ''), undefined, [
+      t.a ? el('span', 'ab', t.a.kuerzel) : el('span', 'ab', t.k.kuerzel),
+      haupt,
+      el('span', 'art', (t.a ? 'Anwender' : 'Kunde') + (t.k.ruhend ? ' · ruht' : '')),
+    ]);
+    z.style.setProperty('--c', t.k.farbe);
+    z.onclick = () => waehlen(t.k, t.a);
+    box.append(z);
+  });
+  return { box, zeilen };
+}
+
+function ausklappZeichnen() {
+  const alt = document.querySelector('.drop,.schleier');
+  if (alt && alt.className === 'drop') alt.remove();
+  if (variante === 'C' && woerterVon().length) {
+    const d = el('div', 'drop', undefined, [trefferListe().box, el('div', 'hilfe', '↑↓ wählen · Enter öffnen · Esc schließen')]);
+    $('kopf').append(d);
+    const z = d.querySelector('.cur');
+    if (z) z.scrollIntoView({ block: 'nearest' });
+  }
+  if (variante === 'B' && palette) {
+    const p = document.querySelector('.palette');
+    p.querySelector('.treffer').replaceWith(trefferListe().box);
+    const z = p.querySelector('.cur');
+    if (z) z.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function eingabeFeld(platzhalter) {
+  const i = el('input');
+  i.type = 'text';
+  i.id = 'such';
+  i.placeholder = platzhalter;
+  i.setAttribute('aria-label', 'Kunden und Anwender suchen');
+  i.autocomplete = 'off';
+  i.spellcheck = false;
+  i.value = frage;
+  i.oninput = () => { frage = i.value; zeiger = 0; if (variante === 'A') listeZeichnen(); else ausklappZeichnen(); };
+  i.onkeydown = tasten;
+  return el('div', 'feld', undefined, [i, el('kbd', '', palette ? 'Esc' : '⌘K')]);
+}
+
+function tasten(ev) {
+  if (ev.key === 'Escape') {
+    ev.preventDefault();
+    frage = '';
+    zeiger = 0;
+    const war = palette;
+    palette = false;
+    zeichnen();
+    if (!war && $('such')) $('such').focus();
+    return;
+  }
+  const zeilen = variante === 'B' ? trefferListe().zeilen : flach();
+  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+    ev.preventDefault();
+    if (!zeilen.length) return;
+    zeiger = (zeiger + (ev.key === 'ArrowDown' ? 1 : zeilen.length - 1)) % zeilen.length;
+    if (variante === 'A') listeZeichnen(); else ausklappZeichnen();
+  } else if (ev.key === 'Enter' && zeilen[zeiger]) {
+    ev.preventDefault();
+    waehlen(zeilen[zeiger].k, zeilen[zeiger].a);
+  }
+}
+
+function suchenOeffnen() {
+  if (variante === 'B') { palette = true; frage = ''; zeiger = 0; zeichnen(); }
+  const i = $('such');
+  if (i) { i.focus(); i.select(); }
+}
+
+function seiteZeichnen() {
+  const p = $('page');
+  p.style.setProperty('--c', aktiv.farbe);
+  p.textContent = '';
+  p.append(el('h2', '', meldung[0]), el('p', '', meldung[1]));
+  const b = el('button', '', 'Suche öffnen (⌘K / Strg+K)');
+  b.type = 'button';
+  b.onclick = suchenOeffnen;
+  p.append(b);
+}
+
+function zeichnen() {
+  document.querySelectorAll('header button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === variante)));
+  $('erkl').textContent = ERKL[variante];
+  const kopf = $('kopf');
+  kopf.textContent = '';
+  kopf.append(el('h4', '', 'Kunden und Anwender'));
+  if (variante !== 'B') kopf.append(eingabeFeld('Kunde, Anwender, Domain …'));
+  document.querySelectorAll('.schleier').forEach((s) => s.remove());
+  if (variante === 'B' && palette) {
+    const pal = el('div', 'palette', undefined, [eingabeFeld('Kunde, Anwender, Domain …'), trefferListe().box, el('div', 'hilfe', '↑↓ wählen · Enter öffnen · Esc schließen')]);
+    const s = el('div', 'schleier', undefined, [pal]);
+    s.onclick = (ev) => { if (ev.target === s) { palette = false; frage = ''; zeichnen(); } };
+    $('app').append(s);
+    $('such').focus();
+  }
+  listeZeichnen();
+  ausklappZeichnen();
+  seiteZeichnen();
+}
+
+const fuss = $('fuss');
+const neu = el('button', 'addk', undefined, [el('span', 'ab plus', '+'), el('span', '', 'Kunde anlegen')]);
+neu.type = 'button';
+neu.onclick = () => sagen('Kunde anlegen', 'Dialog wie heute.');
+fuss.append(neu);
+for (const t of ['Kundenliste exportieren …', 'Kundenliste importieren …']) {
+  const b = el('button', 'liste', t);
+  b.type = 'button';
+  b.onclick = () => sagen(t);
+  fuss.append(b);
+}
+fuss.append(el('div', 'ver', 'Entwurf · erfundene Daten'));
+
+document.querySelectorAll('header button').forEach((b) => {
+  b.onclick = () => { variante = b.dataset.v; frage = ''; zeiger = 0; palette = false; zeichnen(); };
+});
+document.addEventListener('keydown', (ev) => {
+  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); suchenOeffnen(); }
+});
+document.addEventListener('mousedown', (ev) => {
+  if (variante === 'C' && frage && !$('kopf').contains(ev.target)) { frage = ''; $('such').value = ''; ausklappZeichnen(); }
+});
+zeichnen();
+</script>
+</body>
+</html>

@@ -37,3 +37,5 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] T-3 Q-21 A (Frank 11.12.): Leiste unten ersetzt durch Download-Symbol in der Werkzeugleiste und Blase über der Seite (eigene Ansicht, eigener Kanal `kb:blase`); Zweig feature/t3-downloads, 11.12.
 - [x] Lokal (Frank): T-3 Prüfschritt – Mac erledigt 11.12. (Frank: „perfekt Danke“, Blase mit Zeile, Öffnen, Im Ordner zeigen); Windows erledigt 11.12. (Frank: „ok, Windows passt“)
 - [x] D-Eintrag zu Q-20/Q-21: D-22 (Frank 11.12.)
+- [x] Neue Seitenleiste mit Schnellsuche (Cmd/Strg+K) und Übersicht: umgesetzt 23.12. auf Zweig feature/seitenleiste-suche, Entwurf `planning/entwuerfe/seitenleiste.html`. Frank 23.12. (Auswahl): „C: Feld mit Ausklapper“, Enter auf Anwender mit offenem Tab „Dorthin wechseln“, Treffer bei ruhendem Kunden „Aufwecken“. Hebt die Ablehnung der Suche aus Q-33 (2) auf.
+- [ ] Lokal (Frank): neue Seitenleiste mit der eigenen Kundenliste ansehen (`npm start`), Cmd+K aus einer Kundenseite, unter Windows Strg+K

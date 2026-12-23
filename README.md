@@ -53,7 +53,7 @@ Stand: Dezember 2026. Quelle: [Übersicht über Microsoft 365 Lighthouse](https:
 
 | Lighthouse | MTB | Bewertung |
 | --- | --- | --- |
-| Tenant-Liste mit Suche, Tags, Filtern und Export | Kundenliste mit Name, Kürzel und Farbe, Export und Import; keine Suche, Tags oder Filter | Teilweise abgedeckt |
+| Tenant-Liste mit Suche, Tags, Filtern und Export | Kundenliste mit Name, Kürzel und Farbe, Suche, Export und Import; keine Tags oder Filter | Teilweise abgedeckt |
 | „Manage services“: Links in die Admin-Center des gewählten Kunden | Start-Adresse und Favoriten je Anwender, von Hand gepflegt | Ähnlicher Zweck, beim MTB ohne Tenant-ID und ohne fertige Linkliste |
 | Notizen und Ansprechpartner je Kunde | fehlt | Kleine Lücke |
 | Zugriff über GDAP/DAP mit Partnerkonto und Rollen je Kunde | eigene Anmeldung je Anwender, mit beliebigem Konto | Anderer Ansatz |
