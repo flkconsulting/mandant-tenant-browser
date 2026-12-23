@@ -5,7 +5,8 @@ import { alsPopup, popupTitel } from './popup';
 import { sitzungFuer } from './sitzung';
 import { unsichtbarModus } from './unsichtbar';
 import { zoomStufe } from './zoom';
-import type { SuchRichtung, ZoomRichtung } from '../shared/api';
+import { naechsteLage, type LageEreignis } from './tablage';
+import type { SuchRichtung, TabLage, ZoomRichtung } from '../shared/api';
 
 export type TabEreignis =
   | { art: 'titel' | 'url' | 'hinweis'; tabId: string; wert: string }
@@ -13,6 +14,7 @@ export type TabEreignis =
   | { art: 'zoom'; tabId: string; richtung: ZoomRichtung }
   | { art: 'treffer'; tabId: string; treffer: number; nummer: number }
   | { art: 'seiteGewechselt'; tabId: string }
+  | { art: 'lage'; tabId: string }
   | { art: 'seitenMenue'; tabId: string; wc: WebContents; klick: ContextMenuParams };
 
 type Verlauf = { entries: NavigationEntry[]; index: number };
@@ -50,6 +52,7 @@ export class TabManager {
   private readonly popupTab = new Map<BrowserWindow, string>();
   private bereich: Rectangle = { x: 0, y: 0, width: 800, height: 600 };
   private aktiv: string | null = null;
+  private readonly lagen = new Map<string, TabLage>();
   /** Zuletzt fokussiertes Pop-up; ein Fokus im Inhalt eines Tabs oder ein Tabwechsel setzt es zurück (D-13). */
   private letztesPopup: BrowserWindow | null = null;
   /** Letzte Suchanfrage; Ergebnisse älterer Anfragen verfallen. */
@@ -74,6 +77,7 @@ export class TabManager {
       eintrag.view = null;
     }
     this.tabs.clear();
+    this.lagen.clear();
     this.aktiv = null;
     for (const f of this.popupFenster.splice(0)) if (!f.isDestroyed()) f.destroy();
   }
@@ -158,8 +162,38 @@ export class TabManager {
     this.contents(tabId)?.navigationHistory.goForward();
   }
 
-  neuLaden(tabId: string): void {
-    this.contents(tabId)?.reload();
+  neuLaden(tabId: string, ohneCache = false): void {
+    const wc = this.contents(tabId);
+    if (!wc) return;
+    // Eine hängende Seite nimmt kein Neuladen an: erst ihren Prozess beenden (Electron, forcefullyCrashRenderer).
+    // Neu laden erst, wenn der Prozess weg ist: Davor ginge der Auftrag mit ihm verloren.
+    const laden = (): void => {
+      if (wc.isDestroyed()) return;
+      if (ohneCache) wc.reloadIgnoringCache();
+      else wc.reload();
+    };
+    if (this.lagen.get(tabId)?.art !== 'haengt') return laden();
+    wc.once('render-process-gone', () => setImmediate(laden));
+    wc.forcefullyCrashRenderer();
+  }
+
+  ladenAbbrechen(tabId: string): void {
+    this.contents(tabId)?.stop();
+  }
+
+  alleLagen(): Record<string, TabLage> {
+    return Object.fromEntries(this.lagen);
+  }
+
+  private lageAendern(tabId: string, wc: WebContents, e: LageEreignis): void {
+    // Späte Ereignisse einer schon ersetzten Ansicht zählen nicht.
+    if (this.tabs.get(tabId)?.view?.webContents !== wc) return;
+    const alt = this.lagen.get(tabId) ?? null;
+    const neu = naechsteLage(alt, e);
+    if (neu === alt || (neu?.art === 'laedt' && alt?.art === 'laedt')) return;
+    if (neu) this.lagen.set(tabId, neu);
+    else this.lagen.delete(tabId);
+    this.ereignis({ art: 'lage', tabId });
   }
 
   zoomSetzen(tabId: string, faktor: number): void {
@@ -196,6 +230,7 @@ export class TabManager {
     if (!eintrag?.view) return;
     const wc = eintrag.view.webContents;
     if (!wc.isDestroyed()) eintrag.verlauf = verlaufMerken(wc.navigationHistory.getAllEntries(), wc.navigationHistory.getActiveIndex());
+    this.lagen.delete(tabId);
     this.abbauen(eintrag.view);
     eintrag.view = null;
     this.popupsSchliessen(tabId);
@@ -296,6 +331,17 @@ export class TabManager {
     wc.on('focus', () => {
       this.letztesPopup = null;
     });
+    const lage = (e: LageEreignis): void => this.lageAendern(tabId, wc, e);
+    wc.on('did-start-loading', () => lage({ art: 'start' }));
+    wc.on('did-stop-loading', () => lage({ art: 'stopp' }));
+    wc.on('did-fail-load', (_e, code, _text, _url, hauptFrame) => {
+      if (hauptFrame) lage({ art: 'fehler', code });
+    });
+    wc.on('render-process-gone', (_e, d) => {
+      if (d.reason !== 'clean-exit') lage({ art: 'absturz' });
+    });
+    wc.on('unresponsive', () => lage({ art: 'haengt' }));
+    wc.on('responsive', () => lage({ art: 'antwortet' }));
     // Strg+Mausrad; die Tasten behandelt main.ts.
     wc.on('zoom-changed', (_e, richtung) => this.ereignis({ art: 'zoom', tabId, richtung: richtung === 'in' ? 'groesser' : 'kleiner' }));
     this.fensterBehandlung(tabId, wc);

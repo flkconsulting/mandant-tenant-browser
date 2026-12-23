@@ -115,6 +115,8 @@ Rechtsklick in der Seite (T-5): auf einem Link „Link in neuem Tab öffnen“ (
 
 Auf der Seite suchen (T-7): Cmd bzw. Strg+F öffnet eine Suchzeile unter der Adresszeile mit Trefferzahl. Enter geht zum nächsten, Umschalt+Enter zum vorherigen Treffer, Esc schließt. Die Suche endet auch beim Wechsel von Tab oder Seite. Eigene Suchfunktionen einer Web-Anwendung auf derselben Taste haben Vorrang.
 
+Laden und Fehler (T-9): Während eine Seite lädt, pulsiert das Kürzel im Tab, und aus „Neu laden“ wird „Laden abbrechen“. Kann eine Seite nicht geladen werden, stürzt sie ab oder reagiert sie nicht mehr, steht der Grund unter der Adresszeile mit „Neu laden“. Bei einer hängenden Seite beendet „Neu laden“ zuerst deren Prozess; nicht gespeicherte Eingaben gehen dabei verloren.
+
 ## 6. Favoriten
 
 Favoriten gehören zum Anwender (D-6), nicht zum Kunden. Sie erscheinen als Leiste unter der Adresszeile, sobald der aktive Anwender mindestens einen Favoriten oder einen Ordner hat. Im Wegwerf-Tab gibt es keine Favoriten-Leiste.

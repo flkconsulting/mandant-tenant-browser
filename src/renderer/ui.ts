@@ -684,7 +684,7 @@ function render(s: OberflaechenStand): void {
     ];
     for (const t of eintraege) {
       const x = knopf('x', '×', 'Tab schließen', () => senden({ art: 'tabSchliessen', tabId: t.id }));
-      const e = el('div', `tab${t.id === s.aktiverTabId ? ' on' : ''}${t.w ? ' w' : ''}${aktiv.ruhend ? ' off' : ''}`, undefined, [
+      const e = el('div', `tab${t.id === s.aktiverTabId ? ' on' : ''}${t.w ? ' w' : ''}${aktiv.ruhend ? ' off' : ''}${s.tabLage[t.id]?.art === 'laedt' ? ' laedt' : ''}`, undefined, [
         el('span', 'ab', t.kuerzel),
         el('span', 'tt', t.titel),
         aktiv.ruhend ? null : x,
@@ -722,10 +722,13 @@ function render(s: OberflaechenStand): void {
 
     // Werkzeugleiste
     const tid = aktuell?.id ?? '';
+    const lage = s.tabLage[tid];
     const nav = el('span', 'nav', undefined, [
       knopf('', '‹', 'Zurück', () => tid && senden({ art: 'zurueck', tabId: tid })),
       knopf('', '›', 'Vor', () => tid && senden({ art: 'vor', tabId: tid })),
-      knopf('', '↻', 'Neu laden', () => tid && senden({ art: 'neuLaden', tabId: tid })),
+      lage?.art === 'laedt'
+        ? knopf('', '×', 'Laden abbrechen', () => senden({ art: 'ladenAbbrechen', tabId: tid }))
+        : knopf('', '↻', 'Neu laden', () => tid && senden({ art: 'neuLaden', tabId: tid })),
     ]);
     const omni = el('div', `omni${aktiv.ruhend || !aktuell ? ' off' : ''}`, undefined, [el('span', 'chip k', aktiv.name)]);
     if (!aktiv.ruhend && aktuell) {
@@ -795,6 +798,15 @@ function render(s: OberflaechenStand): void {
       })]);
       h.setAttribute('role', 'status');
       main.appendChild(h);
+    }
+
+    if (lage && lage.art !== 'laedt' && !aktiv.ruhend) {
+      const z = el('div', 'hinweis lage', undefined, [
+        el('span', '', lage.text),
+        knopf('text', 'Neu laden', lage.art === 'haengt' ? 'Seite beenden und neu laden' : 'Seite neu laden', () => senden({ art: 'neuLaden', tabId: tid })),
+      ]);
+      z.setAttribute('role', 'alert');
+      main.appendChild(z);
     }
 
     if (aktiv.ruhend) {

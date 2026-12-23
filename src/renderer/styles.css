@@ -127,6 +127,10 @@ dialog .row label:last-child{width:90px}
 .A .hinweis span{flex:1}
 .A .hinweis button{width:22px;height:22px;border-radius:11px}
 .A .hinweis button:hover{background:#f0e0a8}
+.A .hinweis button.text{width:auto;padding:0 10px;border:1px solid #d9bd6a;font-weight:600}
+.A .tab.laedt .ab{animation:laedt 1s ease-in-out infinite alternate}
+@keyframes laedt{from{opacity:1}to{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.A .tab.laedt .ab{animation:none;opacity:.6}}
 .A .page{background:#e2e4e8}
 .menu .ab2{display:inline-grid;place-items:center;width:26px;height:18px;border-radius:4px;background:#e4e7ec;font-size:10px;font-weight:700}
 dialog .btns button.gef{background:#b3261e;border-color:#b3261e;color:#fff;font-weight:600}

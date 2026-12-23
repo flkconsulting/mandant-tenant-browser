@@ -30,6 +30,8 @@ export async function starteTestserver(): Promise<{ basis: string; stop: () => P
       res.end('<html><head><title>Lang</title></head><body style="height:5000px"><input id="text"><input id="pw" type="password"></body></html>');
       return;
     }
+    // Antwortet nie; der Aufrufer bricht ab oder beendet den Server.
+    if (url.pathname === '/wartet') return;
     if (url.pathname === '/titel') {
       const t = (url.searchParams.get('t') ?? '').replace(/[<>&]/g, '');
       res.end(`<html><head><title>${t}</title></head><body>${t}</body></html>`);
