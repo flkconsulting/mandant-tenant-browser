@@ -111,6 +111,8 @@ Der MTB wird nicht als Standardbrowser registriert; Links aus anderen Programmen
 
 Zoom (T-4): Cmd bzw. Strg mit „+“, „−“ und „0“, unter Windows auch Strg+Mausrad, von 50 bis 300 %. Der Zoom gilt nur für diesen Tab, auch wenn ein anderer Tab dieselbe Seite zeigt. Weicht er von 100 % ab, steht die Prozentzahl in der Adresszeile; ein Klick darauf setzt zurück. Die Stufe bleibt nach Tab-Schlaf, Ruhen und Neustart erhalten. Pop-ups zoomen für sich und beginnen immer mit 100 %.
 
+Rechtsklick in der Seite (T-5): auf einem Link „Link in neuem Tab öffnen“ (gleicher Anwender) und „Link-Adresse kopieren“, auf einem Bild „Bild kopieren“ und „Bild sichern“ (Download-Ordner des Kunden), in einem Feld „Ausschneiden“, „Kopieren“, „Einfügen“, „Alles auswählen“, sonst „Zurück“, „Vor“, „Neu laden“. Gilt auch in Pop-ups.
+
 ## 6. Favoriten
 
 Favoriten gehören zum Anwender (D-6), nicht zum Kunden. Sie erscheinen als Leiste unter der Adresszeile, sobald der aktive Anwender mindestens einen Favoriten oder einen Ordner hat. Im Wegwerf-Tab gibt es keine Favoriten-Leiste.

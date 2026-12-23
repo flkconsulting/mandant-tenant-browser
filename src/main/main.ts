@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, Menu, shell, type DownloadItem, type MenuItemConstructorOptions, type WebContents, type WebFrameMain } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, Menu, shell, type DownloadItem, type MenuItemConstructorOptions, type WebContents, type WebFrameMain } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -11,6 +11,7 @@ import { einsetzenEntscheiden, feldAbfragen, hostVon, feldBestaetigen, MELDUNG_E
 import type { FeldArt } from '../shared/feldart';
 import { menueVorlage } from './favoritenmenue';
 import { tabMenueVorlage } from './tabmenue';
+import { seitenMenueVorlage } from './seitenmenue';
 import {
   anwenderAendern,
   startAdressenAendern,
@@ -465,6 +466,10 @@ function ereignisBehandeln(e: TabEreignis): void {
     hinweisZeigen(e.wert);
     return;
   }
+  if (e.art === 'seitenMenue') {
+    seitenMenueZeigen(e);
+    return;
+  }
   if (e.art === 'zoom') {
     zoomen(e.tabId, e.richtung);
     return;
@@ -542,6 +547,35 @@ function menueZeigen(b: Befehl & { x: number; y: number }, vorlage: MenuItemCons
   }
   if (!ui || ui.isDestroyed()) return;
   Menu.buildFromTemplate(vorlage).popup({ window: ui, x: Math.round(b.x), y: Math.round(b.y) });
+}
+
+/** Rechtsklick in einer Seite oder einem Pop-up; Links öffnen in der Partition des Tabs. */
+function seitenMenueZeigen({ tabId, wc, klick }: Extract<TabEreignis, { art: 'seitenMenue' }>): void {
+  const vorlage = seitenMenueVorlage(
+    klick,
+    { zurueck: wc.navigationHistory.canGoBack(), vor: wc.navigationHistory.canGoForward() },
+    {
+      linkOeffnen: (url) => ereignisBehandeln({ art: 'neuerTab', ursprungTabId: tabId, url }),
+      textKopieren: (text) => clipboard.writeText(text),
+      bildKopieren: () => wc.copyImageAt(klick.x, klick.y),
+      bildSichern: (url) => wc.downloadURL(url),
+      ausschneiden: () => wc.cut(),
+      kopieren: () => wc.copy(),
+      einfuegen: () => wc.paste(),
+      allesAuswaehlen: () => wc.selectAll(),
+      zurueck: () => wc.navigationHistory.goBack(),
+      vor: () => wc.navigationHistory.goForward(),
+      neuLaden: () => wc.reload(),
+    },
+  );
+  if (testHaken()) {
+    letzteMenueVorlage = vorlage;
+    return;
+  }
+  const fenster = BrowserWindow.fromWebContents(wc) ?? ui;
+  if (!fenster || fenster.isDestroyed()) return;
+  // Ohne `frame`: Damit böte macOS seine KI-Schreibwerkzeuge für Kundendaten an.
+  Menu.buildFromTemplate(vorlage).popup({ window: fenster, sourceType: klick.menuSourceType });
 }
 
 function aufforderungSenden(a: Aufforderung): void {
@@ -1111,6 +1145,12 @@ function testhakenInstallieren(tm: TabManager): void {
       const wc = tm.contents(tabId);
       if (process.platform === 'darwin') wc?.emit('zoom-changed', {}, 'in');
       else wc?.sendInputEvent({ type: 'mouseWheel', x: 50, y: 50, deltaX: 0, deltaY: 120, wheelTicksY: 1, modifiers: ['control'] });
+    },
+    rechtsklick(tabId: string, x: number, y: number): void {
+      letzteMenueVorlage = [];
+      const wc = tm.contents(tabId);
+      wc?.sendInputEvent({ type: 'mouseDown', button: 'right', x, y, clickCount: 1 });
+      wc?.sendInputEvent({ type: 'mouseUp', button: 'right', x, y, clickCount: 1 });
     },
     devtoolsSchliessen(): void {
       for (const t of zustand.tabs) {

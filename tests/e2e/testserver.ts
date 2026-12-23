@@ -22,6 +22,10 @@ export async function starteTestserver(): Promise<{ basis: string; stop: () => P
       res.end(`<html><head><title>Zeigeseite</title></head><body>cookie:${req.headers.cookie ?? ''}</body></html>`);
       return;
     }
+    if (url.pathname === '/link') {
+      res.end('<html><head><title>Linkseite</title></head><body style="margin:0"><a href="/zeige" style="display:block;height:50px">Link</a><input id="feld" value="abc" style="display:block;height:40px;width:200px"></body></html>');
+      return;
+    }
     if (url.pathname === '/titel') {
       const t = (url.searchParams.get('t') ?? '').replace(/[<>&]/g, '');
       res.end(`<html><head><title>${t}</title></head><body>${t}</body></html>`);

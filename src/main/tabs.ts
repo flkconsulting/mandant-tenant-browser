@@ -1,4 +1,4 @@
-import { BrowserWindow, WebContentsView, type BaseWindow, type Rectangle, type View, type WebContents } from 'electron';
+import { BrowserWindow, WebContentsView, type BaseWindow, type ContextMenuParams, type Rectangle, type View, type WebContents } from 'electron';
 import path from 'node:path';
 import { einsetzTabWaehlen } from './einsetzen';
 import { alsPopup, popupTitel } from './popup';
@@ -10,7 +10,8 @@ import type { ZoomRichtung } from '../shared/api';
 export type TabEreignis =
   | { art: 'titel' | 'url' | 'hinweis'; tabId: string; wert: string }
   | { art: 'neuerTab'; ursprungTabId: string; url: string }
-  | { art: 'zoom'; tabId: string; richtung: ZoomRichtung };
+  | { art: 'zoom'; tabId: string; richtung: ZoomRichtung }
+  | { art: 'seitenMenue'; tabId: string; wc: WebContents; klick: ContextMenuParams };
 
 type Eintrag = { partition: string; url: string; view: WebContentsView | null };
 
@@ -256,7 +257,9 @@ export class TabManager {
     this.ereignis({ art: 'url', tabId, wert: url });
   }
 
+  /** Gilt für Tabs und deren Pop-ups. */
   private fensterBehandlung(tabId: string, wc: WebContents): void {
+    wc.on('context-menu', (_e, klick) => this.ereignis({ art: 'seitenMenue', tabId, wc, klick }));
     wc.setWindowOpenHandler((details) => {
       let schemaOk = false;
       try {
