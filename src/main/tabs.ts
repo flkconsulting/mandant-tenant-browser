@@ -292,6 +292,10 @@ export class TabManager {
     return this.popupFenster.filter((f) => !f.isDestroyed()).map((f) => f.webContents);
   }
 
+  popupTabId(f: BrowserWindow): string | null {
+    return this.popupTab.get(f) ?? null;
+  }
+
   private popupsSchliessen(tabId: string): void {
     for (const [f, t] of [...this.popupTab]) {
       if (t !== tabId) continue;

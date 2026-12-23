@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { appMenueVorlage, nachbarTab } from '../../src/main/appmenue';
 
 const aktionen = () => ({
-  neuerTab: vi.fn(), tabSchliessen: vi.fn(), tabWechseln: vi.fn(), neuLaden: vi.fn(), zoom: vi.fn(), kundenSuche: vi.fn(), seitensuche: vi.fn(), weitersuchen: vi.fn(), seitenleiste: vi.fn(), devtools: vi.fn(),
+  neuerTab: vi.fn(), tabSchliessen: vi.fn(), tabWechseln: vi.fn(), neuLaden: vi.fn(), zoom: vi.fn(), kundenSuche: vi.fn(), seitensuche: vi.fn(), weitersuchen: vi.fn(), seitenleiste: vi.fn(), devtools: vi.fn(), alsPdf: vi.fn(), speicher: vi.fn(),
 });
 const punkte = (mac: boolean) => appMenueVorlage(mac, 'MTB', aktionen()).flatMap((m) => m.submenu as { role?: string; accelerator?: string; label?: string }[]);
 

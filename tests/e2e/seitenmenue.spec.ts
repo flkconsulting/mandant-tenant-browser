@@ -24,7 +24,7 @@ test('Rechtsklick in der Seite: Link öffnet in derselben Partition, Feld bietet
     await call(app, 'rechtsklick', t, 60, 70);
     await punkte().toEqual(['Ausschneiden', 'Kopieren', 'Einfügen', 'Alles auswählen']);
     await call(app, 'rechtsklick', t, 300, 300);
-    await punkte().toEqual(['Zurück', 'Vor', 'Neu laden']);
+    await punkte().toEqual(['Zurück', 'Vor', 'Neu laden', 'Als PDF sichern']);
     await call(app, 'rechtsklick', t, 10, 10);
     // Am Mac markiert der Rechtsklick das Wort mit; dann folgt noch „Kopieren“.
     await expect.poll(async () => (await call<string[]>(app, 'menuePunkte')).slice(0, 2)).toEqual(['Link in neuem Tab öffnen', 'Link-Adresse kopieren']);

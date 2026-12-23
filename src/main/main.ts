@@ -47,11 +47,12 @@ import { ordnerNameBereinigen } from './downloads';
 import { ausstehendeEntfernen, sofortLeeren } from './loeschen';
 import { partitionFuer, wegwerfPartition } from './partition';
 import { zuSchlafen } from './schlaf';
+import { speicherText, type TabSpeicher } from './speicherbericht';
 import { googleFreiNachStart } from './googlefrei';
 import { nacheinander } from './nacheinander';
 import { blasenAnsichtErzeugen, Downloadblase } from './downloadblase';
 import { Downloadliste } from './downloadliste';
-import { downloadAufloeserSetzen, downloadBeobachterSetzen, externFragerSetzen, sitzungenSpuelen, sitzungFuer, sitzungLeeren } from './sitzung';
+import { downloadAufloeserSetzen, downloadBeobachterSetzen, eigenesZiel, externFragerSetzen, sitzungenSpuelen, sitzungFuer, sitzungLeeren } from './sitzung';
 import {
   partitionenEntfernen as cookiesEntfernen,
   schonungNachStart,
@@ -198,6 +199,40 @@ function downloadErfasst(item: DownloadItem, kundeId: Id | null, ziel: string | 
     else downloadMelden(kundeId);
   });
   downloadMelden(kundeId);
+}
+
+const pdfLaeuft = new WeakSet<WebContents>();
+
+/** Seite als PDF in den Download-Ordner ihres Kunden; erscheint wie ein Download in der Blase. */
+async function alsPdfSichern(wc: WebContents, tabId: string): Promise<void> {
+  const kunde = kundeVonTab(tabId);
+  if (!kunde || pdfLaeuft.has(wc)) return;
+  pdfLaeuft.add(wc);
+  try {
+    hinweisZeigen('PDF wird erstellt …');
+    const titel = wc.getTitle().replace(/[\\/]/g, '-').trim() || 'Seite';
+    const inhalt = await wc.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true });
+    // Der Kunde kann inzwischen gelöscht oder geändert sein (Download-Ordner): aktuellen Stand nehmen.
+    const jetzt = zustand.kunden.find((k) => k.id === kunde.id);
+    if (!jetzt) return;
+    const { ziel, freigeben } = eigenesZiel(jetzt, `${titel}.pdf`);
+    try {
+      await fs.promises.mkdir(path.dirname(ziel), { recursive: true });
+      // 'wx': nie eine vorhandene Datei überschreiben.
+      await fs.promises.writeFile(ziel, inhalt, { flag: 'wx' });
+    } finally {
+      freigeben();
+    }
+    const id = randomUUID();
+    downloads.hinzufuegen(id, jetzt.id, ziel);
+    downloads.fortschritt(id, inhalt.length, inhalt.length);
+    downloads.beenden(id, 'fertig');
+    downloadMelden(jetzt.id);
+  } catch {
+    hinweisZeigen('Die Seite konnte nicht als PDF gesichert werden.');
+  } finally {
+    pdfLaeuft.delete(wc);
+  }
 }
 
 function blasenBefehlAusfuehren(b: BlasenBefehl): void {
@@ -670,6 +705,21 @@ function appMenueSetzen(): void {
       const wc = ziel?.art === 'popup' ? ziel.fenster.webContents : ziel?.tabId ? tabManager?.contents(ziel.tabId) : null;
       if (wc) devtoolsUmschalten(wc);
     },
+    alsPdf() {
+      const ziel = menueZiel();
+      const tabId = ziel?.art === 'popup' ? tabManager?.popupTabId(ziel.fenster) : ziel?.tabId;
+      const wc = ziel?.art === 'popup' ? ziel.fenster.webContents : tabId ? tabManager?.contents(tabId) : null;
+      if (wc && tabId) void alsPdfSichern(wc, tabId);
+    },
+    speicher() {
+      if (!ui || ui.isDestroyed()) return;
+      void dialog.showMessageBox(ui, {
+        type: 'info',
+        message: 'Speicherverbrauch der Tabs',
+        detail: `${speicherBericht()}\n\nUngefähre Werte. Ruhende Kunden und schlafende Tabs belegen keinen Speicher.`,
+        buttons: ['Schließen'],
+      });
+    },
   });
   Menu.setApplicationMenu(Menu.buildFromTemplate(vorlage));
 }
@@ -696,6 +746,7 @@ function seitenMenueZeigen({ tabId, wc, klick }: Extract<TabEreignis, { art: 'se
       zurueck: () => wc.navigationHistory.goBack(),
       vor: () => wc.navigationHistory.goForward(),
       neuLaden: () => wc.reload(),
+      alsPdf: () => void alsPdfSichern(wc, tabId),
     },
   );
   if (testHaken()) {
@@ -1112,13 +1163,30 @@ function kundeFuerPartition(partition: string) {
   return null;
 }
 
+function kundeVonTab(tabId: string) {
+  const w = wegwerfTabs.get(tabId);
+  const tab = zustand.tabs.find((t) => t.id === tabId);
+  return zustand.kunden.find((k) => (w ? k.id === w.kundeId : k.anwender.some((a) => a.id === tab?.anwenderId)));
+}
+
+/** Speicherverbrauch aller geladenen Tabs; gemessen wird nur bei diesem Aufruf. */
+function speicherBericht(): string {
+  const tabs: TabSpeicher[] = [
+    ...zustand.tabs.map((t) => ({ id: t.id, titel: t.titel, kuerzel: anwenderSuchen(t.anwenderId)?.kuerzel ?? '?' })),
+    ...[...wegwerfTabs].map(([id, w]) => ({ id, titel: w.titel, kuerzel: 'W' })),
+  ].flatMap((t) => {
+    const wc = tabManager?.contents(t.id);
+    const kunde = kundeVonTab(t.id);
+    return wc && !wc.isDestroyed() && kunde ? [{ kunde: kunde.name, kuerzel: t.kuerzel, titel: t.titel, pid: wc.getOSProcessId() }] : [];
+  });
+  return speicherText(tabs, new Map(app.getAppMetrics().map((m) => [m.pid, m.memory.workingSetSize])));
+}
+
 /** Titelpräfix „<Kunde> · <Anwender-Kürzel>“ und Kundenfarbe für Pop-ups eines Tabs. */
 function popupStil(tabId: string): { praefix: string; farbe: string } | null {
   const w = wegwerfTabs.get(tabId);
   const tab = zustand.tabs.find((t) => t.id === tabId);
-  const kunde = w
-    ? zustand.kunden.find((k) => k.id === w.kundeId)
-    : zustand.kunden.find((k) => k.anwender.some((a) => a.id === tab?.anwenderId));
+  const kunde = kundeVonTab(tabId);
   if (!kunde) return null;
   const kuerzel = w ? 'Wegwerf' : (kunde.anwender.find((a) => a.id === tab?.anwenderId)?.kuerzel ?? '');
   return { praefix: `${kunde.name} · ${kuerzel}`, farbe: kunde.farbe };
@@ -1301,6 +1369,7 @@ function testhakenInstallieren(tm: TabManager): void {
       void wc?.executeJavaScript('for(;;){}').catch(() => undefined);
       setTimeout(() => wc?.emit('unresponsive'), 200);
     },
+    speicherBericht: (): string => speicherBericht(),
     standSenden: (): void => senden(),
     rechtsklick(tabId: string, x: number, y: number): void {
       letzteMenueVorlage = [];

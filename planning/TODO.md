@@ -38,6 +38,7 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] Lokal (Frank): T-3 Prüfschritt – Mac erledigt 11.12. (Frank: „perfekt Danke“, Blase mit Zeile, Öffnen, Im Ordner zeigen); Windows erledigt 11.12. (Frank: „ok, Windows passt“)
 - [x] D-Eintrag zu Q-20/Q-21: D-22 (Frank 11.12.)
 - [x] Neue Seitenleiste mit Schnellsuche (Cmd/Strg+K) und Übersicht: umgesetzt 23.12. auf Zweig feature/seitenleiste-suche, Entwurf `planning/entwuerfe/seitenleiste.html`. Frank 23.12. (Auswahl): „C: Feld mit Ausklapper“, Enter auf Anwender mit offenem Tab „Dorthin wechseln“, Treffer bei ruhendem Kunden „Aufwecken“. Hebt die Ablehnung der Suche aus Q-33 (2) auf.
-- [ ] Lokal (Frank): neue Seitenleiste mit der eigenen Kundenliste ansehen (`npm start`), Cmd+K aus einer Kundenseite, unter Windows Strg+K
-- [ ] T-4 bis T-11 nacheinander umsetzen (Frank 23.12.: „die Tickets eintragen und nacheinander abarbeiten, so bald die Seitenleiste fertig ist“); aufbauend auf Zweig feature/seitenleiste-suche (PR #41)
-- [ ] Lokal (Frank): T-4 unter Windows Strg+Mausrad und Strg+Plus/Minus/0 prüfen
+- [ ] Lokal (Frank): neue Seitenleiste mit der eigenen Kundenliste ansehen (`npm start`), Cmd+K aus einer Kundenseite, unter Windows Strg+K – Mac erledigt 23.12. (Frank: „auf dem Mac funktioniert alles, Windows prüfe ich noch“); Windows offen
+- [x] T-4 bis T-11 nacheinander umsetzen (Frank 23.12.: „die Tickets eintragen und nacheinander abarbeiten, so bald die Seitenleiste fertig ist“); aufbauend auf Zweig feature/seitenleiste-suche (PR #41)
+- [ ] Lokal (Frank), Mac und Windows: echte Tasten Cmd/Strg mit W, T, F, G, Plus/Minus/0, Umschalt+P sowie Ctrl+Tab; Rechtsklick in einer Kundenseite; unter Windows zusätzlich Strg+Mausrad (T-4 bis T-10) – Mac erledigt 23.12. (Frank: „auf dem Mac funktioniert alles, Windows prüfe ich noch“); Windows offen
+- [ ] T-4 bis T-11 zusammenführen, in dieser Reihenfolge: #41, #42, #43, #44, dann der PR zu T-10/T-11

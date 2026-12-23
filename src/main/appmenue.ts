@@ -12,6 +12,8 @@ export interface MenueAktionen {
   weitersuchen(richtung: 'weiter' | 'zurueck'): void;
   seitenleiste(): void;
   devtools(): void;
+  alsPdf(): void;
+  speicher(): void;
 }
 
 /**
@@ -41,6 +43,8 @@ export function appMenueVorlage(mac: boolean, name: string, a: MenueAktionen): M
       submenu: [
         { id: 'neuerTab', label: 'Neuer Tab', accelerator: 'CmdOrCtrl+T', click: () => a.neuerTab() },
         { id: 'tabSchliessen', label: 'Tab schließen', accelerator: 'CmdOrCtrl+W', click: () => a.tabSchliessen() },
+        trenner,
+        { id: 'alsPdf', label: 'Seite als PDF sichern', accelerator: 'CmdOrCtrl+Shift+P', click: () => a.alsPdf() },
         trenner,
         { role: 'close', label: 'Fenster schließen', accelerator: 'CmdOrCtrl+Shift+W' },
         ...(mac ? [] : [{ role: 'quit', label: 'Beenden' } as const]),
@@ -76,6 +80,7 @@ export function appMenueVorlage(mac: boolean, name: string, a: MenueAktionen): M
         { id: 'kundenSuche', label: 'Kunden und Anwender suchen', accelerator: 'CmdOrCtrl+K', registerAccelerator: false, click: () => a.kundenSuche() },
         { id: 'seitenleiste', label: 'Seitenleiste ein-/ausklappen', accelerator: 'CmdOrCtrl+Shift+S', registerAccelerator: false, click: () => a.seitenleiste() },
         { id: 'devtools', label: 'Entwicklerwerkzeuge des Tabs', accelerator: 'F12', registerAccelerator: false, click: () => a.devtools() },
+        { id: 'speicher', label: 'Speicherverbrauch der Tabs …', click: () => a.speicher() },
         { role: 'togglefullscreen', label: 'Vollbild' },
       ],
     },

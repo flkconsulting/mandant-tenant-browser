@@ -111,11 +111,15 @@ Der MTB wird nicht als Standardbrowser registriert; Links aus anderen Programmen
 
 Zoom (T-4): Cmd bzw. Strg mit „+“, „−“ und „0“, unter Windows auch Strg+Mausrad, von 50 bis 300 %. Der Zoom gilt nur für diesen Tab, auch wenn ein anderer Tab dieselbe Seite zeigt. Weicht er von 100 % ab, steht die Prozentzahl in der Adresszeile; ein Klick darauf setzt zurück. Die Stufe bleibt nach Tab-Schlaf, Ruhen und Neustart erhalten. Pop-ups zoomen für sich und beginnen immer mit 100 %.
 
-Rechtsklick in der Seite (T-5): auf einem Link „Link in neuem Tab öffnen“ (gleicher Anwender) und „Link-Adresse kopieren“, auf einem Bild „Bild kopieren“ und „Bild sichern“ (Download-Ordner des Kunden), in einem Feld „Ausschneiden“, „Kopieren“, „Einfügen“, „Alles auswählen“, sonst „Zurück“, „Vor“, „Neu laden“. Gilt auch in Pop-ups.
+Rechtsklick in der Seite (T-5): auf einem Link „Link in neuem Tab öffnen“ (gleicher Anwender) und „Link-Adresse kopieren“, auf einem Bild „Bild kopieren“ und „Bild sichern“ (Download-Ordner des Kunden), in einem Feld „Ausschneiden“, „Kopieren“, „Einfügen“, „Alles auswählen“, sonst „Zurück“, „Vor“, „Neu laden“, „Als PDF sichern“. Gilt auch in Pop-ups.
 
 Auf der Seite suchen (T-7): Cmd bzw. Strg+F öffnet eine Suchzeile unter der Adresszeile mit Trefferzahl. Enter geht zum nächsten, Umschalt+Enter zum vorherigen Treffer, Esc schließt. Die Suche endet auch beim Wechsel von Tab oder Seite. Eigene Suchfunktionen einer Web-Anwendung auf derselben Taste haben Vorrang.
 
 Laden und Fehler (T-9): Während eine Seite lädt, pulsiert das Kürzel im Tab, und aus „Neu laden“ wird „Laden abbrechen“. Kann eine Seite nicht geladen werden, stürzt sie ab oder reagiert sie nicht mehr, steht der Grund unter der Adresszeile mit „Neu laden“. Bei einer hängenden Seite beendet „Neu laden“ zuerst deren Prozess; nicht gespeicherte Eingaben gehen dabei verloren.
+
+Als PDF sichern (T-10): Menü „Datei“ oder Rechtsklick auf eine freie Stelle. Das PDF (A4) landet unter dem Seitentitel im Download-Ordner des Kunden und erscheint in der Download-Anzeige; vorhandene Dateien werden nie überschrieben.
+
+Speicherverbrauch (T-11): Menü „Ansicht“, „Speicherverbrauch der Tabs …“ listet Kunden und Tabs, die größten zuerst. Tabs mit dem Zusatz „gemeinsam“ teilen sich einen Prozess und zählen in der Summe nur einmal. Die Werte sind ungefähr. Speicher frei wird, wenn Du einen Kunden ruhen lässt.
 
 ## 6. Favoriten
 
@@ -232,6 +236,7 @@ D-7: Die DevTools zeigen die Seite des aktiven Tabs in einem eigenen Fenster. Si
 | Nächster / vorheriger Tab des Kunden | Ctrl+Tab / Ctrl+Shift+Tab | Ctrl+Tab / Ctrl+Shift+Tab |
 | Tab neu laden / ohne Zwischenspeicher | Cmd+R / Cmd+Shift+R | Ctrl+R / Ctrl+Shift+R |
 | Auf der Seite suchen / nächster / vorheriger Treffer | Cmd+F / Cmd+G / Cmd+Shift+G | Ctrl+F / Ctrl+G / Ctrl+Shift+G |
+| Seite als PDF sichern | Cmd+Shift+P | Ctrl+Shift+P |
 | Tab vergrößern / verkleinern / 100 % | Cmd+Plus / Cmd+Minus / Cmd+0 | Ctrl+Plus / Ctrl+Minus / Ctrl+0 oder Ctrl+Mausrad |
 | Adresse bestätigen | Eingabetaste in der Adresszeile | Eingabetaste in der Adresszeile |
 

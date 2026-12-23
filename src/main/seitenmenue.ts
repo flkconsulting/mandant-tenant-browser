@@ -16,6 +16,7 @@ interface Helfer {
   zurueck(): void;
   vor(): void;
   neuLaden(): void;
+  alsPdf(): void;
 }
 
 const web = (url: string): boolean => /^https?:\/\//i.test(url);
@@ -49,6 +50,7 @@ export function seitenMenueVorlage(p: SeitenKlick, nav: { zurueck: boolean; vor:
       { label: 'Zurück', enabled: nav.zurueck, click: () => h.zurueck() },
       { label: 'Vor', enabled: nav.vor, click: () => h.vor() },
       { label: 'Neu laden', click: () => h.neuLaden() },
+      { label: 'Als PDF sichern', click: () => h.alsPdf() },
     ]);
   }
   return bereiche.flatMap((b, i) => (i === 0 ? b : [{ type: 'separator' as const }, ...b]));
