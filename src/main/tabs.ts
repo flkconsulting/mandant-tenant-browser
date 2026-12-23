@@ -1,4 +1,4 @@
-import { BrowserWindow, WebContentsView, type BaseWindow, type ContextMenuParams, type Rectangle, type View, type WebContents } from 'electron';
+import { BrowserWindow, WebContentsView, type BaseWindow, type ContextMenuParams, type NavigationEntry, type Rectangle, type View, type WebContents } from 'electron';
 import path from 'node:path';
 import { einsetzTabWaehlen } from './einsetzen';
 import { alsPopup, popupTitel } from './popup';
@@ -15,7 +15,18 @@ export type TabEreignis =
   | { art: 'seiteGewechselt'; tabId: string }
   | { art: 'seitenMenue'; tabId: string; wc: WebContents; klick: ContextMenuParams };
 
-type Eintrag = { partition: string; url: string; view: WebContentsView | null };
+type Verlauf = { entries: NavigationEntry[]; index: number };
+/** `verlauf` nur bei entladenen Tabs und nur im Arbeitsspeicher; kann Eingaben enthalten, deshalb nie speichern oder loggen. */
+type Eintrag = { partition: string; url: string; view: WebContentsView | null; verlauf?: Verlauf };
+
+/**
+ * Verlauf eines Tabs für das Aufwecken. Den Seitenzustand (Scrollposition, Eingaben) behält nur der sichtbare Eintrag:
+ * Bei abgesendeten Formularen steckt darin auch der Inhalt der Sendung, z. B. ein Passwort (gemessen 23.12.2026).
+ */
+export function verlaufMerken(entries: NavigationEntry[], index: number): Verlauf | undefined {
+  if (!entries[index]) return undefined;
+  return { entries: entries.map((e, i) => (i === index ? e : { url: e.url, title: e.title })), index };
+}
 
 const erlaubtesSchema = /^https?:$/;
 
@@ -96,7 +107,12 @@ export class TabManager {
     // Erneutes Hinzufügen legt eine vorhandene Kind-Ansicht nach oben (Electron View.addChildView).
     if (this.oben) this.fenster.contentView.addChildView(this.oben);
     this.verbinden(tabId, view.webContents);
-    void view.webContents.loadURL(url).catch(() => {
+    const verlauf = eintrag.verlauf;
+    delete eintrag.verlauf;
+    // Nur wenn der Verlauf zur verlangten Adresse gehört; sonst zählt die Adresse.
+    const laden =
+      verlauf?.entries[verlauf.index].url === url ? view.webContents.navigationHistory.restore(verlauf) : view.webContents.loadURL(url);
+    void laden.catch(() => {
       // Ladefehler zeigt die Seite selbst an; nichts loggen (URL kann Query enthalten).
     });
     this.anordnen();
@@ -174,10 +190,12 @@ export class TabManager {
     return true;
   }
 
-  /** View zerstören; Partition und letzte Adresse bleiben für späteres Fortsetzen. */
+  /** View zerstören; Partition, letzte Adresse und Verlauf bleiben für späteres Fortsetzen. */
   entladen(tabId: string): void {
     const eintrag = this.tabs.get(tabId);
     if (!eintrag?.view) return;
+    const wc = eintrag.view.webContents;
+    if (!wc.isDestroyed()) eintrag.verlauf = verlaufMerken(wc.navigationHistory.getAllEntries(), wc.navigationHistory.getActiveIndex());
     this.abbauen(eintrag.view);
     eintrag.view = null;
     this.popupsSchliessen(tabId);

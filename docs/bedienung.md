@@ -69,7 +69,7 @@ Fortsetzen: „Fortsetzen“ in der Zeile oder im Hauptbereich des ruhenden Kund
 
 ### Tab-Schlaf
 
-Auch bei aktiven Kunden werden Tabs entladen, die länger als 30 Minuten nicht angesehen wurden (außer dem aktiven Tab). Beim Anwählen laden sie wieder. Die Schwelle ist derzeit nicht in der Oberfläche einstellbar.
+Auch bei aktiven Kunden werden Tabs entladen, die länger als 30 Minuten nicht angesehen wurden (außer dem aktiven Tab). Beim Anwählen laden sie wieder, mit Verlauf (Zurück/Vor), Scrollposition und eingegebenem Text (T-8). Passwortfelder bleiben leer, und Anwendungen, die ihre Eingaben selbst verwalten, können Text trotzdem verlieren. Dasselbe gilt beim Fortsetzen eines ruhenden Kunden. Der MTB merkt sich das nur im Arbeitsspeicher: Nach einem Neustart lädt nur die Adresse. Die Schwelle ist derzeit nicht in der Oberfläche einstellbar.
 
 ## 4. Anwender
 

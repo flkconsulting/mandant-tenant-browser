@@ -1140,6 +1140,7 @@ function testhakenInstallieren(tm: TabManager): void {
     /** Wie der Befehl der Oberfläche: Kunde ruhen lassen (schaltet `ruhend` um). */
     kundeRuhen: (kundeId: string): void => befehlAusfuehren({ art: 'ruhenUmschalten', kundeId }),
     ruhenUmschalten: (kundeId: string): void => befehlAusfuehren({ art: 'ruhenUmschalten', kundeId }),
+    zurueck: (tabId: string): void => befehlAusfuehren({ art: 'zurueck', tabId }),
     tabWaehlen: (tabId: string): void => befehlAusfuehren({ art: 'tabWaehlen', tabId }),
     tabs: (): { id: string; anwenderId: string; geschlafen: boolean }[] =>
       zustand.tabs.map((t) => ({ id: t.id, anwenderId: t.anwenderId, geschlafen: t.geschlafen })),
