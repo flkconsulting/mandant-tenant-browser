@@ -74,6 +74,7 @@ Import der Kundenliste:
 | --- | --- | --- | --- |
 | npm-audit-high-11b96d9a | tar im Paketbau (electron-builder), nicht in der App; Behebung erst mit tar 8, das electron-builder noch nicht unterstützt (Q-24) | 2027-03-11 | Projektleitung |
 | npm-audit-moderate-4b7e9065 | elf mittlere Schwachstellen im Paketbau (electron-builder), nicht in der App; Fix nur per Rückschritt auf electron-builder 25 (Q-25) | 2027-03-11 | Projektleitung |
+| npm-audit-high-ebf0e7fb | plist im Paketbau (electron-builder), nicht in der App; der betroffene Leser für Binärdateien ist in der verwendeten Fassung 3.1.0 nicht enthalten (Q-36) | 2027-03-11 | Projektleitung |
 
 ## Customer report
 

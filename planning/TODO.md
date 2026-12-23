@@ -42,6 +42,6 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] T-4 bis T-11 nacheinander umsetzen (Frank 23.12.: „die Tickets eintragen und nacheinander abarbeiten, so bald die Seitenleiste fertig ist“); aufbauend auf Zweig feature/seitenleiste-suche (PR #41)
 - [x] Lokal (Frank), Mac und Windows: echte Tasten Cmd/Strg mit W, T, F, G, Plus/Minus/0, Umschalt+P sowie Ctrl+Tab; Rechtsklick in einer Kundenseite; unter Windows zusätzlich Strg+Mausrad (T-4 bis T-10) – Mac erledigt 23.12. (Frank: „auf dem Mac funktioniert alles, Windows prüfe ich noch“); Windows erledigt 23.12. (Frank: „Windows passt auch“)
 - [x] T-4 bis T-11 zusammengeführt 23.12.: #41 bis #45, main 677d799 (Frank 23.12.: „Windows passt auch, PRs zusammenführen und 1.4.0 vorbereiten“)
-- [ ] Version 1.4.0: Q-36 beantworten (sperrt die Freigabe), dann PR mergen und Tag v1.4.0, beides nur auf Franks Wort
+- [x] Version 1.4.0: Q-36 beantwortet (D-30), PR #46 und Tag v1.4.0 freigegeben (Frank 23.12.: „ja, plist zurückstellen, PR #46 mergen und Tag v1.4.0 setzen“)
 - [ ] Lokal (Frank): Pakete 1.4.0 für Mac und Windows bauen, Herstellertests nach `docs/herstellertests.md` (neu: Test f)
 - [ ] F-13: gelegentlicher Absturz beim Umschalten der DevTools im E2E-Test, Ursache klären (auch in 1.3.0)
