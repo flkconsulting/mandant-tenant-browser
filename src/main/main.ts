@@ -2,7 +2,7 @@ import { app, BrowserWindow, clipboard, dialog, Menu, shell, type DownloadItem, 
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type BlasenBefehl, type OberflaechenStand, type ZoomRichtung } from '../shared/api';
+import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type BlasenBefehl, type OberflaechenStand, type SuchRichtung, type ZoomRichtung } from '../shared/api';
 import type { Anmeldedaten, AppZustand, Id } from '../shared/model';
 import { kundenAnsicht } from './ansicht';
 import { ipcAnfragenRegistrieren, ipcBlaseRegistrieren, ipcRegistrieren } from './ipc';
@@ -78,6 +78,8 @@ let tabManager: TabManager | null = null;
 // Wegwerf-Tabs nur im Hauptprozess; nie im AppZustand, nie auf der Platte.
 const wegwerfTabs = new Map<string, { kundeId: Id; partition: string; titel: string; url: string; zoom?: number }>();
 let aktiverWegwerfId: string | null = null;
+/** Suche auf der Seite eines Tabs; endet mit Tab- oder Seitenwechsel. */
+let seitensuche: { tabId: string; text: string; treffer: number; nummer: number } | null = null;
 const downloads = new Downloadliste();
 const laufendeDownloads = new Map<string, DownloadItem>();
 let downloadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -139,6 +141,7 @@ function stand(): OberflaechenStand {
     seitenleisteEingeklappt: zustand.seitenleisteEingeklappt,
     favoritenleisteAusgeblendet: zustand.favoritenleisteAusgeblendet,
     hinweis: meldung ?? ladeHinweis,
+    seitensuche: seitensuche ? { text: seitensuche.text, treffer: seitensuche.treffer, nummer: seitensuche.nummer } : null,
     downloads: downloads.ansicht(),
     downloadBlaseOffen: blase?.istOffen() ?? false,
     version: app.getVersion(),
@@ -246,12 +249,25 @@ function hinweisZeigen(text: string): void {
   senden();
 }
 
+function seitensucheBeenden(): void {
+  if (seitensuche) tabManager?.sucheBeenden(seitensuche.tabId);
+  seitensuche = null;
+}
+
+function seitensuchen(text: string, richtung: SuchRichtung): void {
+  if (!seitensuche) return;
+  seitensuche = text === '' ? { ...seitensuche, text, treffer: 0, nummer: 0 } : { ...seitensuche, text };
+  tabManager?.suchen(seitensuche.tabId, text, richtung);
+  if (text === '') senden();
+}
+
 /** Aktiven Tab laden (falls nötig) und zeigen; bei ruhendem Kunden nichts zeigen. */
 function sichtbarMachen(): void {
   const tm = tabManager;
   if (!tm) return;
   const kunde = zustand.kunden.find((k) => k.id === zustand.aktiverKundeId);
   const id = aktiverWegwerfId ?? zustand.aktiverTabId;
+  if (seitensuche && (seitensuche.tabId !== id || !kunde || kunde.ruhend)) seitensucheBeenden();
   if (!kunde || kunde.ruhend || !id) {
     tm.zeigen(null);
     return;
@@ -471,6 +487,18 @@ function ereignisBehandeln(e: TabEreignis): void {
     seitenMenueZeigen(e);
     return;
   }
+  if (e.art === 'treffer') {
+    if (seitensuche?.tabId !== e.tabId) return;
+    seitensuche = { ...seitensuche, treffer: e.treffer, nummer: e.nummer };
+    senden();
+    return;
+  }
+  if (e.art === 'seiteGewechselt') {
+    if (seitensuche?.tabId !== e.tabId) return;
+    seitensucheBeenden();
+    senden();
+    return;
+  }
   if (e.art === 'zoom') {
     zoomen(e.tabId, e.richtung);
     return;
@@ -617,6 +645,17 @@ function appMenueSetzen(): void {
     },
     kundenSuche() {
       if (menueZiel()?.art === 'haupt' && ui) sucheOeffnen(ui.webContents);
+    },
+    seitensuche() {
+      const ziel = menueZiel();
+      if (ziel?.art !== 'haupt' || !ziel.tabId || !ui) return;
+      seitensuche ??= { tabId: ziel.tabId, text: '', treffer: 0, nummer: 0 };
+      senden();
+      ui.webContents.focus();
+      aufforderungSenden({ art: 'seitensucheFokus' });
+    },
+    weitersuchen(richtung) {
+      if (menueZiel()?.art === 'haupt' && seitensuche?.text) seitensuchen(seitensuche.text, richtung);
     },
     seitenleiste: () => befehlAusfuehren({ art: 'seitenleisteUmschalten' }),
     devtools() {
@@ -859,6 +898,14 @@ function befehlAusfuehren(b: Befehl): void {
       return;
     case 'neuLaden':
       tm.neuLaden(b.tabId);
+      return;
+    case 'seitensuche':
+      seitensuchen(b.text, b.richtung);
+      return;
+    case 'seitensucheBeenden':
+      seitensucheBeenden();
+      senden();
+      aktivenTabFokussieren();
       return;
     case 'zoom':
       zoomen(b.tabId, b.richtung);

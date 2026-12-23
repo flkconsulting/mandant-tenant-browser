@@ -1,4 +1,5 @@
-import type { Aufforderung, Befehl, DownloadAnsicht, KbApi, MenueZiel, OberflaechenStand, AnwenderAnsicht, KundeAnsicht } from '../shared/api';
+import { MAX_SUCHTEXT } from '../shared/api';
+import type { Aufforderung, Befehl, DownloadAnsicht, KbApi, MenueZiel, OberflaechenStand, SuchRichtung, AnwenderAnsicht, KundeAnsicht } from '../shared/api';
 import { favoritAdresse } from '../shared/adresse';
 import { statusText } from '../shared/download';
 import type { Anmeldedaten, Tab } from '../shared/model';
@@ -95,6 +96,32 @@ function downloadSymbol(alle: DownloadAnsicht[], kundeId: string, offen: boolean
   return k;
 }
 
+/** Suche auf der Seite: eigene Zeile unter der Werkzeugleiste, weil die native Seitenansicht alles darüber verdeckt. */
+function findeLeiste(suche: NonNullable<OberflaechenStand['seitensuche']>): HTMLElement {
+  const feld = el('input', 'finde');
+  feld.type = 'text';
+  feld.value = suche.text;
+  feld.maxLength = MAX_SUCHTEXT;
+  feld.placeholder = 'Auf der Seite suchen';
+  feld.setAttribute('aria-label', 'Auf der Seite suchen');
+  feld.spellcheck = false;
+  const los = (richtung: SuchRichtung): void => senden({ art: 'seitensuche', text: feld.value, richtung });
+  feld.oninput = () => los('neu');
+  feld.onkeydown = (ev) => {
+    if (ev.key === 'Enter' && !ev.isComposing) los(ev.shiftKey ? 'zurueck' : 'weiter');
+    else if (ev.key === 'Escape') senden({ art: 'seitensucheBeenden' });
+  };
+  const zahl = el('span', 'anzahl', suche.text === '' ? '' : suche.treffer === 0 ? 'Keine Treffer' : `${suche.nummer} von ${suche.treffer}`);
+  zahl.setAttribute('role', 'status');
+  return el('div', 'findeleiste', undefined, [
+    feld,
+    zahl,
+    knopf('', '‹', 'Vorheriger Treffer', () => los('zurueck')),
+    knopf('', '›', 'Nächster Treffer', () => los('weiter')),
+    knopf('', '×', 'Suche schließen', () => senden({ art: 'seitensucheBeenden' })),
+  ]);
+}
+
 /** Die native Seitenansicht liegt über der Oberfläche: bei offenem Dialog oder Menü Fläche leer melden. */
 function ueberlagerung(offen: boolean): void {
   ueberlagert = Math.max(0, ueberlagert + (offen ? 1 : -1));
@@ -128,6 +155,12 @@ function favoritFenster(tab: Tab, anw: AnwenderAnsicht, farbe: string): void {
 /** Main bittet um einen Namen (Umbenennen, neuer Ordner). */
 function aufforderungBehandeln(a: Aufforderung): void {
   if (a.art === 'sucheOeffnen') return sucheOeffnen();
+  if (a.art === 'seitensucheFokus') {
+    const feld = document.querySelector<HTMLInputElement>('input.finde');
+    feld?.focus();
+    feld?.select();
+    return;
+  }
   const s = stand;
   const farbe = s?.kunden.find((k) => k.anwender.some((x) => x.id === a.anwenderId))?.farbe ?? '#888';
   if (a.art === 'favoritUmbenennen') {
@@ -567,7 +600,7 @@ function render(s: OberflaechenStand): void {
   const root = document.getElementById('root') as HTMLElement;
   // Eine laufende Eingabe in Adresszeile oder Suchfeld und die Rollposition der Kundenliste überleben den Neuaufbau.
   const alt = document.activeElement;
-  const altesFeld = alt instanceof HTMLInputElement ? ['url', 'such'].find((c) => alt.classList.contains(c)) : undefined;
+  const altesFeld = alt instanceof HTMLInputElement ? ['url', 'such', 'finde'].find((c) => alt.classList.contains(c)) : undefined;
   const gerollt = root.querySelector('.scroll')?.scrollTop ?? 0;
   const eingabeBehalten =
     alt instanceof HTMLInputElement && altesFeld ? { wert: alt.value, von: alt.selectionStart, bis: alt.selectionEnd } : null;
@@ -728,6 +761,7 @@ function render(s: OberflaechenStand): void {
     }
     const werkzeug = el('div', 'toolbar', undefined, [nav, omni, downloadSymbol(s.downloads, aktiv.id, s.downloadBlaseOffen)]);
     main.append(leiste, werkzeug);
+    if (s.seitensuche && !aktiv.ruhend) main.appendChild(findeLeiste(s.seitensuche));
 
     if (leisteMoeglich && !s.favoritenleisteAusgeblendet && anw) {
       const fl = el('div', 'favleiste');

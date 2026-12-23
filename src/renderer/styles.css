@@ -105,6 +105,12 @@ dialog .row label:last-child{width:90px}
 
 .A .url{flex:1;min-width:0;border:0;background:transparent;font:inherit;outline:0;color:#4b5260}
 .A .url:focus{color:#1f2328}
+.A .findeleiste{display:flex;align-items:center;gap:6px;padding:5px 12px;background:#fff;border-bottom:1px solid #dcdfe4}
+.A .findeleiste input{width:280px;height:26px;padding:0 9px;border:1px solid #cfd3da;border-radius:6px;font:inherit}
+.A .findeleiste input:focus{outline:2px solid #1b64d1;outline-offset:-1px}
+.A .findeleiste .anzahl{min-width:90px;color:#4b5260;font-size:12px}
+.A .findeleiste button{width:24px;height:24px;border-radius:6px;font-size:15px;line-height:1;color:#4b5260}
+.A .findeleiste button:hover{background:#e0e3e8}
 .A .zoom{flex:none;height:22px;padding:0 8px;border-radius:11px;background:#fff;border:1px solid #cfd3da;font-size:12px;color:#4b5260}
 .A .zoom:hover{background:#e0e3e8}
 .A .nav button{width:24px;height:24px;border-radius:6px;font-size:15px;line-height:1;color:#4b5260}

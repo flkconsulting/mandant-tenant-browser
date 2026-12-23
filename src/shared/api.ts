@@ -34,6 +34,8 @@ export interface OberflaechenStand {
   seitenleisteEingeklappt: boolean;
   favoritenleisteAusgeblendet: boolean;
   hinweis: string | null;
+  /** Suche auf der Seite des aktiven Tabs; null = geschlossen. */
+  seitensuche: { text: string; treffer: number; nummer: number } | null;
   downloads: DownloadAnsicht[];
   /** Download-Blase unter dem Symbol der Werkzeugleiste ist offen. */
   downloadBlaseOffen: boolean;
@@ -42,6 +44,10 @@ export interface OberflaechenStand {
 }
 
 export type ZoomRichtung = 'groesser' | 'kleiner' | 'zuruecksetzen';
+
+/** 'neu' = Text geändert, sonst nächster oder vorheriger Treffer. */
+export type SuchRichtung = 'neu' | 'weiter' | 'zurueck';
+export const MAX_SUCHTEXT = 200;
 
 export type MenueZiel =
   | { art: 'favorit'; url: string }
@@ -52,6 +58,7 @@ export type MenueZiel =
 /** Main bittet die Oberfläche um eine Texteingabe (Umbenennen, neuer Ordner) oder öffnet die Schnellsuche. */
 export type Aufforderung =
   | { art: 'sucheOeffnen' }
+  | { art: 'seitensucheFokus' }
   | { art: 'favoritUmbenennen'; anwenderId: string; url: string; titel: string }
   | { art: 'ordnerUmbenennen'; anwenderId: string; name: string }
   | { art: 'ordnerAnlegen'; anwenderId: string };
@@ -62,6 +69,9 @@ export type Befehl =
   | { art: 'kundeWaehlen'; kundeId: string }
   | { art: 'tabOeffnen'; anwenderId: string | 'wegwerf'; kundeId: string }
   | { art: 'tabWaehlen' | 'tabSchliessen' | 'zurueck' | 'vor' | 'neuLaden'; tabId: string }
+  /** Suche auf der Seite; den Tab kennt der Hauptprozess. */
+  | { art: 'seitensuche'; text: string; richtung: SuchRichtung }
+  | { art: 'seitensucheBeenden' }
   | { art: 'zoom'; tabId: string; richtung: ZoomRichtung }
   | { art: 'navigieren'; tabId: string; eingabe: string }
   /** Reiht den Tab vor `vorTabId` ein; null = hinter den letzten Tab des Kunden. */

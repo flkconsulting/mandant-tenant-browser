@@ -8,6 +8,8 @@ export interface MenueAktionen {
   neuLaden(ohneCache: boolean): void;
   zoom(richtung: ZoomRichtung): void;
   kundenSuche(): void;
+  seitensuche(): void;
+  weitersuchen(richtung: 'weiter' | 'zurueck'): void;
   seitenleiste(): void;
   devtools(): void;
 }
@@ -55,6 +57,10 @@ export function appMenueVorlage(mac: boolean, name: string, a: MenueAktionen): M
         { role: 'paste', label: 'Einfügen' },
         { role: 'pasteAndMatchStyle', label: 'Ohne Formatierung einfügen' },
         { role: 'selectAll', label: 'Alles auswählen' },
+        trenner,
+        { id: 'seitensuche', label: 'Auf der Seite suchen', accelerator: 'CmdOrCtrl+F', click: () => a.seitensuche() },
+        { id: 'weitersuchen', label: 'Nächster Treffer', accelerator: 'CmdOrCtrl+G', click: () => a.weitersuchen('weiter') },
+        { id: 'zuruecksuchen', label: 'Vorheriger Treffer', accelerator: 'CmdOrCtrl+Shift+G', click: () => a.weitersuchen('zurueck') },
       ],
     },
     {
