@@ -95,6 +95,7 @@ export function befehlPruefen(roh: unknown): Befehl | null {
     case 'zurueck':
     case 'vor':
     case 'neuLaden':
+    case 'ladenAbbrechen':
       return id('tabId') ? ({ art: o.art, tabId: o.tabId } as Befehl) : null;
     case 'seitensuche':
       return istText(o.text, MAX_SUCHTEXT, true) && (o.richtung === 'neu' || o.richtung === 'weiter' || o.richtung === 'zurueck')

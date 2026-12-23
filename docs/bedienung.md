@@ -69,7 +69,7 @@ Fortsetzen: „Fortsetzen“ in der Zeile oder im Hauptbereich des ruhenden Kund
 
 ### Tab-Schlaf
 
-Auch bei aktiven Kunden werden Tabs entladen, die länger als 30 Minuten nicht angesehen wurden (außer dem aktiven Tab). Beim Anwählen laden sie wieder. Die Schwelle ist derzeit nicht in der Oberfläche einstellbar.
+Auch bei aktiven Kunden werden Tabs entladen, die länger als 30 Minuten nicht angesehen wurden (außer dem aktiven Tab). Beim Anwählen laden sie wieder, mit Verlauf (Zurück/Vor), Scrollposition und eingegebenem Text (T-8). Passwortfelder bleiben leer, und Anwendungen, die ihre Eingaben selbst verwalten, können Text trotzdem verlieren. Dasselbe gilt beim Fortsetzen eines ruhenden Kunden. Der MTB merkt sich das nur im Arbeitsspeicher: Nach einem Neustart lädt nur die Adresse. Die Schwelle ist derzeit nicht in der Oberfläche einstellbar.
 
 ## 4. Anwender
 
@@ -114,6 +114,8 @@ Zoom (T-4): Cmd bzw. Strg mit „+“, „−“ und „0“, unter Windows auch
 Rechtsklick in der Seite (T-5): auf einem Link „Link in neuem Tab öffnen“ (gleicher Anwender) und „Link-Adresse kopieren“, auf einem Bild „Bild kopieren“ und „Bild sichern“ (Download-Ordner des Kunden), in einem Feld „Ausschneiden“, „Kopieren“, „Einfügen“, „Alles auswählen“, sonst „Zurück“, „Vor“, „Neu laden“. Gilt auch in Pop-ups.
 
 Auf der Seite suchen (T-7): Cmd bzw. Strg+F öffnet eine Suchzeile unter der Adresszeile mit Trefferzahl. Enter geht zum nächsten, Umschalt+Enter zum vorherigen Treffer, Esc schließt. Die Suche endet auch beim Wechsel von Tab oder Seite. Eigene Suchfunktionen einer Web-Anwendung auf derselben Taste haben Vorrang.
+
+Laden und Fehler (T-9): Während eine Seite lädt, pulsiert das Kürzel im Tab, und aus „Neu laden“ wird „Laden abbrechen“. Kann eine Seite nicht geladen werden, stürzt sie ab oder reagiert sie nicht mehr, steht der Grund unter der Adresszeile mit „Neu laden“. Bei einer hängenden Seite beendet „Neu laden“ zuerst deren Prozess; nicht gespeicherte Eingaben gehen dabei verloren.
 
 ## 6. Favoriten
 

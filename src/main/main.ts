@@ -141,6 +141,7 @@ function stand(): OberflaechenStand {
     seitenleisteEingeklappt: zustand.seitenleisteEingeklappt,
     favoritenleisteAusgeblendet: zustand.favoritenleisteAusgeblendet,
     hinweis: meldung ?? ladeHinweis,
+    tabLage: tabManager?.alleLagen() ?? {},
     seitensuche: seitensuche ? { text: seitensuche.text, treffer: seitensuche.treffer, nummer: seitensuche.nummer } : null,
     downloads: downloads.ansicht(),
     downloadBlaseOffen: blase?.istOffen() ?? false,
@@ -487,6 +488,10 @@ function ereignisBehandeln(e: TabEreignis): void {
     seitenMenueZeigen(e);
     return;
   }
+  if (e.art === 'lage') {
+    senden();
+    return;
+  }
   if (e.art === 'treffer') {
     if (seitensuche?.tabId !== e.tabId) return;
     seitensuche = { ...seitensuche, treffer: e.treffer, nummer: e.nummer };
@@ -634,9 +639,11 @@ function appMenueSetzen(): void {
     },
     neuLaden(ohneCache) {
       const ziel = menueZiel();
-      const wc = ziel?.art === 'popup' ? ziel.fenster.webContents : ziel?.tabId ? tabManager?.contents(ziel.tabId) : null;
-      if (ohneCache) wc?.reloadIgnoringCache();
-      else wc?.reload();
+      if (ziel?.art === 'haupt' && ziel.tabId) tabManager?.neuLaden(ziel.tabId, ohneCache);
+      else if (ziel?.art === 'popup') {
+        if (ohneCache) ziel.fenster.webContents.reloadIgnoringCache();
+        else ziel.fenster.webContents.reload();
+      }
     },
     zoom(richtung) {
       const ziel = menueZiel();
@@ -899,6 +906,9 @@ function befehlAusfuehren(b: Befehl): void {
     case 'neuLaden':
       tm.neuLaden(b.tabId);
       return;
+    case 'ladenAbbrechen':
+      tm.ladenAbbrechen(b.tabId);
+      return;
     case 'seitensuche':
       seitensuchen(b.text, b.richtung);
       return;
@@ -1140,6 +1150,7 @@ function testhakenInstallieren(tm: TabManager): void {
     /** Wie der Befehl der Oberfläche: Kunde ruhen lassen (schaltet `ruhend` um). */
     kundeRuhen: (kundeId: string): void => befehlAusfuehren({ art: 'ruhenUmschalten', kundeId }),
     ruhenUmschalten: (kundeId: string): void => befehlAusfuehren({ art: 'ruhenUmschalten', kundeId }),
+    zurueck: (tabId: string): void => befehlAusfuehren({ art: 'zurueck', tabId }),
     tabWaehlen: (tabId: string): void => befehlAusfuehren({ art: 'tabWaehlen', tabId }),
     tabs: (): { id: string; anwenderId: string; geschlafen: boolean }[] =>
       zustand.tabs.map((t) => ({ id: t.id, anwenderId: t.anwenderId, geschlafen: t.geschlafen })),
@@ -1283,6 +1294,14 @@ function testhakenInstallieren(tm: TabManager): void {
       if (!punkt) throw new Error('Menüpunkt fehlt');
       punkt.click();
     },
+    absturz: (tabId: string): void => tm.contents(tabId)?.forcefullyCrashRenderer(),
+    /** Seite wirklich blockieren; Chromium meldet das erst nach etwa 30 s, deshalb das Ereignis selbst auslösen. */
+    haengen(tabId: string): void {
+      const wc = tm.contents(tabId);
+      void wc?.executeJavaScript('for(;;){}').catch(() => undefined);
+      setTimeout(() => wc?.emit('unresponsive'), 200);
+    },
+    standSenden: (): void => senden(),
     rechtsklick(tabId: string, x: number, y: number): void {
       letzteMenueVorlage = [];
       const wc = tm.contents(tabId);

@@ -34,6 +34,9 @@ let sucheNachAusklappen = false;
 let ruhendeOffen = false;
 let letzterAktiver = '';
 let letzterBereich = '';
+/** Solange eine Maustaste gedrückt ist, wartet der Neuaufbau (siehe starten). */
+let mausGedrueckt = false;
+let neuaufbauOffen = false;
 let beobachter: ResizeObserver | null = null;
 let seite: HTMLElement | null = null;
 
@@ -681,7 +684,7 @@ function render(s: OberflaechenStand): void {
     ];
     for (const t of eintraege) {
       const x = knopf('x', '×', 'Tab schließen', () => senden({ art: 'tabSchliessen', tabId: t.id }));
-      const e = el('div', `tab${t.id === s.aktiverTabId ? ' on' : ''}${t.w ? ' w' : ''}${aktiv.ruhend ? ' off' : ''}`, undefined, [
+      const e = el('div', `tab${t.id === s.aktiverTabId ? ' on' : ''}${t.w ? ' w' : ''}${aktiv.ruhend ? ' off' : ''}${s.tabLage[t.id]?.art === 'laedt' ? ' laedt' : ''}`, undefined, [
         el('span', 'ab', t.kuerzel),
         el('span', 'tt', t.titel),
         aktiv.ruhend ? null : x,
@@ -719,10 +722,13 @@ function render(s: OberflaechenStand): void {
 
     // Werkzeugleiste
     const tid = aktuell?.id ?? '';
+    const lage = s.tabLage[tid];
     const nav = el('span', 'nav', undefined, [
       knopf('', '‹', 'Zurück', () => tid && senden({ art: 'zurueck', tabId: tid })),
       knopf('', '›', 'Vor', () => tid && senden({ art: 'vor', tabId: tid })),
-      knopf('', '↻', 'Neu laden', () => tid && senden({ art: 'neuLaden', tabId: tid })),
+      lage?.art === 'laedt'
+        ? knopf('', '×', 'Laden abbrechen', () => senden({ art: 'ladenAbbrechen', tabId: tid }))
+        : knopf('', '↻', 'Neu laden', () => tid && senden({ art: 'neuLaden', tabId: tid })),
     ]);
     const omni = el('div', `omni${aktiv.ruhend || !aktuell ? ' off' : ''}`, undefined, [el('span', 'chip k', aktiv.name)]);
     if (!aktiv.ruhend && aktuell) {
@@ -794,6 +800,15 @@ function render(s: OberflaechenStand): void {
       main.appendChild(h);
     }
 
+    if (lage && lage.art !== 'laedt' && !aktiv.ruhend) {
+      const z = el('div', 'hinweis lage', undefined, [
+        el('span', '', lage.text),
+        knopf('text', 'Neu laden', lage.art === 'haengt' ? 'Seite beenden und neu laden' : 'Seite neu laden', () => senden({ art: 'neuLaden', tabId: tid })),
+      ]);
+      z.setAttribute('role', 'alert');
+      main.appendChild(z);
+    }
+
     if (aktiv.ruhend) {
       const rp = el('div', 'restpanel', undefined, [
         el('h2', '', `${aktiv.name} ruht`),
@@ -848,7 +863,26 @@ export function starten(): void {
     const ak = aenderKundeId ? s.kunden.find((k) => k.id === aenderKundeId) : null;
     if (ak) ordnerAktualisieren(ak.downloadOrdner);
     if (!s.hinweis) hinweisWeg = null;
-    if (!ziehen?.aktiv) render(s);
+    if (mausGedrueckt) neuaufbauOffen = true;
+    else if (!ziehen?.aktiv) render(s);
+  });
+  // Ein Neuaufbau zwischen Drücken und Loslassen ersetzt das Element unter dem Zeiger, der Klick ginge verloren.
+  // Deshalb erst nach dem Klick-Ereignis nachholen.
+  const losgelassen = (): void => {
+    mausGedrueckt = false;
+    setTimeout(() => {
+      if (!neuaufbauOffen || mausGedrueckt) return;
+      neuaufbauOffen = false;
+      if (stand && !ziehen?.aktiv) render(stand);
+    }, 0);
+  };
+  window.addEventListener('pointerdown', () => (mausGedrueckt = true), true);
+  window.addEventListener('pointerup', losgelassen, true);
+  window.addEventListener('pointercancel', losgelassen, true);
+  window.addEventListener('blur', losgelassen);
+  // Loslassen über der nativen Seitenansicht kann ausbleiben: dann beendet die nächste Bewegung ohne Taste das Warten.
+  window.addEventListener('pointermove', (ev) => {
+    if (mausGedrueckt && ev.buttons === 0) losgelassen();
   });
   window.kb.beiAufforderung(aufforderungBehandeln);
   ziehenEinrichten();

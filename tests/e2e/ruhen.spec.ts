@@ -99,3 +99,29 @@ test('Tab-Schlaf: alter Tab schläft, aktiver nie, Anwählen lädt wieder', asyn
     fs.rmSync(userDataDir, { recursive: true, force: true });
   }
 });
+
+test('Aufwecken stellt Verlauf, Scrollposition und Text wieder her, nie Passwortfelder', async () => {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-e2e-'));
+  const server = await starteTestserver();
+  const { app } = await starteApp(userDataDir, { KB_TESTSEED: '1' });
+  try {
+    const t1 = await call<string>(app, 'oeffneTab', K1_A1, `${server.basis}/zeige`);
+    await call(app, 'auswerten', t1, "void (location.href = '/lang')");
+    await expect.poll(() => call<string>(app, 'auswerten', t1, 'document.title').catch(() => '')).toBe('Lang');
+    await call(app, 'auswerten', t1, "scrollTo(0, 1200); document.getElementById('text').value = 'Entwurf'; document.getElementById('pw').value = 'synthetisch'; void 0");
+    // Chromium übernimmt den Seitenzustand verzögert in den Verlauf.
+    await new Promise((r) => setTimeout(r, 1500));
+    await call<string>(app, 'oeffneTab', K1_A2, `${server.basis}/zeige`);
+    await call(app, 'schlafPruefen', 0.01, t1, 60);
+    expect(await call<boolean>(app, 'istGeladen', t1)).toBe(false);
+    await call(app, 'tabWaehlen', t1);
+    const lage = "JSON.stringify([Math.round(scrollY), document.getElementById('text').value, document.getElementById('pw').value])";
+    await expect.poll(() => call<string>(app, 'auswerten', t1, lage).catch(() => '')).toBe('[1200,"Entwurf",""]');
+    await call(app, 'zurueck', t1);
+    await expect.poll(() => call<string>(app, 'auswerten', t1, 'document.title').catch(() => '')).toBe('Zeigeseite');
+  } finally {
+    await app.close().catch(() => undefined);
+    await server.stop();
+    fs.rmSync(userDataDir, { recursive: true, force: true });
+  }
+});

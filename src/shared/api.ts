@@ -25,6 +25,9 @@ export interface DownloadAnsicht {
   oeffnenErlaubt: boolean;
 }
 
+/** Lage eines geladenen Tabs; fehlt = in Ordnung. */
+export type TabLage = { art: 'laedt' } | { art: 'fehler' | 'haengt'; text: string };
+
 export interface OberflaechenStand {
   kunden: KundeAnsicht[];
   tabs: Tab[];
@@ -34,6 +37,7 @@ export interface OberflaechenStand {
   seitenleisteEingeklappt: boolean;
   favoritenleisteAusgeblendet: boolean;
   hinweis: string | null;
+  tabLage: Record<string, TabLage>;
   /** Suche auf der Seite des aktiven Tabs; null = geschlossen. */
   seitensuche: { text: string; treffer: number; nummer: number } | null;
   downloads: DownloadAnsicht[];
@@ -68,7 +72,7 @@ export type Befehl =
   | { art: 'anwenderAnlegen'; kundeId: string; name: string; kuerzel: string; startAdresse?: string; anmeldedaten?: Anmeldedaten }
   | { art: 'kundeWaehlen'; kundeId: string }
   | { art: 'tabOeffnen'; anwenderId: string | 'wegwerf'; kundeId: string }
-  | { art: 'tabWaehlen' | 'tabSchliessen' | 'zurueck' | 'vor' | 'neuLaden'; tabId: string }
+  | { art: 'tabWaehlen' | 'tabSchliessen' | 'zurueck' | 'vor' | 'neuLaden' | 'ladenAbbrechen'; tabId: string }
   /** Suche auf der Seite; den Tab kennt der Hauptprozess. */
   | { art: 'seitensuche'; text: string; richtung: SuchRichtung }
   | { art: 'seitensucheBeenden' }
