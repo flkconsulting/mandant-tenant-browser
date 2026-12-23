@@ -24,12 +24,28 @@ Verwechslungsschutz: Die Farbe gehört zum Kunden, das Kürzel zum Anwender. Bei
 
 ## 2. Aufbau des Fensters
 
-- Links die Seitenleiste mit allen Kunden und deren Anwendern. Ganz unten links steht die Version des MTB (eingeklappt nur die Nummer).
+- Links die Seitenleiste mit dem Suchfeld und allen Kunden. Aufgeklappt ist nur der gewählte Kunde mit seinen Anwendern. Ganz unten links steht die Version des MTB (eingeklappt nur die Nummer).
 - Oben die Tab-Leiste des gewählten Kunden. Jeder Tab zeigt das Kürzel des Anwenders, den Seitentitel und ein „×“ zum Schließen.
 - Darunter die Adresszeile mit Zurück, Vor, Neu laden. Davor stehen Kunde und Anwender des aktiven Tabs als Markierungen.
 - Unter der Adresszeile, falls der Anwender Favoriten hat: die Favoriten-Leiste.
 - Darunter die Seite.
 - Hinweise (z. B. „Keine Adresse“) erscheinen als Zeile über der Seite und lassen sich mit „×“ schließen.
+
+### Seitenleiste: Übersicht und Suche
+
+- Anwender stehen in zwei Zeilen: oben der Name, darunter die Domain (Teil nach dem „@“). Ohne „@“ im Namen steht dort der Host der Start-Adresse, falls es eine gibt.
+- Die Zahl rechts nennt die offenen Tabs. Ein gelber Punkt zeigt, dass Anmeldedaten hinterlegt sind.
+- Die Schaltflächen einer Zeile (z. B. „+“, „🔑“, „✎“, „×“, „Ruhen“) erscheinen, sobald der Mauszeiger auf der Zeile steht oder sie per Tabulatortaste erreicht werden.
+- „Zuletzt benutzt“ zeigt ab sieben nicht ruhenden Kunden die letzten drei (ohne den gewählten). Maßgeblich ist der zuletzt angesehene Tab; Kunden ohne offenen Tab erscheinen dort nicht.
+- Ruhende Kunden stehen unten im Abschnitt „Ruhend“, der sich per Klick auf- und zuklappen lässt.
+
+Suchen: In das Feld oben tippen oder Cmd+K (Windows: Strg+K) drücken; das geht auch, wenn die Seite den Tastaturfokus hat, und klappt eine eingeklappte Leiste aus. Gesucht wird in Kundennamen und Anwendernamen samt Domain; mehrere Wörter lassen sich kombinieren (z. B. „max contoso“). Pfeiltasten wählen, die Eingabetaste oder ein Klick öffnet, „Esc“ schließt. Solange Treffer angezeigt werden, ist die Seite ausgeblendet.
+
+- Treffer Kunde: wechselt zum Kunden.
+- Treffer Anwender: wechselt zu dessen zuletzt angesehenem Tab; hat er keinen, öffnet sich ein neuer.
+- Ruht der Kunde, wird er dabei fortgesetzt. Geladen wird nur der gewählte Tab.
+
+Webseiten, die Cmd+K bzw. Strg+K selbst verwenden, bekommen das Kürzel im MTB nicht.
 
 ### Seitenleiste ein- und ausklappen
 
@@ -47,7 +63,7 @@ Kunde löschen: In der Zeile des Kunden „×“. Der Bestätigungsdialog nennt,
 
 ### Ruhen und Fortsetzen
 
-Kunde ruhen lassen: In der Zeile des Kunden „Ruhen“. Alle Tabs des Kunden werden entladen und belegen keinen Speicher. Anmeldungen und Tab-Liste bleiben erhalten. Ruhende Kunden stehen in der Gruppe „Ruhende Kunden“ und zeigen, wie viele Tabs entladen sind.
+Kunde ruhen lassen: In der Zeile des Kunden „Ruhen“. Alle Tabs des Kunden werden entladen und belegen keinen Speicher. Anmeldungen und Tab-Liste bleiben erhalten. Ruhende Kunden stehen im Abschnitt „Ruhend“ und zeigen, wie viele Tabs entladen sind.
 
 Fortsetzen: „Fortsetzen“ in der Zeile oder im Hauptbereich des ruhenden Kunden. Die Tabs werden aus der Liste neu geladen.
 
@@ -200,6 +216,7 @@ D-7: Die DevTools zeigen die Seite des aktiven Tabs in einem eigenen Fenster. Si
 | Aktion | macOS | Windows |
 | --- | --- | --- |
 | DevTools des aktiven Tabs öffnen/schließen | F12 oder Cmd+Opt+I | F12 oder Ctrl+Shift+I |
+| Kunden und Anwender suchen | Cmd+K | Ctrl+K |
 | Seitenleiste ein-/ausklappen | Cmd+Shift+S | Ctrl+Shift+S |
 | Adresse bestätigen | Eingabetaste in der Adresszeile | Eingabetaste in der Adresszeile |
 

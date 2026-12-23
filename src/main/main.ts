@@ -576,7 +576,9 @@ function befehlAusfuehren(b: Befehl): void {
   switch (b.art) {
     case 'kundeAnlegen': {
       const { z, kunde } = kundeAnlegen(zustand, { name: b.name, farbe: b.farbe, downloadOrdner: '', kuerzel: b.kuerzel });
-      zustand = { ...z, aktiverKundeId: kunde.id, aktiverTabId: null };
+      // Der bisher aktive Tab wird verlassen: Zeitstempel auffrischen wie beim Kundenwechsel.
+      const tabs = z.tabs.map((t) => (t.id === z.aktiverTabId ? { ...t, zuletztAngesehen: Date.now() } : t));
+      zustand = { ...z, tabs, aktiverKundeId: kunde.id, aktiverTabId: null };
       aktiverWegwerfId = null;
       aenderung();
       return;
@@ -1051,12 +1053,12 @@ function testhakenInstallieren(tm: TabManager): void {
       const wc = tm.contents(tabId);
       return !!wc && tm.devtoolsZiel(wc, null) !== null;
     },
-    /** Löst das Kürzel in der Oberfläche ('ui') oder in der Ansicht eines Tabs aus; Taste 'F12' oder 'I' mit Plattform-Modifikatoren. */
-    kuerzelAusloesen(quelle: string, taste: 'F12' | 'I'): void {
+    /** Löst das Kürzel in der Oberfläche ('ui') oder in der Ansicht eines Tabs aus; Taste 'F12', 'I' oder 'K' mit Plattform-Modifikatoren. */
+    kuerzelAusloesen(quelle: string, taste: 'F12' | 'I' | 'K'): void {
       const wc = quelle === 'ui' ? ui?.webContents : tm.contents(quelle);
       if (!wc) return;
       const mac = process.platform === 'darwin';
-      const modifiers: ('meta' | 'alt' | 'control' | 'shift')[] = taste === 'F12' ? [] : mac ? ['meta', 'alt'] : ['control', 'shift'];
+      const modifiers: ('meta' | 'alt' | 'control' | 'shift')[] = taste === 'F12' ? [] : taste === 'K' ? [mac ? 'meta' : 'control'] : mac ? ['meta', 'alt'] : ['control', 'shift'];
       wc.sendInputEvent({ type: 'keyDown', keyCode: taste, modifiers });
     },
     devtoolsSchliessen(): void {
@@ -1224,7 +1226,17 @@ function devtoolsKuerzel(input: Electron.Input): boolean {
     : input.control && input.shift && !input.alt && !input.meta;
 }
 
-// Tastenkürzel Seitenleiste (CmdOrCtrl+Shift+S): auch wenn eine Seitenansicht den Fokus hat.
+/** Schnellsuche nur aus der Oberfläche oder dem sichtbaren Tab, nicht aus Pop-ups oder DevTools-Fenstern. */
+function sucheOeffnen(quelle: WebContents): boolean {
+  if (!ui || ui.isDestroyed() || !tabManager) return false;
+  const aktiv = aktiverWegwerfId ?? zustand.aktiverTabId;
+  if (quelle !== ui.webContents && (!aktiv || tabManager.contents(aktiv) !== quelle)) return false;
+  ui.webContents.focus();
+  aufforderungSenden({ art: 'sucheOeffnen' });
+  return true;
+}
+
+// Tastenkürzel Seitenleiste (CmdOrCtrl+Shift+S) und Schnellsuche (CmdOrCtrl+K): auch wenn eine Seitenansicht den Fokus hat.
 app.on('web-contents-created', (_e, wc) => {
   wc.on('before-input-event', (ev, input) => {
     if (input.type === 'keyDown' && devtoolsKuerzel(input) && tabManager) {
@@ -1240,6 +1252,10 @@ app.on('web-contents-created', (_e, wc) => {
     if (input.type === 'keyDown' && mod && input.shift && !input.alt && input.key.toLowerCase() === 's') {
       ev.preventDefault();
       if (tabManager) befehlAusfuehren({ art: 'seitenleisteUmschalten' });
+    }
+    const andere = process.platform === 'darwin' ? input.control : input.meta;
+    if (input.type === 'keyDown' && mod && !andere && !input.shift && !input.alt && input.key.toLowerCase() === 'k') {
+      if (sucheOeffnen(wc)) ev.preventDefault();
     }
   });
 });

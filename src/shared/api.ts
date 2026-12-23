@@ -47,8 +47,9 @@ export type MenueZiel =
   | { art: 'ordnerOeffnen'; name: string }
   | { art: 'leiste' };
 
-/** Main bittet die Oberfläche um eine Texteingabe (Umbenennen, neuer Ordner). */
+/** Main bittet die Oberfläche um eine Texteingabe (Umbenennen, neuer Ordner) oder öffnet die Schnellsuche. */
 export type Aufforderung =
+  | { art: 'sucheOeffnen' }
   | { art: 'favoritUmbenennen'; anwenderId: string; url: string; titel: string }
   | { art: 'ordnerUmbenennen'; anwenderId: string; name: string }
   | { art: 'ordnerAnlegen'; anwenderId: string };

@@ -25,18 +25,18 @@ dialog input{display:block;width:100%;margin-top:4px;padding:8px 10px;border:1px
 dialog .row{display:flex;gap:10px}
 dialog .row label:first-child{flex:1}
 dialog .row label:last-child{width:90px}
-.A{display:grid;grid-template-columns:276px 1fr;font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2328;background:#fff}
-.A .side{background:#f3f4f6;border-right:1px solid #dcdfe4;overflow:auto;padding:12px 8px}
+.A{display:grid;grid-template-columns:276px 1fr;grid-template-rows:minmax(0,1fr);font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1f2328;background:#fff}
+.A .side{background:#f3f4f6;border-right:1px solid #dcdfe4;min-height:0}
 .A .side h4{font-size:12px;font-weight:600;color:#667;padding:2px 8px 6px}
-.A .crow{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 6px;border-radius:6px;cursor:pointer;margin-top:6px}
+.A .crow{display:flex;align-items:center;gap:8px;position:relative;min-height:30px;padding:5px 8px 5px 6px;border-radius:6px;cursor:pointer;margin-top:2px}
 .A .crow:hover{background:#e8eaee}
 .A .crow.on{background:#fff;box-shadow:0 0 0 1px #d3d7de}
 .A .sw{width:5px;align-self:stretch;min-height:18px;border-radius:3px;background:var(--c)}
-.A .cn{flex:1;font-weight:600}
+.A .cn{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .A .rb{font-size:11px;padding:2px 8px;border:1px solid #c5cad2;border-radius:4px;background:#fff}
 .A .rb:hover{background:#eef1f5}
 .A .ulist{margin-left:14px;border-left:2px solid color-mix(in srgb,var(--c) 40%,#fff);padding-left:6px}
-.A .urow{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:5px;cursor:pointer}
+.A .urow{display:flex;align-items:center;gap:8px;position:relative;min-height:26px;padding:4px 6px;border-radius:5px;cursor:pointer}
 .A .urow:hover{background:#e8eaee}
 .A .urow.on{background:color-mix(in srgb,var(--c) 14%,#fff);font-weight:600}
 .A .urow.act{color:#59616e}
@@ -44,11 +44,15 @@ dialog .row label:last-child{width:90px}
 .A .urow.w .ab,.A .tab.w .ab{background:transparent;color:#555;border:1px dashed #777}
 .A .un{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .A .cnt{font-size:11px;color:#7b8391}
-.A .mini{width:20px;height:20px;border-radius:4px;font-size:15px;line-height:1;color:#555;opacity:0}
-.A .urow:hover .mini,.A .mini:focus-visible{opacity:1}
+.A .mini{width:20px;height:20px;border-radius:4px;font-size:15px;line-height:1;color:#555}
+.A .akt{position:absolute;right:4px;top:50%;transform:translateY(-50%);display:flex;align-items:center;gap:2px;padding-left:6px;border-radius:5px;background:#e8eaee;opacity:0}
+.A .crow:hover .akt,.A .urow:hover .akt,.A .akt:focus-within{opacity:1}
+.A .crow.on .akt{background:#fff}
+.A .urow.on .akt{background:color-mix(in srgb,var(--c) 14%,#fff)}
 .A .mini:hover{background:#d8dce3}
 .A .key{font-size:12px}
-.A .key.hat,.A .key.open{opacity:1}
+.A .key.open{background:#d8dce3}
+.A .punkt{width:6px;height:6px;border-radius:3px;background:#c99700;flex:none}
 .A .aufkl{margin:2px 0 4px 32px;padding:4px;border:1px solid #d3d7de;border-radius:6px;background:#fff;display:flex;flex-direction:column;gap:2px}
 .A .aitem{text-align:left;padding:4px 6px;border-radius:4px;font-size:12px}
 .A .aitem:hover{background:#e8eaee}
@@ -56,7 +60,7 @@ dialog .row label:last-child{width:90px}
 .A .urow.add{color:#4b5260}
 .A .crow.rest{opacity:.62;border:1px dashed #b7bcc5;background:transparent}
 .A .crow.rest.on{opacity:1;background:#fff}
-.A .restsec{margin-top:16px;padding-top:8px;border-top:1px solid #d7dae0}
+.A .restsec{margin-top:14px;padding-top:6px;border-top:1px solid #d7dae0}
 .A .restnote{font-size:11px;color:#7b8391;padding:0 8px 0 24px}
 .A .main{display:flex;flex-direction:column;min-width:0;border-top:3px solid var(--c)}
 .A .tabbar{display:flex;align-items:flex-end;gap:2px;padding:6px 8px 0;background:#dfe2e7}
@@ -90,7 +94,7 @@ dialog .row label:last-child{width:90px}
 .A .fold{width:26px;height:26px;border-radius:6px;color:#4b5260;font-size:16px;line-height:1}
 .A .fold:hover{background:#e0e3e8}
 .A .side{display:flex;flex-direction:column}
-.A .side.slim{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0}
+.A .side.slim{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0;overflow:auto}
 .A .ver{margin-top:auto;padding:12px 8px 2px;color:#8a909a;font-size:11px;user-select:text}
 .A .side.slim .ver{padding:8px 0 0;font-size:10px}
 .A .ctile{width:36px;height:36px;border-radius:8px;background:var(--c);color:#fff;font-weight:700;font-size:12px;display:grid;place-items:center;flex:none}
@@ -104,10 +108,8 @@ dialog .row label:last-child{width:90px}
 .A .nav button{width:24px;height:24px;border-radius:6px;font-size:15px;line-height:1;color:#4b5260}
 .A .nav button:hover{background:#e0e3e8}
 .A .nav{display:flex;gap:2px;letter-spacing:0}
-.A .crow:hover .mini,.A .crow .mini:focus-visible{opacity:1}
-.A .crow.on .mini{opacity:1}
 .A .urow.add,.A .crow.addk{cursor:pointer}
-.A .addk{display:flex;align-items:center;gap:8px;width:100%;margin-top:14px;padding:6px 8px;color:#4b5260;text-align:left;border-radius:6px}
+.A .addk{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;color:#4b5260;text-align:left;border-radius:6px}
 .A .addk:hover{background:#e8eaee}
 .A .listek{display:flex;flex-direction:column;margin-top:2px}
 .A .liste{width:100%;padding:4px 8px;color:#5d6572;font-size:12px;text-align:left;border-radius:6px}
@@ -166,3 +168,25 @@ dialog .fehlerhinweis{color:#b3261e;margin-bottom:10px}
 .A .dlknopf .dlpfeil{display:grid;place-items:center;width:24px;height:24px;border-radius:12px;font-size:15px;line-height:1}
 .A .dlknopf.laeuft .dlpfeil{background:#fff;color:var(--c)}
 .A .dlknopf.fehler{color:#b42318}
+.A .kopf{position:relative;flex:none;padding:12px 8px 6px}
+.A .scroll{flex:1;min-height:0;overflow:auto;padding:0 8px 12px}
+.A .fuss{flex:none;border-top:1px solid #dcdfe4;padding:6px 8px 8px}
+.A .fuss .ver{padding:6px 8px 0}
+.A .side h4.trenn{margin-top:12px;padding-top:8px;border-top:1px solid #d7dae0}
+.A .klapp{width:100%;padding:4px 8px;border-radius:6px;color:#667;font-size:12px;font-weight:600;text-align:left}
+.A .klapp:hover{background:#e8eaee}
+.A .txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.A .txt>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
+.A .sub{font-size:11px;font-weight:400;color:#6b7280}
+.A .suchz{position:relative;margin-top:6px}
+.A .such{width:100%;height:30px;padding:0 58px 0 10px;border:1px solid #bfc4cc;border-radius:6px;background:#fff;font:inherit;color:inherit}
+.A .suchz kbd{position:absolute;right:7px;top:6px;padding:1px 5px;border:1px solid #d3d7de;border-radius:4px;font:11px system-ui,sans-serif;color:#7b8391;pointer-events:none}
+.A .drop{position:absolute;left:8px;top:100%;z-index:20;width:380px;padding:4px;border:1px solid #cfd3da;border-radius:8px;background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.A .treffer{max-height:min(420px,55vh);overflow:auto}
+.A .tr{display:flex;align-items:center;gap:8px;min-height:34px;padding:5px 8px;border-radius:5px;cursor:pointer}
+.A .tr:hover,.A .tr.cur{background:#eef1f5}
+.A .tr.cur{outline:2px solid #1b64d1;outline-offset:-2px}
+.A .tr .art{flex:none;font-size:11px;color:#6b7280}
+.A mark{background:#ffe58a;color:inherit;border-radius:2px}
+.A .leer{padding:10px 8px;color:#667}
+.A .hilfe{margin-top:4px;padding:6px 8px 2px;border-top:1px solid #e1e4e9;font-size:11px;color:#6b7280}
