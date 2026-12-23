@@ -34,6 +34,9 @@ let sucheNachAusklappen = false;
 let ruhendeOffen = false;
 let letzterAktiver = '';
 let letzterBereich = '';
+/** Solange eine Maustaste gedrückt ist, wartet der Neuaufbau (siehe starten). */
+let mausGedrueckt = false;
+let neuaufbauOffen = false;
 let beobachter: ResizeObserver | null = null;
 let seite: HTMLElement | null = null;
 
@@ -848,7 +851,26 @@ export function starten(): void {
     const ak = aenderKundeId ? s.kunden.find((k) => k.id === aenderKundeId) : null;
     if (ak) ordnerAktualisieren(ak.downloadOrdner);
     if (!s.hinweis) hinweisWeg = null;
-    if (!ziehen?.aktiv) render(s);
+    if (mausGedrueckt) neuaufbauOffen = true;
+    else if (!ziehen?.aktiv) render(s);
+  });
+  // Ein Neuaufbau zwischen Drücken und Loslassen ersetzt das Element unter dem Zeiger, der Klick ginge verloren.
+  // Deshalb erst nach dem Klick-Ereignis nachholen.
+  const losgelassen = (): void => {
+    mausGedrueckt = false;
+    setTimeout(() => {
+      if (!neuaufbauOffen || mausGedrueckt) return;
+      neuaufbauOffen = false;
+      if (stand && !ziehen?.aktiv) render(stand);
+    }, 0);
+  };
+  window.addEventListener('pointerdown', () => (mausGedrueckt = true), true);
+  window.addEventListener('pointerup', losgelassen, true);
+  window.addEventListener('pointercancel', losgelassen, true);
+  window.addEventListener('blur', losgelassen);
+  // Loslassen über der nativen Seitenansicht kann ausbleiben: dann beendet die nächste Bewegung ohne Taste das Warten.
+  window.addEventListener('pointermove', (ev) => {
+    if (mausGedrueckt && ev.buttons === 0) losgelassen();
   });
   window.kb.beiAufforderung(aufforderungBehandeln);
   ziehenEinrichten();

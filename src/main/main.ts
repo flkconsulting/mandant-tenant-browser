@@ -1284,6 +1284,7 @@ function testhakenInstallieren(tm: TabManager): void {
       if (!punkt) throw new Error('Menüpunkt fehlt');
       punkt.click();
     },
+    standSenden: (): void => senden(),
     rechtsklick(tabId: string, x: number, y: number): void {
       letzteMenueVorlage = [];
       const wc = tm.contents(tabId);
