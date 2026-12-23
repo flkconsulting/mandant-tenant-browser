@@ -114,6 +114,11 @@ export class TabManager {
     this.anordnen();
   }
 
+  /** false, solange die Oberfläche die Seite verdeckt (Dialog, Menü, Suche) oder der Kunde ruht: der Bereich ist dann leer. */
+  seiteFrei(): boolean {
+    return this.bereich.width > 0 && this.bereich.height > 0;
+  }
+
   navigieren(tabId: string, eingabe: string): void {
     const wc = this.contents(tabId);
     if (!wc) return;

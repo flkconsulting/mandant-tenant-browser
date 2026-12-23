@@ -222,10 +222,15 @@ D-7: Die DevTools zeigen die Seite des aktiven Tabs in einem eigenen Fenster. Si
 | DevTools des aktiven Tabs öffnen/schließen | F12 oder Cmd+Opt+I | F12 oder Ctrl+Shift+I |
 | Kunden und Anwender suchen | Cmd+K | Ctrl+K |
 | Seitenleiste ein-/ausklappen | Cmd+Shift+S | Ctrl+Shift+S |
+| Neuer Tab für den Anwender des aktiven Tabs | Cmd+T | Ctrl+T |
+| Tab schließen (im Pop-up: das Pop-up) | Cmd+W | Ctrl+W |
+| Fenster schließen | Cmd+Shift+W | Ctrl+Shift+W |
+| Nächster / vorheriger Tab des Kunden | Ctrl+Tab / Ctrl+Shift+Tab | Ctrl+Tab / Ctrl+Shift+Tab |
+| Tab neu laden / ohne Zwischenspeicher | Cmd+R / Cmd+Shift+R | Ctrl+R / Ctrl+Shift+R |
 | Tab vergrößern / verkleinern / 100 % | Cmd+Plus / Cmd+Minus / Cmd+0 | Ctrl+Plus / Ctrl+Minus / Ctrl+0 oder Ctrl+Mausrad |
 | Adresse bestätigen | Eingabetaste in der Adresszeile | Eingabetaste in der Adresszeile |
 
-Weitere eigene Kürzel (z. B. für Tabwechsel) gibt es nicht.
+Alle Kürzel stehen auch im Menü der Anwendung. Solange ein Dialog offen ist, wirken die Tab-Kürzel nicht.
 
 ## 13. Bekannte Grenzen
 

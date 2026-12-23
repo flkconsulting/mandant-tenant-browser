@@ -10,6 +10,7 @@ import { anmeldedatenBereinigen, anmeldedatenSetzen } from './anmeldedaten';
 import { einsetzenEntscheiden, feldAbfragen, hostVon, feldBestaetigen, MELDUNG_EIGENER_PROZESS, mitZeitlimit, rahmenEigenerProzess, zielzeile } from './einsetzen';
 import type { FeldArt } from '../shared/feldart';
 import { menueVorlage } from './favoritenmenue';
+import { appMenueVorlage, nachbarTab } from './appmenue';
 import { tabMenueVorlage } from './tabmenue';
 import { seitenMenueVorlage } from './seitenmenue';
 import {
@@ -547,6 +548,89 @@ function menueZeigen(b: Befehl & { x: number; y: number }, vorlage: MenuItemCons
   }
   if (!ui || ui.isDestroyed()) return;
   Menu.buildFromTemplate(vorlage).popup({ window: ui, x: Math.round(b.x), y: Math.round(b.y) });
+}
+
+/**
+ * Ziel eines Menüeintrags nach dem Fenster im Fokus: Hauptfenster → aktiver Tab (nur wenn kein Dialog die Seite verdeckt),
+ * Pop-up → das Pop-up; DevTools-Fenster oder keines → null.
+ */
+function menueZiel(): { art: 'haupt'; tabId: string | null } | { art: 'popup'; fenster: BrowserWindow } | null {
+  const tm = tabManager;
+  if (!tm || !ui || ui.isDestroyed()) return null;
+  const fenster = testHaken() ? ui : BrowserWindow.getFocusedWindow();
+  if (fenster === ui) return tm.seiteFrei() ? { art: 'haupt', tabId: aktiverWegwerfId ?? zustand.aktiverTabId } : null;
+  return fenster && tm.popups().includes(fenster.webContents) ? { art: 'popup', fenster } : null;
+}
+
+/** Den aktiven Tab nach einem Tastenkürzel fokussieren, damit man dort weitertippt. */
+function aktivenTabFokussieren(): void {
+  const id = aktiverWegwerfId ?? zustand.aktiverTabId;
+  if (id) tabManager?.contents(id)?.focus();
+}
+
+function appMenueSetzen(): void {
+  const mac = process.platform === 'darwin';
+  const vorlage = appMenueVorlage(mac, app.getName(), {
+    neuerTab() {
+      const kunde = zustand.kunden.find((k) => k.id === zustand.aktiverKundeId);
+      const ziel = menueZiel();
+      if (!kunde || ziel?.art !== 'haupt') return;
+      const anwenderId = aktiverWegwerfId
+        ? 'wegwerf'
+        : (zustand.tabs.find((t) => t.id === ziel.tabId)?.anwenderId ?? (kunde.anwender.length === 1 ? kunde.anwender[0].id : null));
+      if (!anwenderId) return hinweisZeigen('Bitte zuerst einen Anwender wählen.');
+      befehlAusfuehren({ art: 'tabOeffnen', anwenderId, kundeId: kunde.id });
+      aktivenTabFokussieren();
+    },
+    tabSchliessen() {
+      const ziel = menueZiel();
+      if (ziel?.art === 'popup') ziel.fenster.close();
+      else if (ziel?.tabId) {
+        befehlAusfuehren({ art: 'tabSchliessen', tabId: ziel.tabId });
+        aktivenTabFokussieren();
+      }
+    },
+    tabWechseln(schritt) {
+      const kunde = zustand.kunden.find((k) => k.id === zustand.aktiverKundeId);
+      const ziel = menueZiel();
+      if (!kunde || ziel?.art !== 'haupt') return;
+      // Reihenfolge der Tab-Leiste: Tabs der Anwender, dann Wegwerf-Tabs.
+      const ids = [
+        ...zustand.tabs.filter((t) => kunde.anwender.some((a) => a.id === t.anwenderId)).map((t) => t.id),
+        ...[...wegwerfTabs].filter(([, w]) => w.kundeId === kunde.id).map(([id]) => id),
+      ];
+      const tabId = nachbarTab(ids, ziel.tabId, schritt);
+      if (!tabId) return;
+      befehlAusfuehren({ art: 'tabWaehlen', tabId });
+      aktivenTabFokussieren();
+    },
+    neuLaden(ohneCache) {
+      const ziel = menueZiel();
+      const wc = ziel?.art === 'popup' ? ziel.fenster.webContents : ziel?.tabId ? tabManager?.contents(ziel.tabId) : null;
+      if (ohneCache) wc?.reloadIgnoringCache();
+      else wc?.reload();
+    },
+    zoom(richtung) {
+      const ziel = menueZiel();
+      if (ziel?.art === 'popup') tabManager?.popupZoomen(ziel.fenster.webContents, richtung);
+      else if (ziel?.tabId) zoomen(ziel.tabId, richtung);
+    },
+    kundenSuche() {
+      if (menueZiel()?.art === 'haupt' && ui) sucheOeffnen(ui.webContents);
+    },
+    seitenleiste: () => befehlAusfuehren({ art: 'seitenleisteUmschalten' }),
+    devtools() {
+      const ziel = menueZiel();
+      const wc = ziel?.art === 'popup' ? ziel.fenster.webContents : ziel?.tabId ? tabManager?.contents(ziel.tabId) : null;
+      if (wc) devtoolsUmschalten(wc);
+    },
+  });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(vorlage));
+}
+
+function devtoolsUmschalten(wc: WebContents): void {
+  if (wc.isDevToolsOpened()) wc.closeDevTools();
+  else wc.openDevTools({ mode: 'detach' });
 }
 
 /** Rechtsklick in einer Seite oder einem Pop-up; Links öffnen in der Partition des Tabs. */
@@ -1146,6 +1230,12 @@ function testhakenInstallieren(tm: TabManager): void {
       if (process.platform === 'darwin') wc?.emit('zoom-changed', {}, 'in');
       else wc?.sendInputEvent({ type: 'mouseWheel', x: 50, y: 50, deltaX: 0, deltaY: 120, wheelTicksY: 1, modifiers: ['control'] });
     },
+    /** Eintrag des Anwendungsmenüs auslösen; Kürzel selbst kommen im Test nicht am Menü an. */
+    appMenueKlick(id: string): void {
+      const punkt = Menu.getApplicationMenu()?.getMenuItemById(id);
+      if (!punkt) throw new Error('Menüpunkt fehlt');
+      punkt.click();
+    },
     rechtsklick(tabId: string, x: number, y: number): void {
       letzteMenueVorlage = [];
       const wc = tm.contents(tabId);
@@ -1333,10 +1423,7 @@ app.on('web-contents-created', (_e, wc) => {
     if (input.type === 'keyDown' && devtoolsKuerzel(input) && tabManager) {
       ev.preventDefault();
       const ziel = tabManager.devtoolsZiel(wc, ui && !ui.isDestroyed() ? ui.webContents : null);
-      if (ziel) {
-        if (ziel.isDevToolsOpened()) ziel.closeDevTools();
-        else ziel.openDevTools({ mode: 'detach' });
-      }
+      if (ziel) devtoolsUmschalten(ziel);
       return;
     }
     const zoom = zoomTaste(input, process.platform === 'darwin');
@@ -1396,6 +1483,7 @@ app.whenReady().then(async () => {
     },
     anmeldungZiel: anmeldungZielzeile,
   });
+  appMenueSetzen();
   fensterOeffnen();
   bereit = true;
   app.on('activate', () => {
