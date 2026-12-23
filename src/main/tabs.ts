@@ -1,16 +1,19 @@
-import { BrowserWindow, WebContentsView, type BaseWindow, type Rectangle, type View, type WebContents } from 'electron';
+import { BrowserWindow, WebContentsView, type BaseWindow, type ContextMenuParams, type Rectangle, type View, type WebContents } from 'electron';
 import path from 'node:path';
 import { einsetzTabWaehlen } from './einsetzen';
 import { alsPopup, popupTitel } from './popup';
 import { sitzungFuer } from './sitzung';
 import { unsichtbarModus } from './unsichtbar';
 import { zoomStufe } from './zoom';
-import type { ZoomRichtung } from '../shared/api';
+import type { SuchRichtung, ZoomRichtung } from '../shared/api';
 
 export type TabEreignis =
   | { art: 'titel' | 'url' | 'hinweis'; tabId: string; wert: string }
   | { art: 'neuerTab'; ursprungTabId: string; url: string }
-  | { art: 'zoom'; tabId: string; richtung: ZoomRichtung };
+  | { art: 'zoom'; tabId: string; richtung: ZoomRichtung }
+  | { art: 'treffer'; tabId: string; treffer: number; nummer: number }
+  | { art: 'seiteGewechselt'; tabId: string }
+  | { art: 'seitenMenue'; tabId: string; wc: WebContents; klick: ContextMenuParams };
 
 type Eintrag = { partition: string; url: string; view: WebContentsView | null };
 
@@ -38,6 +41,8 @@ export class TabManager {
   private aktiv: string | null = null;
   /** Zuletzt fokussiertes Pop-up; ein Fokus im Inhalt eines Tabs oder ein Tabwechsel setzt es zurück (D-13). */
   private letztesPopup: BrowserWindow | null = null;
+  /** Letzte Suchanfrage; Ergebnisse älterer Anfragen verfallen. */
+  private suchAnfrage = 0;
   /** Ansicht, die über allen Tab-Ansichten bleibt (Download-Blase). */
   private oben: View | null = null;
 
@@ -113,6 +118,11 @@ export class TabManager {
     this.anordnen();
   }
 
+  /** false, solange die Oberfläche die Seite verdeckt (Dialog, Menü, Suche) oder der Kunde ruht: der Bereich ist dann leer. */
+  seiteFrei(): boolean {
+    return this.bereich.width > 0 && this.bereich.height > 0;
+  }
+
   navigieren(tabId: string, eingabe: string): void {
     const wc = this.contents(tabId);
     if (!wc) return;
@@ -138,6 +148,23 @@ export class TabManager {
 
   zoomSetzen(tabId: string, faktor: number): void {
     this.contents(tabId)?.setZoomFactor(faktor);
+  }
+
+  /** Suche auf der Seite; das Ergebnis kommt als Ereignis `treffer`. */
+  suchen(tabId: string, text: string, richtung: SuchRichtung): void {
+    const wc = this.contents(tabId);
+    if (!wc) return;
+    if (text === '') {
+      this.sucheBeenden(tabId);
+      return;
+    }
+    // Electron: `findNext: true` beginnt eine neue Suche, `false` geht zum nächsten Treffer.
+    this.suchAnfrage = wc.findInPage(text, { findNext: richtung === 'neu', forward: richtung !== 'zurueck' });
+  }
+
+  sucheBeenden(tabId: string): void {
+    this.suchAnfrage = 0;
+    this.contents(tabId)?.stopFindInPage('clearSelection');
   }
 
   /** Zoom eines Pop-ups, nur für dessen Lebensdauer; false, wenn `wc` kein Pop-up ist. */
@@ -237,7 +264,13 @@ export class TabManager {
 
   private verbinden(tabId: string, wc: WebContents): void {
     wc.on('page-title-updated', (_e, titel) => this.ereignis({ art: 'titel', tabId, wert: titel }));
-    wc.on('did-navigate', (_e, url) => this.merken(tabId, url));
+    wc.on('did-navigate', (_e, url) => {
+      this.merken(tabId, url);
+      this.ereignis({ art: 'seiteGewechselt', tabId });
+    });
+    wc.on('found-in-page', (_e, r) => {
+      if (r.finalUpdate && r.requestId === this.suchAnfrage) this.ereignis({ art: 'treffer', tabId, treffer: r.matches, nummer: r.activeMatchOrdinal });
+    });
     wc.on('did-navigate-in-page', (_e, url, hauptFrame) => {
       if (hauptFrame) this.merken(tabId, url);
     });
@@ -256,7 +289,9 @@ export class TabManager {
     this.ereignis({ art: 'url', tabId, wert: url });
   }
 
+  /** Gilt für Tabs und deren Pop-ups. */
   private fensterBehandlung(tabId: string, wc: WebContents): void {
+    wc.on('context-menu', (_e, klick) => this.ereignis({ art: 'seitenMenue', tabId, wc, klick }));
     wc.setWindowOpenHandler((details) => {
       let schemaOk = false;
       try {

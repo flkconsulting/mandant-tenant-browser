@@ -111,6 +111,10 @@ Der MTB wird nicht als Standardbrowser registriert; Links aus anderen Programmen
 
 Zoom (T-4): Cmd bzw. Strg mit „+“, „−“ und „0“, unter Windows auch Strg+Mausrad, von 50 bis 300 %. Der Zoom gilt nur für diesen Tab, auch wenn ein anderer Tab dieselbe Seite zeigt. Weicht er von 100 % ab, steht die Prozentzahl in der Adresszeile; ein Klick darauf setzt zurück. Die Stufe bleibt nach Tab-Schlaf, Ruhen und Neustart erhalten. Pop-ups zoomen für sich und beginnen immer mit 100 %.
 
+Rechtsklick in der Seite (T-5): auf einem Link „Link in neuem Tab öffnen“ (gleicher Anwender) und „Link-Adresse kopieren“, auf einem Bild „Bild kopieren“ und „Bild sichern“ (Download-Ordner des Kunden), in einem Feld „Ausschneiden“, „Kopieren“, „Einfügen“, „Alles auswählen“, sonst „Zurück“, „Vor“, „Neu laden“. Gilt auch in Pop-ups.
+
+Auf der Seite suchen (T-7): Cmd bzw. Strg+F öffnet eine Suchzeile unter der Adresszeile mit Trefferzahl. Enter geht zum nächsten, Umschalt+Enter zum vorherigen Treffer, Esc schließt. Die Suche endet auch beim Wechsel von Tab oder Seite. Eigene Suchfunktionen einer Web-Anwendung auf derselben Taste haben Vorrang.
+
 ## 6. Favoriten
 
 Favoriten gehören zum Anwender (D-6), nicht zum Kunden. Sie erscheinen als Leiste unter der Adresszeile, sobald der aktive Anwender mindestens einen Favoriten oder einen Ordner hat. Im Wegwerf-Tab gibt es keine Favoriten-Leiste.
@@ -220,10 +224,16 @@ D-7: Die DevTools zeigen die Seite des aktiven Tabs in einem eigenen Fenster. Si
 | DevTools des aktiven Tabs öffnen/schließen | F12 oder Cmd+Opt+I | F12 oder Ctrl+Shift+I |
 | Kunden und Anwender suchen | Cmd+K | Ctrl+K |
 | Seitenleiste ein-/ausklappen | Cmd+Shift+S | Ctrl+Shift+S |
+| Neuer Tab für den Anwender des aktiven Tabs | Cmd+T | Ctrl+T |
+| Tab schließen (im Pop-up: das Pop-up) | Cmd+W | Ctrl+W |
+| Fenster schließen | Cmd+Shift+W | Ctrl+Shift+W |
+| Nächster / vorheriger Tab des Kunden | Ctrl+Tab / Ctrl+Shift+Tab | Ctrl+Tab / Ctrl+Shift+Tab |
+| Tab neu laden / ohne Zwischenspeicher | Cmd+R / Cmd+Shift+R | Ctrl+R / Ctrl+Shift+R |
+| Auf der Seite suchen / nächster / vorheriger Treffer | Cmd+F / Cmd+G / Cmd+Shift+G | Ctrl+F / Ctrl+G / Ctrl+Shift+G |
 | Tab vergrößern / verkleinern / 100 % | Cmd+Plus / Cmd+Minus / Cmd+0 | Ctrl+Plus / Ctrl+Minus / Ctrl+0 oder Ctrl+Mausrad |
 | Adresse bestätigen | Eingabetaste in der Adresszeile | Eingabetaste in der Adresszeile |
 
-Weitere eigene Kürzel (z. B. für Tabwechsel) gibt es nicht.
+Alle Kürzel stehen auch im Menü der Anwendung. Solange ein Dialog offen ist, wirken die Tab-Kürzel nicht.
 
 ## 13. Bekannte Grenzen
 

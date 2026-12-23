@@ -43,6 +43,15 @@ describe('befehlPruefen', () => {
     expect(befehlPruefen({ ...n, startAdresse: 'x'.repeat(2049) })).toBeNull();
   });
 
+  it('prüft die Suche auf der Seite', () => {
+    const s = { art: 'seitensuche', text: 'abc', richtung: 'neu' };
+    expect(befehlPruefen(s)).toEqual(s);
+    expect(befehlPruefen({ ...s, text: '' })).not.toBeNull();
+    expect(befehlPruefen({ ...s, text: 'x'.repeat(201) })).toBeNull();
+    expect(befehlPruefen({ ...s, richtung: 'x' })).toBeNull();
+    expect(befehlPruefen({ art: 'seitensucheBeenden', x: 1 })).toEqual({ art: 'seitensucheBeenden' });
+  });
+
   it('prüft den Zoom-Befehl', () => {
     const z = { art: 'zoom', tabId: 't', richtung: 'groesser' };
     expect(befehlPruefen(z)).toEqual(z);

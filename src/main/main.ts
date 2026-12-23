@@ -1,8 +1,8 @@
-import { app, BrowserWindow, dialog, Menu, shell, type DownloadItem, type MenuItemConstructorOptions, type WebContents, type WebFrameMain } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, Menu, shell, type DownloadItem, type MenuItemConstructorOptions, type WebContents, type WebFrameMain } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type BlasenBefehl, type OberflaechenStand, type ZoomRichtung } from '../shared/api';
+import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type BlasenBefehl, type OberflaechenStand, type SuchRichtung, type ZoomRichtung } from '../shared/api';
 import type { Anmeldedaten, AppZustand, Id } from '../shared/model';
 import { kundenAnsicht } from './ansicht';
 import { ipcAnfragenRegistrieren, ipcBlaseRegistrieren, ipcRegistrieren } from './ipc';
@@ -10,7 +10,9 @@ import { anmeldedatenBereinigen, anmeldedatenSetzen } from './anmeldedaten';
 import { einsetzenEntscheiden, feldAbfragen, hostVon, feldBestaetigen, MELDUNG_EIGENER_PROZESS, mitZeitlimit, rahmenEigenerProzess, zielzeile } from './einsetzen';
 import type { FeldArt } from '../shared/feldart';
 import { menueVorlage } from './favoritenmenue';
+import { appMenueVorlage, nachbarTab } from './appmenue';
 import { tabMenueVorlage } from './tabmenue';
+import { seitenMenueVorlage } from './seitenmenue';
 import {
   anwenderAendern,
   startAdressenAendern,
@@ -76,6 +78,8 @@ let tabManager: TabManager | null = null;
 // Wegwerf-Tabs nur im Hauptprozess; nie im AppZustand, nie auf der Platte.
 const wegwerfTabs = new Map<string, { kundeId: Id; partition: string; titel: string; url: string; zoom?: number }>();
 let aktiverWegwerfId: string | null = null;
+/** Suche auf der Seite eines Tabs; endet mit Tab- oder Seitenwechsel. */
+let seitensuche: { tabId: string; text: string; treffer: number; nummer: number } | null = null;
 const downloads = new Downloadliste();
 const laufendeDownloads = new Map<string, DownloadItem>();
 let downloadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -137,6 +141,7 @@ function stand(): OberflaechenStand {
     seitenleisteEingeklappt: zustand.seitenleisteEingeklappt,
     favoritenleisteAusgeblendet: zustand.favoritenleisteAusgeblendet,
     hinweis: meldung ?? ladeHinweis,
+    seitensuche: seitensuche ? { text: seitensuche.text, treffer: seitensuche.treffer, nummer: seitensuche.nummer } : null,
     downloads: downloads.ansicht(),
     downloadBlaseOffen: blase?.istOffen() ?? false,
     version: app.getVersion(),
@@ -244,12 +249,25 @@ function hinweisZeigen(text: string): void {
   senden();
 }
 
+function seitensucheBeenden(): void {
+  if (seitensuche) tabManager?.sucheBeenden(seitensuche.tabId);
+  seitensuche = null;
+}
+
+function seitensuchen(text: string, richtung: SuchRichtung): void {
+  if (!seitensuche) return;
+  seitensuche = text === '' ? { ...seitensuche, text, treffer: 0, nummer: 0 } : { ...seitensuche, text };
+  tabManager?.suchen(seitensuche.tabId, text, richtung);
+  if (text === '') senden();
+}
+
 /** Aktiven Tab laden (falls nötig) und zeigen; bei ruhendem Kunden nichts zeigen. */
 function sichtbarMachen(): void {
   const tm = tabManager;
   if (!tm) return;
   const kunde = zustand.kunden.find((k) => k.id === zustand.aktiverKundeId);
   const id = aktiverWegwerfId ?? zustand.aktiverTabId;
+  if (seitensuche && (seitensuche.tabId !== id || !kunde || kunde.ruhend)) seitensucheBeenden();
   if (!kunde || kunde.ruhend || !id) {
     tm.zeigen(null);
     return;
@@ -465,6 +483,22 @@ function ereignisBehandeln(e: TabEreignis): void {
     hinweisZeigen(e.wert);
     return;
   }
+  if (e.art === 'seitenMenue') {
+    seitenMenueZeigen(e);
+    return;
+  }
+  if (e.art === 'treffer') {
+    if (seitensuche?.tabId !== e.tabId) return;
+    seitensuche = { ...seitensuche, treffer: e.treffer, nummer: e.nummer };
+    senden();
+    return;
+  }
+  if (e.art === 'seiteGewechselt') {
+    if (seitensuche?.tabId !== e.tabId) return;
+    seitensucheBeenden();
+    senden();
+    return;
+  }
   if (e.art === 'zoom') {
     zoomen(e.tabId, e.richtung);
     return;
@@ -542,6 +576,129 @@ function menueZeigen(b: Befehl & { x: number; y: number }, vorlage: MenuItemCons
   }
   if (!ui || ui.isDestroyed()) return;
   Menu.buildFromTemplate(vorlage).popup({ window: ui, x: Math.round(b.x), y: Math.round(b.y) });
+}
+
+/**
+ * Ziel eines Menüeintrags nach dem Fenster im Fokus: Hauptfenster → aktiver Tab (nur wenn kein Dialog die Seite verdeckt),
+ * Pop-up → das Pop-up; DevTools-Fenster oder keines → null.
+ */
+function menueZiel(): { art: 'haupt'; tabId: string | null } | { art: 'popup'; fenster: BrowserWindow } | null {
+  const tm = tabManager;
+  if (!tm || !ui || ui.isDestroyed()) return null;
+  const fenster = testHaken() ? ui : BrowserWindow.getFocusedWindow();
+  if (fenster === ui) return tm.seiteFrei() ? { art: 'haupt', tabId: aktiverWegwerfId ?? zustand.aktiverTabId } : null;
+  return fenster && tm.popups().includes(fenster.webContents) ? { art: 'popup', fenster } : null;
+}
+
+/** Den aktiven Tab nach einem Tastenkürzel fokussieren, damit man dort weitertippt. */
+function aktivenTabFokussieren(): void {
+  const id = aktiverWegwerfId ?? zustand.aktiverTabId;
+  if (id) tabManager?.contents(id)?.focus();
+}
+
+function appMenueSetzen(): void {
+  const mac = process.platform === 'darwin';
+  const vorlage = appMenueVorlage(mac, app.getName(), {
+    neuerTab() {
+      const kunde = zustand.kunden.find((k) => k.id === zustand.aktiverKundeId);
+      const ziel = menueZiel();
+      if (!kunde || ziel?.art !== 'haupt') return;
+      const anwenderId = aktiverWegwerfId
+        ? 'wegwerf'
+        : (zustand.tabs.find((t) => t.id === ziel.tabId)?.anwenderId ?? (kunde.anwender.length === 1 ? kunde.anwender[0].id : null));
+      if (!anwenderId) return hinweisZeigen('Bitte zuerst einen Anwender wählen.');
+      befehlAusfuehren({ art: 'tabOeffnen', anwenderId, kundeId: kunde.id });
+      aktivenTabFokussieren();
+    },
+    tabSchliessen() {
+      const ziel = menueZiel();
+      if (ziel?.art === 'popup') ziel.fenster.close();
+      else if (ziel?.tabId) {
+        befehlAusfuehren({ art: 'tabSchliessen', tabId: ziel.tabId });
+        aktivenTabFokussieren();
+      }
+    },
+    tabWechseln(schritt) {
+      const kunde = zustand.kunden.find((k) => k.id === zustand.aktiverKundeId);
+      const ziel = menueZiel();
+      if (!kunde || ziel?.art !== 'haupt') return;
+      // Reihenfolge der Tab-Leiste: Tabs der Anwender, dann Wegwerf-Tabs.
+      const ids = [
+        ...zustand.tabs.filter((t) => kunde.anwender.some((a) => a.id === t.anwenderId)).map((t) => t.id),
+        ...[...wegwerfTabs].filter(([, w]) => w.kundeId === kunde.id).map(([id]) => id),
+      ];
+      const tabId = nachbarTab(ids, ziel.tabId, schritt);
+      if (!tabId) return;
+      befehlAusfuehren({ art: 'tabWaehlen', tabId });
+      aktivenTabFokussieren();
+    },
+    neuLaden(ohneCache) {
+      const ziel = menueZiel();
+      const wc = ziel?.art === 'popup' ? ziel.fenster.webContents : ziel?.tabId ? tabManager?.contents(ziel.tabId) : null;
+      if (ohneCache) wc?.reloadIgnoringCache();
+      else wc?.reload();
+    },
+    zoom(richtung) {
+      const ziel = menueZiel();
+      if (ziel?.art === 'popup') tabManager?.popupZoomen(ziel.fenster.webContents, richtung);
+      else if (ziel?.tabId) zoomen(ziel.tabId, richtung);
+    },
+    kundenSuche() {
+      if (menueZiel()?.art === 'haupt' && ui) sucheOeffnen(ui.webContents);
+    },
+    seitensuche() {
+      const ziel = menueZiel();
+      if (ziel?.art !== 'haupt' || !ziel.tabId || !ui) return;
+      seitensuche ??= { tabId: ziel.tabId, text: '', treffer: 0, nummer: 0 };
+      senden();
+      ui.webContents.focus();
+      aufforderungSenden({ art: 'seitensucheFokus' });
+    },
+    weitersuchen(richtung) {
+      if (menueZiel()?.art === 'haupt' && seitensuche?.text) seitensuchen(seitensuche.text, richtung);
+    },
+    seitenleiste: () => befehlAusfuehren({ art: 'seitenleisteUmschalten' }),
+    devtools() {
+      const ziel = menueZiel();
+      const wc = ziel?.art === 'popup' ? ziel.fenster.webContents : ziel?.tabId ? tabManager?.contents(ziel.tabId) : null;
+      if (wc) devtoolsUmschalten(wc);
+    },
+  });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(vorlage));
+}
+
+function devtoolsUmschalten(wc: WebContents): void {
+  if (wc.isDevToolsOpened()) wc.closeDevTools();
+  else wc.openDevTools({ mode: 'detach' });
+}
+
+/** Rechtsklick in einer Seite oder einem Pop-up; Links öffnen in der Partition des Tabs. */
+function seitenMenueZeigen({ tabId, wc, klick }: Extract<TabEreignis, { art: 'seitenMenue' }>): void {
+  const vorlage = seitenMenueVorlage(
+    klick,
+    { zurueck: wc.navigationHistory.canGoBack(), vor: wc.navigationHistory.canGoForward() },
+    {
+      linkOeffnen: (url) => ereignisBehandeln({ art: 'neuerTab', ursprungTabId: tabId, url }),
+      textKopieren: (text) => clipboard.writeText(text),
+      bildKopieren: () => wc.copyImageAt(klick.x, klick.y),
+      bildSichern: (url) => wc.downloadURL(url),
+      ausschneiden: () => wc.cut(),
+      kopieren: () => wc.copy(),
+      einfuegen: () => wc.paste(),
+      allesAuswaehlen: () => wc.selectAll(),
+      zurueck: () => wc.navigationHistory.goBack(),
+      vor: () => wc.navigationHistory.goForward(),
+      neuLaden: () => wc.reload(),
+    },
+  );
+  if (testHaken()) {
+    letzteMenueVorlage = vorlage;
+    return;
+  }
+  const fenster = BrowserWindow.fromWebContents(wc) ?? ui;
+  if (!fenster || fenster.isDestroyed()) return;
+  // Ohne `frame`: Damit böte macOS seine KI-Schreibwerkzeuge für Kundendaten an.
+  Menu.buildFromTemplate(vorlage).popup({ window: fenster, sourceType: klick.menuSourceType });
 }
 
 function aufforderungSenden(a: Aufforderung): void {
@@ -741,6 +898,14 @@ function befehlAusfuehren(b: Befehl): void {
       return;
     case 'neuLaden':
       tm.neuLaden(b.tabId);
+      return;
+    case 'seitensuche':
+      seitensuchen(b.text, b.richtung);
+      return;
+    case 'seitensucheBeenden':
+      seitensucheBeenden();
+      senden();
+      aktivenTabFokussieren();
       return;
     case 'zoom':
       zoomen(b.tabId, b.richtung);
@@ -1112,6 +1277,18 @@ function testhakenInstallieren(tm: TabManager): void {
       if (process.platform === 'darwin') wc?.emit('zoom-changed', {}, 'in');
       else wc?.sendInputEvent({ type: 'mouseWheel', x: 50, y: 50, deltaX: 0, deltaY: 120, wheelTicksY: 1, modifiers: ['control'] });
     },
+    /** Eintrag des Anwendungsmenüs auslösen; Kürzel selbst kommen im Test nicht am Menü an. */
+    appMenueKlick(id: string): void {
+      const punkt = Menu.getApplicationMenu()?.getMenuItemById(id);
+      if (!punkt) throw new Error('Menüpunkt fehlt');
+      punkt.click();
+    },
+    rechtsklick(tabId: string, x: number, y: number): void {
+      letzteMenueVorlage = [];
+      const wc = tm.contents(tabId);
+      wc?.sendInputEvent({ type: 'mouseDown', button: 'right', x, y, clickCount: 1 });
+      wc?.sendInputEvent({ type: 'mouseUp', button: 'right', x, y, clickCount: 1 });
+    },
     devtoolsSchliessen(): void {
       for (const t of zustand.tabs) {
         const wc = tm.contents(t.id);
@@ -1293,10 +1470,7 @@ app.on('web-contents-created', (_e, wc) => {
     if (input.type === 'keyDown' && devtoolsKuerzel(input) && tabManager) {
       ev.preventDefault();
       const ziel = tabManager.devtoolsZiel(wc, ui && !ui.isDestroyed() ? ui.webContents : null);
-      if (ziel) {
-        if (ziel.isDevToolsOpened()) ziel.closeDevTools();
-        else ziel.openDevTools({ mode: 'detach' });
-      }
+      if (ziel) devtoolsUmschalten(ziel);
       return;
     }
     const zoom = zoomTaste(input, process.platform === 'darwin');
@@ -1356,6 +1530,7 @@ app.whenReady().then(async () => {
     },
     anmeldungZiel: anmeldungZielzeile,
   });
+  appMenueSetzen();
   fensterOeffnen();
   bereit = true;
   app.on('activate', () => {
