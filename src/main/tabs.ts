@@ -1,4 +1,4 @@
-import { BrowserWindow, WebContentsView, type BaseWindow, type ContextMenuParams, type NavigationEntry, type Rectangle, type View, type WebContents } from 'electron';
+import { BrowserWindow, WebContentsView, type BaseWindow, type WebPreferences, type ContextMenuParams, type NavigationEntry, type Rectangle, type View, type WebContents } from 'electron';
 import path from 'node:path';
 import { einsetzTabWaehlen } from './einsetzen';
 import { alsPopup, popupTitel } from './popup';
@@ -10,7 +10,9 @@ import type { SuchRichtung, TabLage, ZoomRichtung } from '../shared/api';
 
 export type TabEreignis =
   | { art: 'titel' | 'url' | 'hinweis'; tabId: string; wert: string }
-  | { art: 'neuerTab'; ursprungTabId: string; url: string }
+  /** `inhalt`: von der Seite geöffnetes Fenster, das als Tab übernommen wird; sonst lädt der Tab `url` selbst. */
+  | { art: 'neuerTab'; ursprungTabId: string; url: string; inhalt?: WebContents }
+  | { art: 'geschlossen'; tabId: string }
   | { art: 'zoom'; tabId: string; richtung: ZoomRichtung }
   | { art: 'treffer'; tabId: string; treffer: number; nummer: number }
   | { art: 'seiteGewechselt'; tabId: string }
@@ -46,6 +48,24 @@ export function adresseAus(eingabe: string): string | null {
   }
 }
 
+/** Einstellungen einer Tab-Ansicht (ohne Sitzung). */
+function tabEinstellungen(zoom: number): WebPreferences {
+  return {
+    preload: path.join(__dirname, 'tab-preload.js'),
+    contextIsolation: true,
+    sandbox: true,
+    nodeIntegration: false,
+    // Kein Node in Rahmen (sandbox): Die Einstellung lässt nur den Tab-Preload auch in eingebetteten Rahmen laufen,
+    // damit die WebAuthn-Regeln (D-1, D-20) dort greifen und jeder Rahmen seine Feldart meldet (D-16).
+    // Der Preload gibt der Seite nichts frei (tests/e2e/unterrahmen.spec.ts).
+    nodeIntegrationInSubFrames: true,
+    backgroundThrottling: !unsichtbarModus(),
+    // Je Tab eigener Zoom; der Standard von Chromium gilt für alle Tabs derselben Website und Partition.
+    zoomMode: 'isolated',
+    zoomFactor: zoom,
+  };
+}
+
 export class TabManager {
   private readonly tabs = new Map<string, Eintrag>();
   private readonly popupFenster: BrowserWindow[] = [];
@@ -73,8 +93,8 @@ export class TabManager {
   private alleSchliessen(): void {
     for (const eintrag of this.tabs.values()) {
       const view = eintrag.view;
-      if (view && !view.webContents.isDestroyed()) view.webContents.close();
       eintrag.view = null;
+      if (view && !view.webContents.isDestroyed()) view.webContents.close();
     }
     this.tabs.clear();
     this.lagen.clear();
@@ -82,28 +102,15 @@ export class TabManager {
     for (const f of this.popupFenster.splice(0)) if (!f.isDestroyed()) f.destroy();
   }
 
-  oeffnen(tabId: string, partition: string, url: string, zoom = 1): void {
+  /** `inhalt`: vorhandenes Fenster einer Seite übernehmen, statt `url` zu laden; es bringt Sitzung und Einstellungen mit. */
+  oeffnen(tabId: string, partition: string, url: string, zoom = 1, inhalt?: WebContents): void {
     let eintrag = this.tabs.get(tabId);
     if (eintrag?.view) return;
     eintrag = eintrag ?? { partition, url, view: null };
     eintrag.url = url;
-    const view = new WebContentsView({
-      webPreferences: {
-        session: sitzungFuer(eintrag.partition),
-        preload: path.join(__dirname, 'tab-preload.js'),
-        contextIsolation: true,
-        sandbox: true,
-        nodeIntegration: false,
-        // Kein Node in Rahmen (sandbox): Die Einstellung lässt nur den Tab-Preload auch in eingebetteten Rahmen laufen,
-        // damit die WebAuthn-Regeln (D-1, D-20) dort greifen und jeder Rahmen seine Feldart meldet (D-16).
-        // Der Preload gibt der Seite nichts frei (tests/e2e/unterrahmen.spec.ts).
-        nodeIntegrationInSubFrames: true,
-        backgroundThrottling: !unsichtbarModus(),
-        // Je Tab eigener Zoom; der Standard von Chromium gilt für alle Tabs derselben Website und Partition.
-        zoomMode: 'isolated',
-        zoomFactor: zoom,
-      },
-    });
+    const view = new WebContentsView(
+      inhalt ? { webContents: inhalt } : { webPreferences: { ...tabEinstellungen(zoom), session: sitzungFuer(eintrag.partition) } },
+    );
     eintrag.view = view;
     this.tabs.set(tabId, eintrag);
     view.setVisible(false);
@@ -111,6 +118,14 @@ export class TabManager {
     // Erneutes Hinzufügen legt eine vorhandene Kind-Ansicht nach oben (Electron View.addChildView).
     if (this.oben) this.fenster.contentView.addChildView(this.oben);
     this.verbinden(tabId, view.webContents);
+    if (inhalt) {
+      // Die öffnende Seite darf ihr Fenster selbst schließen; dann verschwindet auch der Tab.
+      inhalt.once('destroyed', () => {
+        if (this.tabs.get(tabId)?.view === view && !this.fenster.isDestroyed()) this.ereignis({ art: 'geschlossen', tabId });
+      });
+      this.anordnen();
+      return;
+    }
     const verlauf = eintrag.verlauf;
     delete eintrag.verlauf;
     // Nur wenn der Verlauf zur verlangten Adresse gehört; sonst zählt die Adresse.
@@ -228,11 +243,13 @@ export class TabManager {
   entladen(tabId: string): void {
     const eintrag = this.tabs.get(tabId);
     if (!eintrag?.view) return;
-    const wc = eintrag.view.webContents;
-    if (!wc.isDestroyed()) eintrag.verlauf = verlaufMerken(wc.navigationHistory.getAllEntries(), wc.navigationHistory.getActiveIndex());
+    // Hat die Seite ihr Fenster selbst geschlossen, ist `webContents` hier schon weg (Electron, trotz Typ).
+    const wc = eintrag.view.webContents as WebContents | undefined;
+    if (wc && !wc.isDestroyed()) eintrag.verlauf = verlaufMerken(wc.navigationHistory.getAllEntries(), wc.navigationHistory.getActiveIndex());
     this.lagen.delete(tabId);
-    this.abbauen(eintrag.view);
+    const view = eintrag.view;
     eintrag.view = null;
+    this.abbauen(view);
     this.popupsSchliessen(tabId);
     if (this.aktiv === tabId) this.aktiv = null;
   }
@@ -307,7 +324,8 @@ export class TabManager {
 
   private abbauen(view: WebContentsView): void {
     this.fenster.contentView.removeChildView(view);
-    if (!view.webContents.isDestroyed()) view.webContents.close();
+    const wc = view.webContents as WebContents | undefined;
+    if (wc && !wc.isDestroyed()) wc.close();
   }
 
   private anordnen(): void {
@@ -386,6 +404,21 @@ export class TabManager {
               zoomMode: 'isolated',
               zoomFactor: 1,
             },
+          },
+        };
+      }
+      if (details.url === 'about:blank') {
+        // Leeres Fenster, das die Seite danach selbst füllt (z. B. Office-Dokument in SharePoint): Sie braucht das echte
+        // Fenster. Mit „deny“ bekäme sie null, ließe den leeren Tab stehen und öffnete die Adresse in einem zweiten.
+        return {
+          action: 'allow',
+          outlivesOpener: true,
+          overrideBrowserWindowOptions: { webPreferences: tabEinstellungen(1) },
+          createWindow: (optionen) => {
+            const { webContents: inhalt } = optionen as { webContents?: WebContents };
+            if (!inhalt) throw new Error('Fenster ohne Inhalt');
+            this.ereignis({ art: 'neuerTab', ursprungTabId: tabId, url: details.url, inhalt });
+            return inhalt;
           },
         };
       }
