@@ -80,6 +80,7 @@ Je Zeile Mac und Windows getrennt eintragen.
 | Zoom je Tab (Windows auch Strg+Mausrad) | | | |
 | Rechtsklickmenü auf Link, Textfeld, Fläche | | | |
 | Seite als PDF sichern | | | |
+| Excel-Datei aus SharePoint in genau einem Tab (ab 1.4.1) | | | |
 
 ## Befunde
 
