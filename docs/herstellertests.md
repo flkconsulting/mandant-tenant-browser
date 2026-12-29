@@ -169,8 +169,9 @@ npx @electron/fuses read --app "<Pfad zur installierten .exe>"
 4. Mit Plus, Minus und 0 zoomen, unter Windows zusätzlich Strg+Mausrad. Der andere Tab behält seine Stufe.
 5. Rechtsklick auf einen Link, in ein Textfeld und auf eine leere Fläche: Das Menü erscheint passend.
 6. Mit Umschalt+P die Seite als PDF sichern: Die Datei liegt im Download-Ordner des Kunden.
+7. Ab 1.4.1: Im Test-Tenant in SharePoint eine Excel-Datei im Browser öffnen: Es entsteht genau ein neuer Tab, kein leerer daneben (T-12).
 
-**Erwartet:** Alle sechs Punkte wie beschrieben.
+**Erwartet:** Alle sieben Punkte wie beschrieben.
 
 **Bei Abweichung:** Befund mit Taste und Betriebssystem ins Protokoll.
 
