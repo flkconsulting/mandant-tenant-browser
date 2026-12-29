@@ -1,6 +1,6 @@
 # Herstellertests: Anleitung
 
-Diese Anleitung führt Frank durch die Tests, die nur lokal auf Mac und Windows laufen können (Server kann sie nicht). Sie gehören vor jede Auslieferung einer neuen Fassung. Das Ergebnis kommt in ein Protokoll (siehe Abschnitt „Protokoll anlegen“). Hintergründe: `docs/installation.md`, Bedienung: `docs/bedienung.md`, Befunde `planning/FINDINGS.md` (F-1, F-5, F-10), Entscheidungen `planning/DECISIONS.md` (D-1, D-20, D-21).
+Diese Anleitung führt Frank durch die Tests, die nur lokal auf Mac und Windows laufen können (Server kann sie nicht). Sie gehören vor jede Auslieferung einer neuen Fassung. Vorläufig wird kein Windows-Installer ausgeliefert (D-31): Test c, Test e und die Windows-Teile von d und f entfallen, bis es wieder ein Windows-Paket gibt; im Protokoll stehen sie dann als „nicht geprüft“. Das Ergebnis kommt in ein Protokoll (siehe Abschnitt „Protokoll anlegen“). Hintergründe: `docs/installation.md`, Bedienung: `docs/bedienung.md`, Befunde `planning/FINDINGS.md` (F-1, F-5, F-10), Entscheidungen `planning/DECISIONS.md` (D-1, D-20, D-21, D-31).
 
 Grundregeln:
 - Getestet wird mit einem **Test-Tenant** und Testkonten, nie mit echten Kundendaten.
