@@ -329,7 +329,7 @@ function aenderung(speichern = true): void {
 
 // ---------- Tabs ----------
 
-function tabOeffnen(anwenderId: Id, url: string, aktivieren = true): string | null {
+function tabOeffnen(anwenderId: Id, url: string, aktivieren = true, inhalt?: WebContents): string | null {
   const tm = tabManager;
   if (!tm) return null;
   try {
@@ -351,7 +351,7 @@ function tabOeffnen(anwenderId: Id, url: string, aktivieren = true): string | nu
         tabs: z.tabs.map((t) => (alt && t.id === alt.id ? alt : t)),
       };
     }
-    tm.oeffnen(tab.id, partition, url);
+    tm.oeffnen(tab.id, partition, url, 1, inhalt);
     aenderung();
     return tab.id;
   } catch {
@@ -360,12 +360,12 @@ function tabOeffnen(anwenderId: Id, url: string, aktivieren = true): string | nu
   }
 }
 
-function wegwerfTabOeffnen(kundeId: Id, url: string, partition: string = wegwerfPartition(), aktivieren = true): string | null {
+function wegwerfTabOeffnen(kundeId: Id, url: string, partition: string = wegwerfPartition(), aktivieren = true, inhalt?: WebContents): string | null {
   const tm = tabManager;
   if (!tm || !zustand.kunden.some((k) => k.id === kundeId)) return null;
   const tabId = randomUUID();
   wegwerfTabs.set(tabId, { kundeId, partition, titel: url, url });
-  tm.oeffnen(tabId, partition, url);
+  tm.oeffnen(tabId, partition, url, 1, inhalt);
   if (aktivieren) {
     aktiverWegwerfId = tabId;
     zustand = { ...zustand, aktiverKundeId: kundeId };
@@ -543,18 +543,22 @@ function ereignisBehandeln(e: TabEreignis): void {
     zoomen(e.tabId, e.richtung);
     return;
   }
+  if (e.art === 'geschlossen') {
+    befehlAusfuehren({ art: 'tabSchliessen', tabId: e.tabId });
+    return;
+  }
   if (e.art === 'neuerTab') {
     // Nur der Tab in Sicht darf die Ansicht umschalten; ein Tab im Hintergrund öffnet leise im Hintergrund.
     const ursprung = zustand.tabs.find((t) => t.id === e.ursprungTabId);
     if (ursprung) {
       const kunde = zustand.kunden.find((k) => k.anwender.some((a) => a.id === ursprung.anwenderId));
       const inSicht = !aktiverWegwerfId && zustand.aktiverTabId === ursprung.id && zustand.aktiverKundeId === kunde?.id;
-      tabOeffnen(ursprung.anwenderId, e.url, inSicht);
+      tabOeffnen(ursprung.anwenderId, e.url, inSicht, e.inhalt);
       return;
     }
     const w = wegwerfTabs.get(e.ursprungTabId);
     // target=_blank aus einem Wegwerf-Tab: weiterer Wegwerf-Tab in derselben Wegwerf-Partition.
-    if (w) wegwerfTabOeffnen(w.kundeId, e.url, w.partition, aktiverWegwerfId === e.ursprungTabId && zustand.aktiverKundeId === w.kundeId);
+    if (w) wegwerfTabOeffnen(w.kundeId, e.url, w.partition, aktiverWegwerfId === e.ursprungTabId && zustand.aktiverKundeId === w.kundeId, e.inhalt);
     return;
   }
   const w = wegwerfTabs.get(e.tabId);

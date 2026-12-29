@@ -105,7 +105,7 @@ Adresse eingeben: In die Adresszeile tippen, Eingabetaste. Regeln:
 - Ohne Schema muss die Eingabe einen Punkt enthalten und darf kein Leerzeichen haben; dann wird `https://` ergänzt.
 - Andere Schemata (z. B. `file:`) und Eingaben ohne Punkt (z. B. Suchbegriffe) werden abgelehnt: Hinweis „Keine Adresse“. Es gibt keine Suche über die Adresszeile.
 
-Links, die eine Seite in einem neuen Tab öffnen, erscheinen als neuer Tab desselben Anwenders (bei Wegwerf-Tabs: desselben Wegwerf-Bereichs). Pop-ups, für die eine Seite ausdrücklich ein eigenes Fenster verlangt (z. B. MFA bei der Anmeldung), öffnen sich in einem eigenen Fenster mit derselben Anmeldung; im Fenstertitel steht Kunde und Anwender-Kürzel.
+Links, die eine Seite in einem neuen Tab öffnen, erscheinen als neuer Tab desselben Anwenders (bei Wegwerf-Tabs: desselben Wegwerf-Bereichs). Öffnet eine Seite erst ein leeres Fenster und lädt dann die Adresse hinein (z. B. Office-Dokumente in SharePoint), bleibt es bei diesem einen Tab; schließt die Seite ihr Fenster wieder, verschwindet er. Pop-ups, für die eine Seite ausdrücklich ein eigenes Fenster verlangt (z. B. MFA bei der Anmeldung), öffnen sich in einem eigenen Fenster mit derselben Anmeldung; im Fenstertitel steht Kunde und Anwender-Kürzel.
 
 Der MTB wird nicht als Standardbrowser registriert; Links aus anderen Programmen kommen hier nicht an.
 
