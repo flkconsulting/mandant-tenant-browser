@@ -24,12 +24,28 @@ Verwechslungsschutz: Die Farbe gehört zum Kunden, das Kürzel zum Anwender. Bei
 
 ## 2. Aufbau des Fensters
 
-- Links die Seitenleiste mit allen Kunden und deren Anwendern. Ganz unten links steht die Version des MTB (eingeklappt nur die Nummer).
+- Links die Seitenleiste mit dem Suchfeld und allen Kunden. Aufgeklappt ist nur der gewählte Kunde mit seinen Anwendern. Ganz unten links steht die Version des MTB (eingeklappt nur die Nummer).
 - Oben die Tab-Leiste des gewählten Kunden. Jeder Tab zeigt das Kürzel des Anwenders, den Seitentitel und ein „×“ zum Schließen.
 - Darunter die Adresszeile mit Zurück, Vor, Neu laden. Davor stehen Kunde und Anwender des aktiven Tabs als Markierungen.
 - Unter der Adresszeile, falls der Anwender Favoriten hat: die Favoriten-Leiste.
 - Darunter die Seite.
 - Hinweise (z. B. „Keine Adresse“) erscheinen als Zeile über der Seite und lassen sich mit „×“ schließen.
+
+### Seitenleiste: Übersicht und Suche
+
+- Anwender stehen in zwei Zeilen: oben der Name, darunter die Domain (Teil nach dem „@“). Ohne „@“ im Namen steht dort der Host der Start-Adresse, falls es eine gibt.
+- Die Zahl rechts nennt die offenen Tabs. Ein gelber Punkt zeigt, dass Anmeldedaten hinterlegt sind.
+- Die Schaltflächen einer Zeile (z. B. „+“, „🔑“, „✎“, „×“, „Ruhen“) erscheinen, sobald der Mauszeiger auf der Zeile steht oder sie per Tabulatortaste erreicht werden.
+- „Zuletzt benutzt“ zeigt ab sieben nicht ruhenden Kunden die letzten drei (ohne den gewählten). Maßgeblich ist der zuletzt angesehene Tab; Kunden ohne offenen Tab erscheinen dort nicht.
+- Ruhende Kunden stehen unten im Abschnitt „Ruhend“, der sich per Klick auf- und zuklappen lässt.
+
+Suchen: In das Feld oben tippen oder Cmd+K (Windows: Strg+K) drücken; das geht auch, wenn die Seite den Tastaturfokus hat, und klappt eine eingeklappte Leiste aus. Gesucht wird in Kundennamen und Anwendernamen samt Domain; mehrere Wörter lassen sich kombinieren (z. B. „max contoso“). Pfeiltasten wählen, die Eingabetaste oder ein Klick öffnet, „Esc“ schließt. Solange Treffer angezeigt werden, ist die Seite ausgeblendet.
+
+- Treffer Kunde: wechselt zum Kunden.
+- Treffer Anwender: wechselt zu dessen zuletzt angesehenem Tab; hat er keinen, öffnet sich ein neuer.
+- Ruht der Kunde, wird er dabei fortgesetzt. Geladen wird nur der gewählte Tab.
+
+Webseiten, die Cmd+K bzw. Strg+K selbst verwenden, bekommen das Kürzel im MTB nicht.
 
 ### Seitenleiste ein- und ausklappen
 
@@ -47,13 +63,13 @@ Kunde löschen: In der Zeile des Kunden „×“. Der Bestätigungsdialog nennt,
 
 ### Ruhen und Fortsetzen
 
-Kunde ruhen lassen: In der Zeile des Kunden „Ruhen“. Alle Tabs des Kunden werden entladen und belegen keinen Speicher. Anmeldungen und Tab-Liste bleiben erhalten. Ruhende Kunden stehen in der Gruppe „Ruhende Kunden“ und zeigen, wie viele Tabs entladen sind.
+Kunde ruhen lassen: In der Zeile des Kunden „Ruhen“. Alle Tabs des Kunden werden entladen und belegen keinen Speicher. Anmeldungen und Tab-Liste bleiben erhalten. Ruhende Kunden stehen im Abschnitt „Ruhend“ und zeigen, wie viele Tabs entladen sind.
 
 Fortsetzen: „Fortsetzen“ in der Zeile oder im Hauptbereich des ruhenden Kunden. Die Tabs werden aus der Liste neu geladen.
 
 ### Tab-Schlaf
 
-Auch bei aktiven Kunden werden Tabs entladen, die länger als 30 Minuten nicht angesehen wurden (außer dem aktiven Tab). Beim Anwählen laden sie wieder. Die Schwelle ist derzeit nicht in der Oberfläche einstellbar.
+Auch bei aktiven Kunden werden Tabs entladen, die länger als 30 Minuten nicht angesehen wurden (außer dem aktiven Tab). Beim Anwählen laden sie wieder, mit Verlauf (Zurück/Vor), Scrollposition und eingegebenem Text (T-8). Passwortfelder bleiben leer, und Anwendungen, die ihre Eingaben selbst verwalten, können Text trotzdem verlieren. Dasselbe gilt beim Fortsetzen eines ruhenden Kunden. Der MTB merkt sich das nur im Arbeitsspeicher: Nach einem Neustart lädt nur die Adresse. Die Schwelle ist derzeit nicht in der Oberfläche einstellbar.
 
 ## 4. Anwender
 
@@ -78,14 +94,41 @@ Tab wechseln: Klick auf den Tab in der Tab-Leiste.
 
 Tab schließen: „×“ am Tab.
 
+Tab verschieben: Tab mit gedrückter Maustaste in der Tab-Leiste ziehen; eine blaue Linie zeigt, wo er landet. „Esc“ bricht ab. Die Tabs aller Anwender eines Kunden lassen sich mischen, und die Reihenfolge bleibt nach dem Neustart erhalten. Wegwerf-Tabs stehen immer rechts davon und lassen sich nur untereinander verschieben.
+
+Rechtsklick auf einen Tab:
+- „Tab duplizieren“ öffnet dieselbe Adresse direkt rechts daneben, für denselben Anwender (bei Wegwerf-Tabs: im selben Wegwerf-Bereich). Der Verlauf (Zurück/Vor) und Eingaben auf der Seite werden nicht übernommen.
+- „Neuer Tab für <Anwender>“ öffnet einen Tab mit der Start-Adresse des Anwenders, zu dem der Tab gehört. Bei Wegwerf-Tabs heißt der Eintrag „Neuer Wegwerf-Tab“ und öffnet einen neuen, getrennten Wegwerf-Bereich.
+- „In eigenem Fenster öffnen“ löst den Tab aus dem Hauptfenster heraus (siehe unten).
+
+Tab in eigenem Fenster (T-13), z. B. zum Vergleichen auf zwei Monitoren:
+- Die Seite zieht ohne Neuladen um, mit Anmeldung, Verlauf und Eingaben. Der Tab gehört weiter zum selben Anwender; an der Trennung der Kunden ändert sich nichts. Mehrere Fenster zugleich sind möglich, auch von verschiedenen Kunden.
+- Oben im Fenster stehen Kunde (in Kundenfarbe) und Anwender, dazu Zurück, Vor, Neu laden und die Adresszeile. Das Hauptfenster lässt sich unabhängig davon bedienen, auch mit einem anderen Kunden.
+- „Zurück ins Hauptfenster“ holt den Tab zurück und zeigt ihn dort. Schließt Du das Fenster (auch mit Cmd+W bzw. Strg+W), kehrt der Tab in die Tab-Leiste zurück; er geht nicht verloren.
+- Solange das Fenster offen ist, schläft der Tab nicht ein. Ruht der Kunde oder wird er gelöscht, schließt sich das Fenster.
+- Links, die einen neuen Tab öffnen, landen in der Tab-Leiste des Hauptfensters; ein Hinweis im Fenster sagt das. Downloads erscheinen in der Download-Anzeige des Hauptfensters.
+- Nicht im eigenen Fenster: Suche auf der Seite (Cmd/Strg+F) und Favoriten. Nach einem Neustart stehen alle Tabs wieder im Hauptfenster.
+
 Adresse eingeben: In die Adresszeile tippen, Eingabetaste. Regeln:
 - Mit `http://` oder `https://` wird die Adresse unverändert verwendet.
 - Ohne Schema muss die Eingabe einen Punkt enthalten und darf kein Leerzeichen haben; dann wird `https://` ergänzt.
 - Andere Schemata (z. B. `file:`) und Eingaben ohne Punkt (z. B. Suchbegriffe) werden abgelehnt: Hinweis „Keine Adresse“. Es gibt keine Suche über die Adresszeile.
 
-Links, die eine Seite in einem neuen Tab öffnen, erscheinen als neuer Tab desselben Anwenders (bei Wegwerf-Tabs: desselben Wegwerf-Bereichs). Pop-ups, die für die Anmeldung nötig sind (z. B. MFA), öffnen sich in einem eigenen Fenster mit derselben Anmeldung; im Fenstertitel steht Kunde und Anwender-Kürzel.
+Links, die eine Seite in einem neuen Tab öffnen, erscheinen als neuer Tab desselben Anwenders (bei Wegwerf-Tabs: desselben Wegwerf-Bereichs). Öffnet eine Seite erst ein leeres Fenster und lädt dann die Adresse hinein (z. B. Office-Dokumente in SharePoint), bleibt es bei diesem einen Tab; schließt die Seite ihr Fenster wieder, verschwindet er. Pop-ups, für die eine Seite ausdrücklich ein eigenes Fenster verlangt (z. B. MFA bei der Anmeldung), öffnen sich in einem eigenen Fenster mit derselben Anmeldung; im Fenstertitel steht Kunde und Anwender-Kürzel.
 
 Der MTB wird nicht als Standardbrowser registriert; Links aus anderen Programmen kommen hier nicht an.
+
+Zoom (T-4): Cmd bzw. Strg mit „+“, „−“ und „0“, unter Windows auch Strg+Mausrad, von 50 bis 300 %. Der Zoom gilt nur für diesen Tab, auch wenn ein anderer Tab dieselbe Seite zeigt. Weicht er von 100 % ab, steht die Prozentzahl in der Adresszeile; ein Klick darauf setzt zurück. Die Stufe bleibt nach Tab-Schlaf, Ruhen und Neustart erhalten. Pop-ups zoomen für sich und beginnen immer mit 100 %.
+
+Rechtsklick in der Seite (T-5): auf einem Link „Link in neuem Tab öffnen“ (gleicher Anwender) und „Link-Adresse kopieren“, auf einem Bild „Bild kopieren“ und „Bild sichern“ (Download-Ordner des Kunden), in einem Feld „Ausschneiden“, „Kopieren“, „Einfügen“, „Alles auswählen“, sonst „Zurück“, „Vor“, „Neu laden“, „Als PDF sichern“. Gilt auch in Pop-ups.
+
+Auf der Seite suchen (T-7): Cmd bzw. Strg+F öffnet eine Suchzeile unter der Adresszeile mit Trefferzahl. Enter geht zum nächsten, Umschalt+Enter zum vorherigen Treffer, Esc schließt. Die Suche endet auch beim Wechsel von Tab oder Seite. Eigene Suchfunktionen einer Web-Anwendung auf derselben Taste haben Vorrang.
+
+Laden und Fehler (T-9): Während eine Seite lädt, pulsiert das Kürzel im Tab, und aus „Neu laden“ wird „Laden abbrechen“. Kann eine Seite nicht geladen werden, stürzt sie ab oder reagiert sie nicht mehr, steht der Grund unter der Adresszeile mit „Neu laden“. Bei einer hängenden Seite beendet „Neu laden“ zuerst deren Prozess; nicht gespeicherte Eingaben gehen dabei verloren.
+
+Als PDF sichern (T-10): Menü „Datei“ oder Rechtsklick auf eine freie Stelle. Das PDF (A4) landet unter dem Seitentitel im Download-Ordner des Kunden und erscheint in der Download-Anzeige; vorhandene Dateien werden nie überschrieben.
+
+Speicherverbrauch (T-11): Menü „Ansicht“, „Speicherverbrauch der Tabs …“ listet Kunden und Tabs, die größten zuerst. Tabs mit dem Zusatz „gemeinsam“ teilen sich einen Prozess und zählen in der Summe nur einmal. Die Werte sind ungefähr. Speicher frei wird, wenn Du einen Kunden ruhen lässt.
 
 ## 6. Favoriten
 
@@ -129,7 +172,7 @@ Welches Passwort (D-14):
 - Hat ein eingebetteter Bereich keine eigene Adresse (z. B. leer oder von der Seite selbst erzeugt), zählt die Herkunft, aus der er stammt (D-16). Ist keine Herkunft erkennbar, wird kein Passwort eingesetzt, auch nicht das Standard-Passwort: Hinweis „Passwort hier nicht möglich: Herkunft des Bereichs nicht erkennbar.“, Zielzeile „Ziel: Passwortfeld · Herkunft unbekannt, kein Passwort“. Der Anmeldename lässt sich dort weiter einsetzen.
 - Der Host muss genau übereinstimmen: ohne „www“ und ohne Subdomänen. Soll dasselbe Passwort für eine weitere Adresse gelten, wird sie als eigene Zeile eingetragen.
 
-Pop-ups (D-13): Öffnet eine Anmeldung ein Pop-up-Fenster (z. B. MFA), gilt das Einsetzen für das zuletzt benutzte Pop-up des Anwenders, sonst für den aktiven Tab.
+Pop-ups (D-13): Öffnet eine Anmeldung ein Pop-up-Fenster (z. B. MFA), gilt das Einsetzen für das zuletzt benutzte Pop-up des Anwenders, sonst für den aktiven Tab. Hast Du zuletzt in einen Tab in eigenem Fenster geklickt (T-13), gilt es für diesen, wenn er zum selben Anwender gehört.
 
 Nicht eingesetzt wird:
 - im Wegwerf-Tab (Hinweis „Im Wegwerf-Tab nicht möglich.“) und in dessen Pop-ups,
@@ -194,10 +237,19 @@ D-7: Die DevTools zeigen die Seite des aktiven Tabs in einem eigenen Fenster. Si
 | Aktion | macOS | Windows |
 | --- | --- | --- |
 | DevTools des aktiven Tabs öffnen/schließen | F12 oder Cmd+Opt+I | F12 oder Ctrl+Shift+I |
+| Kunden und Anwender suchen | Cmd+K | Ctrl+K |
 | Seitenleiste ein-/ausklappen | Cmd+Shift+S | Ctrl+Shift+S |
+| Neuer Tab für den Anwender des aktiven Tabs | Cmd+T | Ctrl+T |
+| Tab schließen (im Pop-up: das Pop-up; im eigenen Fenster: nur das Fenster) | Cmd+W | Ctrl+W |
+| Fenster schließen | Cmd+Shift+W | Ctrl+Shift+W |
+| Nächster / vorheriger Tab des Kunden | Ctrl+Tab / Ctrl+Shift+Tab | Ctrl+Tab / Ctrl+Shift+Tab |
+| Tab neu laden / ohne Zwischenspeicher | Cmd+R / Cmd+Shift+R | Ctrl+R / Ctrl+Shift+R |
+| Auf der Seite suchen / nächster / vorheriger Treffer | Cmd+F / Cmd+G / Cmd+Shift+G | Ctrl+F / Ctrl+G / Ctrl+Shift+G |
+| Seite als PDF sichern | Cmd+Shift+P | Ctrl+Shift+P |
+| Tab vergrößern / verkleinern / 100 % | Cmd+Plus / Cmd+Minus / Cmd+0 | Ctrl+Plus / Ctrl+Minus / Ctrl+0 oder Ctrl+Mausrad |
 | Adresse bestätigen | Eingabetaste in der Adresszeile | Eingabetaste in der Adresszeile |
 
-Weitere eigene Kürzel (z. B. für Tabwechsel) gibt es nicht.
+Alle Kürzel stehen auch im Menü der Anwendung. Solange ein Dialog offen ist, wirken die Tab-Kürzel nicht.
 
 ## 13. Bekannte Grenzen
 

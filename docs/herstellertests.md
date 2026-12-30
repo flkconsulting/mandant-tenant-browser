@@ -1,6 +1,6 @@
 # Herstellertests: Anleitung
 
-Diese Anleitung führt Frank durch die Tests, die nur lokal auf Mac und Windows laufen können (Server kann sie nicht). Sie gehören vor jede Auslieferung einer neuen Fassung. Das Ergebnis kommt in ein Protokoll (siehe Abschnitt „Protokoll anlegen“). Hintergründe: `docs/installation.md`, Bedienung: `docs/bedienung.md`, Befunde `planning/FINDINGS.md` (F-1, F-5, F-10), Entscheidungen `planning/DECISIONS.md` (D-1, D-20, D-21).
+Diese Anleitung führt Frank durch die Tests, die nur lokal auf Mac und Windows laufen können (Server kann sie nicht). Sie gehören vor jede Auslieferung einer neuen Fassung. Vorläufig wird kein Windows-Installer ausgeliefert (D-31): Test c, Test e und die Windows-Teile von d und f entfallen, bis es wieder ein Windows-Paket gibt; im Protokoll stehen sie dann als „nicht geprüft“. Das Ergebnis kommt in ein Protokoll (siehe Abschnitt „Protokoll anlegen“). Hintergründe: `docs/installation.md`, Bedienung: `docs/bedienung.md`, Befunde `planning/FINDINGS.md` (F-1, F-5, F-10), Entscheidungen `planning/DECISIONS.md` (D-1, D-20, D-21, D-31).
 
 Grundregeln:
 - Getestet wird mit einem **Test-Tenant** und Testkonten, nie mit echten Kundendaten.
@@ -153,6 +153,28 @@ npx @electron/fuses read --app "<Pfad zur installierten .exe>"
 **Erwartet:** Alle Varianten melden an. Windows Hello erscheint möglicherweise im Dialog; das ist erlaubt (D-21). Bei Hello auf das richtige Konto achten, weil die Hello-Passkeys in jedem Kundenbereich wählbar sind.
 
 **Bei Abweichung:** Seite hängt oder Dialog erscheint nicht: Befund mit Variante ins Protokoll. Ist nur eine Variante betroffen, die anderen trotzdem prüfen.
+
+---
+
+## Test f: Tasten und Menüs (ab 1.4.0)
+
+**Zweck:** Prüfen, was die automatischen Tests nicht können: echte Tasten und das sichtbare Rechtsklickmenü im installierten Paket.
+
+**Voraussetzung:** Installiertes Paket, ein Kunde mit zwei offenen Tabs. Auf **Mac und Windows**, jeweils getrennt im Protokoll.
+
+**Schritte:** Zuerst in die Seite klicken, dann (Mac Cmd, Windows Strg):
+1. Mit K die Suche öffnen, mit T einen neuen Tab, mit Ctrl+Tab wechseln.
+2. Mit W den Tab schließen: Das Fenster bleibt offen. Mit Umschalt+W schließt das Fenster.
+3. Mit F auf der Seite suchen, mit G zum nächsten Treffer.
+4. Mit Plus, Minus und 0 zoomen, unter Windows zusätzlich Strg+Mausrad. Der andere Tab behält seine Stufe.
+5. Rechtsklick auf einen Link, in ein Textfeld und auf eine leere Fläche: Das Menü erscheint passend.
+6. Mit Umschalt+P die Seite als PDF sichern: Die Datei liegt im Download-Ordner des Kunden.
+7. Ab 1.4.1: Im Test-Tenant in SharePoint eine Excel-Datei im Browser öffnen: Es entsteht genau ein neuer Tab, kein leerer daneben (T-12).
+8. Ab 1.5.0: Rechtsklick auf einen Tab, „In eigenem Fenster öffnen“: Die Seite zieht ohne Neuladen um, die Leiste zeigt den richtigen Kunden und Anwender. Das Fenster auf einen zweiten Monitor ziehen, dann schließen: Der Tab steht wieder in der Tab-Leiste (T-13).
+
+**Erwartet:** Alle acht Punkte wie beschrieben.
+
+**Bei Abweichung:** Befund mit Taste und Betriebssystem ins Protokoll.
 
 ---
 

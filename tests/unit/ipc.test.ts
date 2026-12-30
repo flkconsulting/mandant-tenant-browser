@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { befehlPruefen, blasenBefehlPruefen, ipcAnfragenRegistrieren, ipcBlaseRegistrieren, ipcRegistrieren, vonOberflaeche } from '../../src/main/ipc';
+import { befehlPruefen, blasenBefehlPruefen, ipcAnfragenRegistrieren, ipcBlaseRegistrieren, ipcRegistrieren, ipcTabfensterRegistrieren, tabfensterBefehlPruefen, vonOberflaeche } from '../../src/main/ipc';
 
 const handler = vi.hoisted(() => ({ map: new Map<string, (e: unknown, ...a: unknown[]) => unknown>() }));
 vi.mock('electron', () => ({
@@ -41,6 +41,22 @@ describe('befehlPruefen', () => {
     const n = { art: 'anwenderAnlegen', kundeId: 'k', name: 'A', kuerzel: 'A' };
     expect(befehlPruefen({ ...n, startAdresse: 'x'.repeat(2048) })).not.toBeNull();
     expect(befehlPruefen({ ...n, startAdresse: 'x'.repeat(2049) })).toBeNull();
+  });
+
+  it('prüft die Suche auf der Seite', () => {
+    const s = { art: 'seitensuche', text: 'abc', richtung: 'neu' };
+    expect(befehlPruefen(s)).toEqual(s);
+    expect(befehlPruefen({ ...s, text: '' })).not.toBeNull();
+    expect(befehlPruefen({ ...s, text: 'x'.repeat(201) })).toBeNull();
+    expect(befehlPruefen({ ...s, richtung: 'x' })).toBeNull();
+    expect(befehlPruefen({ art: 'seitensucheBeenden', x: 1 })).toEqual({ art: 'seitensucheBeenden' });
+  });
+
+  it('prüft den Zoom-Befehl', () => {
+    const z = { art: 'zoom', tabId: 't', richtung: 'groesser' };
+    expect(befehlPruefen(z)).toEqual(z);
+    expect(befehlPruefen({ ...z, richtung: 2 })).toBeNull();
+    expect(befehlPruefen({ ...z, tabId: 7 })).toBeNull();
   });
 
   it('verwirft falsche Feldtypen und Grenzen', () => {
@@ -267,5 +283,32 @@ describe('Blasenkanal', () => {
     expect(ausfuehren).toHaveBeenCalledTimes(1);
     expect(ausfuehren).toHaveBeenCalledWith({ art: 'blaseSchliessen' });
     fehler.mockRestore();
+  });
+});
+
+describe('eigene Tab-Fenster', () => {
+  it('prüft die Befehle der Leiste', () => {
+    expect(tabfensterBefehlPruefen({ art: 'zurueckholen', tabId: 'fremd' })).toEqual({ art: 'zurueckholen' });
+    expect(tabfensterBefehlPruefen({ art: 'navigieren', eingabe: 'x'.repeat(2048) })).not.toBeNull();
+    for (const x of [null, 5, {}, { art: 'navigieren' }, { art: 'navigieren', eingabe: 'x'.repeat(2049) }, { art: 'kundeLoeschen', kundeId: 'k' }]) {
+      expect(tabfensterBefehlPruefen(x)).toBeNull();
+    }
+  });
+
+  it('bestimmt den Tab am Absender und weist fremde Absender ab', () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const leiste = (n: number) => ({ isDestroyed: () => false, mainFrame: { n } });
+    const a = leiste(1);
+    const b = leiste(2);
+    const aus = vi.fn();
+    ipcTabfensterRegistrieren(() => [['ta', a], ['tb', b]] as never, aus);
+    const f = handler.map.get('kb:tabfenster')!;
+    f({ sender: b, senderFrame: b.mainFrame }, { art: 'vor', tabId: 'ta' });
+    expect(aus.mock.calls).toEqual([['tb', { art: 'vor' }]]);
+    f(richtig, { art: 'vor' });
+    f({ sender: b, senderFrame: { n: 3 } }, { art: 'vor' });
+    f({ sender: a, senderFrame: a.mainFrame }, { art: 'boese' });
+    expect(aus).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 });

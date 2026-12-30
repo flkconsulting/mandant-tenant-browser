@@ -1,7 +1,7 @@
 import { ipcMain, type WebContents } from 'electron';
 import { MAX_URL } from '../shared/adresse';
 import { MAX_ANMELDENAME, MAX_HOST, MAX_PASSWORT, MAX_SEITEN } from '../shared/anmeldedaten';
-import { KANAL_ANMELDEDATEN, KANAL_ANMELDUNG_ZIEL, KANAL_BEFEHL, KANAL_BLASE, type BlasenBefehl, type Befehl, type MenueZiel } from '../shared/api';
+import { KANAL_ANMELDEDATEN, KANAL_ANMELDUNG_ZIEL, KANAL_BEFEHL, KANAL_BLASE, KANAL_TABFENSTER, MAX_SUCHTEXT, type BlasenBefehl, type Befehl, type MenueZiel, type TabfensterBefehl } from '../shared/api';
 import type { Anmeldedaten } from '../shared/model';
 import { MAX_ORDNERNAME, MAX_TITEL } from './model';
 
@@ -95,7 +95,24 @@ export function befehlPruefen(roh: unknown): Befehl | null {
     case 'zurueck':
     case 'vor':
     case 'neuLaden':
+    case 'ladenAbbrechen':
       return id('tabId') ? ({ art: o.art, tabId: o.tabId } as Befehl) : null;
+    case 'seitensuche':
+      return istText(o.text, MAX_SUCHTEXT, true) && (o.richtung === 'neu' || o.richtung === 'weiter' || o.richtung === 'zurueck')
+        ? { art: 'seitensuche', text: o.text, richtung: o.richtung }
+        : null;
+    case 'seitensucheBeenden':
+      return { art: 'seitensucheBeenden' };
+    case 'zoom':
+      return id('tabId') && (o.richtung === 'groesser' || o.richtung === 'kleiner' || o.richtung === 'zuruecksetzen')
+        ? { art: 'zoom', tabId: o.tabId as string, richtung: o.richtung }
+        : null;
+    case 'tabVerschieben':
+      return id('tabId') && (o.vorTabId === null || id('vorTabId'))
+        ? { art: 'tabVerschieben', tabId: o.tabId as string, vorTabId: o.vorTabId as string | null }
+        : null;
+    case 'tabMenue':
+      return id('tabId') && istZahl(o.x) && istZahl(o.y) ? { art: 'tabMenue', tabId: o.tabId as string, x: o.x, y: o.y } : null;
     case 'navigieren':
       return id('tabId') && istText(o.eingabe, MAX_URL, true)
         ? { art: 'navigieren', tabId: o.tabId as string, eingabe: o.eingabe as string }
@@ -191,6 +208,24 @@ export function blasenBefehlPruefen(roh: unknown): BlasenBefehl | null {
   }
 }
 
+export function tabfensterBefehlPruefen(roh: unknown): TabfensterBefehl | null {
+  if (typeof roh !== 'object' || roh === null) return null;
+  const o = roh as Record<string, unknown>;
+  switch (o.art) {
+    case 'zurueck':
+    case 'vor':
+    case 'neuLaden':
+    case 'ladenAbbrechen':
+    case 'zoomZuruecksetzen':
+    case 'zurueckholen':
+      return { art: o.art };
+    case 'navigieren':
+      return istText(o.eingabe, MAX_URL, true) ? { art: 'navigieren', eingabe: o.eingabe } : null;
+    default:
+      return null;
+  }
+}
+
 /** Nur der Hauptframe der übergebenen Ansicht (Oberfläche oder Blase) ist ein zulässiger Absender. */
 export function vonOberflaeche(
   event: { sender: unknown; senderFrame: unknown },
@@ -240,6 +275,27 @@ export function ipcBlaseRegistrieren(blase: () => WebContents | null, ausfuehren
       ausfuehren(befehl);
     } catch (e) {
       console.error('Blasen-Befehl fehlgeschlagen:', e instanceof Error ? e.name : 'Fehler');
+    }
+  });
+}
+
+/** Kanal der eigenen Tab-Fenster: Der Tab folgt aus der sendenden Leiste, nie aus dem Befehl. */
+export function ipcTabfensterRegistrieren(leisten: () => Iterable<[string, WebContents]>, ausfuehren: (tabId: string, b: TabfensterBefehl) => void): void {
+  ipcMain.handle(KANAL_TABFENSTER, (event, roh: unknown) => {
+    const tabId = [...leisten()].find(([, wc]) => vonOberflaeche(event, () => wc))?.[0];
+    if (!tabId) {
+      console.error('Fenster-Befehl verworfen: Absender nicht zugelassen.');
+      return;
+    }
+    const befehl = tabfensterBefehlPruefen(roh);
+    if (!befehl) {
+      console.error('Fenster-Befehl verworfen: ungültig.');
+      return;
+    }
+    try {
+      ausfuehren(tabId, befehl);
+    } catch (e) {
+      console.error('Fenster-Befehl fehlgeschlagen:', e instanceof Error ? e.name : 'Fehler');
     }
   });
 }

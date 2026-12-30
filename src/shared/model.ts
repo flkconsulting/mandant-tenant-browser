@@ -49,6 +49,8 @@ export interface Tab {
   titel: string;
   zuletztAngesehen: number;
   geschlafen: boolean;
+  /** Zoomfaktor (1.5 = 150 %); fehlt = 100 %. */
+  zoom?: number;
 }
 
 export interface AppZustand {

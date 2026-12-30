@@ -347,3 +347,21 @@ test('Version unten in der Seitenleiste, ausgeklappt und eingeklappt', async () 
     await expect(fenster.locator('.side.slim .ver')).toHaveText(version);
   });
 });
+
+test('Ein Klick zählt auch, wenn sich die Oberfläche zwischen Drücken und Loslassen aktualisiert', async () => {
+  const ordner = fs.mkdtempSync(path.join(os.tmpdir(), 'kb-e2e-'));
+  const { app, fenster } = await starteApp(ordner, { KB_TESTSEED: '1' });
+  try {
+    const zeile = fenster.getByText('Testkunde Zwei', { exact: true });
+    const b = (await zeile.boundingBox())!;
+    await fenster.mouse.move(b.x + 5, b.y + 5);
+    await fenster.mouse.down();
+    await app.evaluate(() => (globalThis as unknown as { __kbTest: { standSenden(): void } }).__kbTest.standSenden());
+    await fenster.waitForTimeout(200);
+    await fenster.mouse.up();
+    await expect(fenster.locator('.crow.on .cn')).toHaveText('Testkunde Zwei');
+  } finally {
+    await app.close().catch(() => undefined);
+    fs.rmSync(ordner, { recursive: true, force: true });
+  }
+});

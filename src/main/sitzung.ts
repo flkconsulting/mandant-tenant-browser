@@ -27,6 +27,11 @@ export function downloadAufloeserSetzen(f: KundeFuerPartition, alle: () => reado
   alleKundenListe = alle;
 }
 
+/** Freier Pfad im Download-Ordner des Kunden für eine Datei, die der MTB selbst schreibt; `freigeben` nach dem Schreiben. */
+export function eigenesZiel(kunde: Kunde, dateiname: string): { ziel: string; freigeben: () => void } {
+  return downloadZielReservieren(kunde, dateiname, fs.existsSync, reservierteZiele, undefined, alleKundenListe());
+}
+
 /** `ziel` null: Ziel konnte nicht angelegt werden, der Download ist abgebrochen. */
 type DownloadBeobachter = (item: DownloadItem, kunde: Kunde | null, ziel: string | null) => void;
 let downloadBeobachter: DownloadBeobachter = () => undefined;

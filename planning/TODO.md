@@ -37,3 +37,19 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] T-3 Q-21 A (Frank 11.12.): Leiste unten ersetzt durch Download-Symbol in der Werkzeugleiste und Blase über der Seite (eigene Ansicht, eigener Kanal `kb:blase`); Zweig feature/t3-downloads, 11.12.
 - [x] Lokal (Frank): T-3 Prüfschritt – Mac erledigt 11.12. (Frank: „perfekt Danke“, Blase mit Zeile, Öffnen, Im Ordner zeigen); Windows erledigt 11.12. (Frank: „ok, Windows passt“)
 - [x] D-Eintrag zu Q-20/Q-21: D-22 (Frank 11.12.)
+- [x] Neue Seitenleiste mit Schnellsuche (Cmd/Strg+K) und Übersicht: umgesetzt 23.12. auf Zweig feature/seitenleiste-suche, Entwurf `planning/entwuerfe/seitenleiste.html`. Frank 23.12. (Auswahl): „C: Feld mit Ausklapper“, Enter auf Anwender mit offenem Tab „Dorthin wechseln“, Treffer bei ruhendem Kunden „Aufwecken“. Hebt die Ablehnung der Suche aus Q-33 (2) auf.
+- [x] Lokal (Frank): neue Seitenleiste mit der eigenen Kundenliste ansehen (`npm start`), Cmd+K aus einer Kundenseite, unter Windows Strg+K – Mac erledigt 23.12. (Frank: „auf dem Mac funktioniert alles, Windows prüfe ich noch“); Windows erledigt 23.12. (Frank: „Windows passt auch“)
+- [x] T-4 bis T-11 nacheinander umsetzen (Frank 23.12.: „die Tickets eintragen und nacheinander abarbeiten, so bald die Seitenleiste fertig ist“); aufbauend auf Zweig feature/seitenleiste-suche (PR #41)
+- [x] Lokal (Frank), Mac und Windows: echte Tasten Cmd/Strg mit W, T, F, G, Plus/Minus/0, Umschalt+P sowie Ctrl+Tab; Rechtsklick in einer Kundenseite; unter Windows zusätzlich Strg+Mausrad (T-4 bis T-10) – Mac erledigt 23.12. (Frank: „auf dem Mac funktioniert alles, Windows prüfe ich noch“); Windows erledigt 23.12. (Frank: „Windows passt auch“)
+- [x] T-4 bis T-11 zusammengeführt 23.12.: #41 bis #45, main 677d799 (Frank 23.12.: „Windows passt auch, PRs zusammenführen und 1.4.0 vorbereiten“)
+- [x] Version 1.4.0: Q-36 beantwortet (D-30), PR #46 und Tag v1.4.0 freigegeben (Frank 23.12.: „ja, plist zurückstellen, PR #46 mergen und Tag v1.4.0 setzen“)
+- [x] Lokal (Frank): Pakete 1.4.0 – Mac gebaut und getestet 23.12. (Protokoll auf Zweig feature/herstellertests-1.4.0); Windows entfällt, 1.4.1 ersetzt 1.4.0
+- [x] T-12 behoben, PR #47 gemergt 29.12. (Frank: „ja, PR #47 mergen und Version 1.4.1 vorbereiten“)
+- [x] Version 1.4.1: PR #48 gemergt und Tag v1.4.1 auf 7c43d17 gesetzt 29.12. (Frank: „ja, PR #48 mergen und Tag v1.4.1 setzen“)
+- [x] Lokal (Frank), nach dem Tag: Pakete 1.4.1 für Mac und Windows bauen, Herstellertests nach `docs/herstellertests.md` (Test f mit neuem Schritt 7) – Mac gebaut und getestet 29.12. (Frank: „Mac 1.4.1 installiert, Tests a, d und f bestanden“), Protokoll `docs/security/herstellertests/2026-12-29-1.4.1.md`; Windows entfällt vorläufig (Frank 30.12.: „wir bringen die Windowsversion als installierbare Version vorläufig nicht mehr in das Git“)
+- [x] GitHub-Release 1.4.1 (nur Mac-ZIP) veröffentlicht 30.12. (Frank: „ja, 1.4.1 veröffentlichen, PR #49 mergen und D-31 eintragen“)
+- [ ] F-13: gelegentlicher Absturz beim Umschalten der DevTools im E2E-Test, Ursache klären (auch in 1.3.0)
+- [x] T-13 Tab in eigenem Fenster: umgesetzt auf Zweig feature/tab-eigenes-fenster (Frank 30.12.: „B finde ich super“); Q-37 beantwortet (D-32), PR #50; auf zwei Monitoren angesehen (Frank 30.12.: „läuft perfekt“); gemergt 30.12., aee3de6 (Frank: „ja, PR #50 mergen und Version 1.5.0 vorbereiten“)
+- [x] Version 1.5.0: Merge des Release-PR und Tag v1.5.0 freigegeben (Frank 30.12.: „ja, Release-PR mergen und Tag v1.5.0 setzen“)
+- [x] Mac-Paket 1.5.0 gebaut, installiert und getestet 30.12. (Frank: „Mac 1.5.0 gestartet, Tests d und f bestanden“), Protokoll `docs/security/herstellertests/2026-12-30-1.5.0.md`
+- [x] GitHub-Release 1.5.0 (nur Mac-ZIP) veröffentlicht 30.12., Protokoll-PR #52 freigegeben (Frank: „ja, 1.5.0 veröffentlichen und PR #52 mergen“)

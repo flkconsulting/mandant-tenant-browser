@@ -59,6 +59,25 @@ await build({
 
 await build({
   ...gemeinsam,
+  entryPoints: ['src/preload/tabfenster-preload.ts'],
+  outfile: 'dist/tabfenster-preload.js',
+  platform: 'node',
+  format: 'cjs',
+  target: 'node24',
+  external: ['electron'],
+});
+
+await build({
+  ...gemeinsam,
+  entryPoints: ['src/renderer/tabfenster.ts'],
+  outfile: 'dist/renderer/tabfenster.js',
+  platform: 'browser',
+  format: 'iife',
+  target: chromeZiel,
+});
+
+await build({
+  ...gemeinsam,
   entryPoints: ['src/renderer/blase.ts'],
   outfile: 'dist/renderer/blase.js',
   platform: 'browser',
@@ -77,5 +96,7 @@ await build({
 
 await cp('src/renderer/index.html', 'dist/renderer/index.html');
 await cp('src/renderer/styles.css', 'dist/renderer/styles.css');
+await cp('src/renderer/tabfenster.html', 'dist/renderer/tabfenster.html');
+await cp('src/renderer/tabfenster.css', 'dist/renderer/tabfenster.css');
 await cp('src/renderer/blase.html', 'dist/renderer/blase.html');
 await cp('src/renderer/blase.css', 'dist/renderer/blase.css');

@@ -1,15 +1,18 @@
-import { app, BrowserWindow, dialog, Menu, shell, type DownloadItem, type WebContents, type WebFrameMain } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, Menu, shell, type DownloadItem, type MenuItemConstructorOptions, type WebContents, type WebFrameMain } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type BlasenBefehl, type OberflaechenStand } from '../shared/api';
+import { KANAL_AUFFORDERUNG, KANAL_STAND, type Aufforderung, type Befehl, type BlasenBefehl, type TabfensterBefehl, type OberflaechenStand, type SuchRichtung, type ZoomRichtung } from '../shared/api';
 import type { Anmeldedaten, AppZustand, Id } from '../shared/model';
 import { kundenAnsicht } from './ansicht';
-import { ipcAnfragenRegistrieren, ipcBlaseRegistrieren, ipcRegistrieren } from './ipc';
+import { ipcAnfragenRegistrieren, ipcBlaseRegistrieren, ipcRegistrieren, ipcTabfensterRegistrieren } from './ipc';
 import { anmeldedatenBereinigen, anmeldedatenSetzen } from './anmeldedaten';
 import { einsetzenEntscheiden, feldAbfragen, hostVon, feldBestaetigen, MELDUNG_EIGENER_PROZESS, mitZeitlimit, rahmenEigenerProzess, zielzeile } from './einsetzen';
 import type { FeldArt } from '../shared/feldart';
 import { menueVorlage } from './favoritenmenue';
+import { appMenueVorlage, nachbarTab } from './appmenue';
+import { tabMenueVorlage } from './tabmenue';
+import { seitenMenueVorlage } from './seitenmenue';
 import {
   anwenderAendern,
   startAdressenAendern,
@@ -34,7 +37,9 @@ import {
   seitenleisteUmschalten,
   favoritenleisteUmschalten,
   tabHinzufuegen,
+  einreihen,
   tabSchliessen,
+  tabVerschieben,
   tabWaehlen,
 } from './model';
 import { exportieren, importieren } from './austausch';
@@ -42,11 +47,12 @@ import { ordnerNameBereinigen } from './downloads';
 import { ausstehendeEntfernen, sofortLeeren } from './loeschen';
 import { partitionFuer, wegwerfPartition } from './partition';
 import { zuSchlafen } from './schlaf';
+import { speicherText, type TabSpeicher } from './speicherbericht';
 import { googleFreiNachStart } from './googlefrei';
 import { nacheinander } from './nacheinander';
 import { blasenAnsichtErzeugen, Downloadblase } from './downloadblase';
 import { Downloadliste } from './downloadliste';
-import { downloadAufloeserSetzen, downloadBeobachterSetzen, externFragerSetzen, sitzungenSpuelen, sitzungFuer, sitzungLeeren } from './sitzung';
+import { downloadAufloeserSetzen, downloadBeobachterSetzen, eigenesZiel, externFragerSetzen, sitzungenSpuelen, sitzungFuer, sitzungLeeren } from './sitzung';
 import {
   partitionenEntfernen as cookiesEntfernen,
   schonungNachStart,
@@ -55,8 +61,10 @@ import {
   type Schonung,
 } from './sitzungscookies';
 import { safeStorageVerschluesselung, ZustandsSpeicher } from './store';
+import { tabfensterErzeugen, type Tabfenster } from './tabfenster';
 import { adresseAus, TabManager, type TabEreignis } from './tabs';
 import { unsichtbarModus } from './unsichtbar';
+import { zoomBereinigen, zoomStufe, zoomTaste } from './zoom';
 
 /** Anwender ohne Start-Adresse: leere Seite statt einer festen Microsoft-Adresse (Frank 09.12.). */
 const STANDARD_START = 'about:blank';
@@ -66,12 +74,18 @@ let zustand: AppZustand = leererZustand();
 let speicher: ZustandsSpeicher | null = null;
 let ladeHinweis: string | null = null;
 let meldung: string | null = null;
+/** Tab, zu dem die Meldung gehört; steht er in einem eigenen Fenster, erscheint sie dort. */
+let meldungTabId: string | null = null;
 let meldungTimer: ReturnType<typeof setTimeout> | null = null;
 let ui: BrowserWindow | null = null;
 let tabManager: TabManager | null = null;
 // Wegwerf-Tabs nur im Hauptprozess; nie im AppZustand, nie auf der Platte.
-const wegwerfTabs = new Map<string, { kundeId: Id; partition: string; titel: string; url: string }>();
+const wegwerfTabs = new Map<string, { kundeId: Id; partition: string; titel: string; url: string; zoom?: number }>();
 let aktiverWegwerfId: string | null = null;
+/** Tabs in einem eigenen Fenster (nur zur Laufzeit; nach einem Neustart stehen sie wieder in der Tab-Leiste). */
+const eigeneFenster = new Map<string, Tabfenster>();
+/** Suche auf der Seite eines Tabs; endet mit Tab- oder Seitenwechsel. */
+let seitensuche: { tabId: string; text: string; treffer: number; nummer: number } | null = null;
 const downloads = new Downloadliste();
 const laufendeDownloads = new Map<string, DownloadItem>();
 let downloadTimer: ReturnType<typeof setTimeout> | null = null;
@@ -127,12 +141,15 @@ function stand(): OberflaechenStand {
   return {
     kunden: kundenAnsicht(zustand.kunden),
     tabs: zustand.tabs,
-    wegwerfTabs: [...wegwerfTabs].map(([id, w]) => ({ id, kundeId: w.kundeId, titel: w.titel, url: w.url })),
+    wegwerfTabs: [...wegwerfTabs].map(([id, w]) => ({ id, kundeId: w.kundeId, titel: w.titel, url: w.url, zoom: w.zoom })),
+    eigeneFenster: [...eigeneFenster.keys()],
     aktiverKundeId: zustand.aktiverKundeId,
     aktiverTabId: aktiverWegwerfId ?? zustand.aktiverTabId,
     seitenleisteEingeklappt: zustand.seitenleisteEingeklappt,
     favoritenleisteAusgeblendet: zustand.favoritenleisteAusgeblendet,
-    hinweis: meldung ?? ladeHinweis,
+    hinweis: (meldungTabId && eigeneFenster.has(meldungTabId) ? null : meldung) ?? ladeHinweis,
+    tabLage: tabManager?.alleLagen() ?? {},
+    seitensuche: seitensuche ? { text: seitensuche.text, treffer: seitensuche.treffer, nummer: seitensuche.nummer } : null,
     downloads: downloads.ansicht(),
     downloadBlaseOffen: blase?.istOffen() ?? false,
     version: app.getVersion(),
@@ -146,6 +163,7 @@ function oberflaecheSenden(): void {
 function senden(): void {
   blase?.aktualisieren(zustand.aktiverKundeId, downloads.fuerKunde(zustand.aktiverKundeId));
   oberflaecheSenden();
+  tabfensterSenden();
 }
 
 // ---------- Downloads ----------
@@ -190,6 +208,40 @@ function downloadErfasst(item: DownloadItem, kundeId: Id | null, ziel: string | 
   downloadMelden(kundeId);
 }
 
+const pdfLaeuft = new WeakSet<WebContents>();
+
+/** Seite als PDF in den Download-Ordner ihres Kunden; erscheint wie ein Download in der Blase. */
+async function alsPdfSichern(wc: WebContents, tabId: string): Promise<void> {
+  const kunde = kundeVonTab(tabId);
+  if (!kunde || pdfLaeuft.has(wc)) return;
+  pdfLaeuft.add(wc);
+  try {
+    hinweisZeigen('PDF wird erstellt …', tabId);
+    const titel = wc.getTitle().replace(/[\\/]/g, '-').trim() || 'Seite';
+    const inhalt = await wc.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true });
+    // Der Kunde kann inzwischen gelöscht oder geändert sein (Download-Ordner): aktuellen Stand nehmen.
+    const jetzt = zustand.kunden.find((k) => k.id === kunde.id);
+    if (!jetzt) return;
+    const { ziel, freigeben } = eigenesZiel(jetzt, `${titel}.pdf`);
+    try {
+      await fs.promises.mkdir(path.dirname(ziel), { recursive: true });
+      // 'wx': nie eine vorhandene Datei überschreiben.
+      await fs.promises.writeFile(ziel, inhalt, { flag: 'wx' });
+    } finally {
+      freigeben();
+    }
+    const id = randomUUID();
+    downloads.hinzufuegen(id, jetzt.id, ziel);
+    downloads.fortschritt(id, inhalt.length, inhalt.length);
+    downloads.beenden(id, 'fertig');
+    downloadMelden(jetzt.id);
+  } catch {
+    hinweisZeigen('Die Seite konnte nicht als PDF gesichert werden.', tabId);
+  } finally {
+    pdfLaeuft.delete(wc);
+  }
+}
+
 function blasenBefehlAusfuehren(b: BlasenBefehl): void {
   switch (b.art) {
     case 'downloadOeffnen':
@@ -230,8 +282,9 @@ function downloadAktion(art: 'downloadOeffnen' | 'downloadZeigen', id: string): 
   });
 }
 
-function hinweisZeigen(text: string): void {
+function hinweisZeigen(text: string, tabId: string | null = null): void {
   meldung = text;
+  meldungTabId = tabId;
   if (meldungTimer) clearTimeout(meldungTimer);
   meldungTimer = setTimeout(() => {
     meldung = null;
@@ -240,27 +293,52 @@ function hinweisZeigen(text: string): void {
   senden();
 }
 
+function seitensucheBeenden(): void {
+  if (seitensuche) tabManager?.sucheBeenden(seitensuche.tabId);
+  seitensuche = null;
+}
+
+function seitensuchen(text: string, richtung: SuchRichtung): void {
+  if (!seitensuche) return;
+  seitensuche = text === '' ? { ...seitensuche, text, treffer: 0, nummer: 0 } : { ...seitensuche, text };
+  tabManager?.suchen(seitensuche.tabId, text, richtung);
+  if (text === '') senden();
+}
+
+/** Tab in seiner Partition laden, falls er es nicht ist; false, wenn es ihn nicht gibt. */
+function tabLaden(tm: TabManager, id: string): boolean {
+  if (tm.istGeladen(id)) return true;
+  const tab = zustand.tabs.find((t) => t.id === id);
+  const besitzer = tab ? zustand.kunden.find((k) => k.anwender.some((a) => a.id === tab.anwenderId)) : null;
+  if (!tab || !besitzer) return false;
+  tm.oeffnen(tab.id, partitionFuer(besitzer.id, tab.anwenderId), tab.url, zoomBereinigen(tab.zoom));
+  if (tab.geschlafen) zustand = { ...zustand, tabs: zustand.tabs.map((t) => (t.id === id ? { ...t, geschlafen: false } : t)) };
+  return true;
+}
+
+/** Ein Tab im eigenen Fenster ist nie der aktive des Hauptfensters: durch den letzten anderen Tab des Kunden ersetzen. */
+function aktivenErsetzen(): void {
+  const id = aktiverWegwerfId ?? zustand.aktiverTabId;
+  if (!id || !eigeneFenster.has(id)) return;
+  const ersatz = zustand.aktiverKundeId ? letzterTab(zustand.aktiverKundeId) : null;
+  aktiverWegwerfId = null;
+  if (ersatz) tabAktivieren(ersatz);
+  else zustand = { ...zustand, aktiverTabId: null };
+}
+
 /** Aktiven Tab laden (falls nötig) und zeigen; bei ruhendem Kunden nichts zeigen. */
 function sichtbarMachen(): void {
   const tm = tabManager;
   if (!tm) return;
+  aktivenErsetzen();
   const kunde = zustand.kunden.find((k) => k.id === zustand.aktiverKundeId);
   const id = aktiverWegwerfId ?? zustand.aktiverTabId;
+  if (seitensuche && (seitensuche.tabId !== id || !kunde || kunde.ruhend)) seitensucheBeenden();
   if (!kunde || kunde.ruhend || !id) {
     tm.zeigen(null);
     return;
   }
-  if (!tm.istGeladen(id)) {
-    const tab = zustand.tabs.find((t) => t.id === id);
-    const besitzer = tab ? zustand.kunden.find((k) => k.anwender.some((a) => a.id === tab.anwenderId)) : null;
-    if (!tab || !besitzer) {
-      tm.zeigen(null);
-      return;
-    }
-    tm.oeffnen(tab.id, partitionFuer(besitzer.id, tab.anwenderId), tab.url);
-    if (tab.geschlafen) zustand = { ...zustand, tabs: zustand.tabs.map((t) => (t.id === id ? { ...t, geschlafen: false } : t)) };
-  }
-  tm.zeigen(id);
+  tm.zeigen(tabLaden(tm, id) ? id : null);
 }
 
 function aenderung(speichern = true): void {
@@ -269,9 +347,98 @@ function aenderung(speichern = true): void {
   senden();
 }
 
+// ---------- Tabs in eigenen Fenstern ----------
+
+function tabfensterSenden(): void {
+  const lagen = tabManager?.alleLagen() ?? {};
+  for (const [tabId, f] of eigeneFenster) {
+    const w = wegwerfTabs.get(tabId);
+    const t = w ?? zustand.tabs.find((x) => x.id === tabId);
+    const kunde = kundeVonTab(tabId);
+    if (!t || !kunde) continue;
+    const anwender = 'anwenderId' in t ? anwenderSuchen(t.anwenderId) : undefined;
+    const lage = lagen[tabId];
+    f.aktualisieren(
+      {
+        kunde: kunde.name,
+        farbe: kunde.farbe,
+        kuerzel: w ? 'Wegwerf' : (anwender?.kuerzel ?? ''),
+        anwender: w ? 'Wegwerf' : (anwender?.name ?? ''),
+        wegwerf: !!w,
+        url: t.url,
+        laedt: lage?.art === 'laedt',
+        zoom: zoomBereinigen(t.zoom),
+        hinweis: (meldungTabId === tabId ? meldung : null) ?? (lage && lage.art !== 'laedt' ? lage.text : null),
+      },
+      t.titel,
+    );
+  }
+}
+
+/** Tab samt laufender Seite und Anmeldung in ein eigenes Fenster umhängen; Partition und Zuordnung bleiben. */
+function tabHerausloesen(tabId: string): void {
+  const tm = tabManager;
+  const kunde = kundeVonTab(tabId);
+  if (!tm || !ui || ui.isDestroyed() || !kunde || kunde.ruhend || eigeneFenster.has(tabId) || !tabLaden(tm, tabId)) return;
+  if (seitensuche?.tabId === tabId) seitensucheBeenden();
+  const f = tabfensterErzeugen(ui.getNormalBounds(), kunde.farbe, (r) => tm.eigeneFlaeche(tabId, r));
+  if (!tm.herausloesen(tabId, f.fenster, f.flaeche())) {
+    f.fenster.destroy();
+    return;
+  }
+  eigeneFenster.set(tabId, f);
+  // Nur beim Schließen durch den Benutzer; `destroy()` (Tab geschlossen, Kunde ruht) löst kein `close` aus.
+  f.fenster.on('close', () => {
+    if (eigeneFenster.get(tabId) !== f || !ui || ui.isDestroyed()) return;
+    tm.zurueckholen(tabId);
+    eigeneFenster.delete(tabId);
+    // Zeigt das Hauptfenster bei diesem Kunden gerade nichts, dann diesen Tab.
+    if (!(aktiverWegwerfId ?? zustand.aktiverTabId) && kundeVonTab(tabId)?.id === zustand.aktiverKundeId) tabAktivieren(tabId);
+    aenderung(false);
+  });
+  f.fenster.once('closed', () => {
+    if (eigeneFenster.get(tabId) === f) eigeneFenster.delete(tabId);
+  });
+  aenderung();
+  tm.contents(tabId)?.focus();
+}
+
+/** Knopf „Zurück ins Hauptfenster“: Tab dort zeigen und sein Fenster schließen. */
+function tabZurueckholen(tabId: string): void {
+  const f = eigeneFenster.get(tabId);
+  if (!f || !tabManager) return;
+  tabManager.zurueckholen(tabId);
+  eigeneFenster.delete(tabId);
+  f.fenster.destroy();
+  tabAktivieren(tabId);
+  aenderung();
+  if (ui && !ui.isDestroyed() && !unsichtbarModus()) {
+    if (ui.isMinimized()) ui.restore();
+    ui.show();
+  }
+  aktivenTabFokussieren();
+}
+
+function tabfensterBefehlAusfuehren(tabId: string, b: TabfensterBefehl): void {
+  switch (b.art) {
+    case 'zurueckholen':
+      tabZurueckholen(tabId);
+      return;
+    case 'zoomZuruecksetzen':
+      zoomen(tabId, 'zuruecksetzen');
+      return;
+    case 'navigieren':
+      tabManager?.navigieren(tabId, b.eingabe);
+      tabManager?.contents(tabId)?.focus();
+      return;
+    default:
+      befehlAusfuehren({ art: b.art, tabId });
+  }
+}
+
 // ---------- Tabs ----------
 
-function tabOeffnen(anwenderId: Id, url: string, aktivieren = true): string | null {
+function tabOeffnen(anwenderId: Id, url: string, aktivieren = true, inhalt?: WebContents): string | null {
   const tm = tabManager;
   if (!tm) return null;
   try {
@@ -293,7 +460,7 @@ function tabOeffnen(anwenderId: Id, url: string, aktivieren = true): string | nu
         tabs: z.tabs.map((t) => (alt && t.id === alt.id ? alt : t)),
       };
     }
-    tm.oeffnen(tab.id, partition, url);
+    tm.oeffnen(tab.id, partition, url, 1, inhalt);
     aenderung();
     return tab.id;
   } catch {
@@ -302,12 +469,12 @@ function tabOeffnen(anwenderId: Id, url: string, aktivieren = true): string | nu
   }
 }
 
-function wegwerfTabOeffnen(kundeId: Id, url: string, partition: string = wegwerfPartition(), aktivieren = true): string | null {
+function wegwerfTabOeffnen(kundeId: Id, url: string, partition: string = wegwerfPartition(), aktivieren = true, inhalt?: WebContents): string | null {
   const tm = tabManager;
   if (!tm || !zustand.kunden.some((k) => k.id === kundeId)) return null;
   const tabId = randomUUID();
   wegwerfTabs.set(tabId, { kundeId, partition, titel: url, url });
-  tm.oeffnen(tabId, partition, url);
+  tm.oeffnen(tabId, partition, url, 1, inhalt);
   if (aktivieren) {
     aktiverWegwerfId = tabId;
     zustand = { ...zustand, aktiverKundeId: kundeId };
@@ -316,18 +483,83 @@ function wegwerfTabOeffnen(kundeId: Id, url: string, partition: string = wegwerf
   return tabId;
 }
 
-/** Letzter angesehener Tab eines Kunden (normale zuerst, sonst Wegwerf). */
+/** Position eines Tabs ändern: Tabs der Anwender und Wegwerf-Tabs je unter sich, immer innerhalb des Kunden. */
+function tabEinreihen(tabId: string, vorTabId: string | null): void {
+  const w = wegwerfTabs.get(tabId);
+  if (!w) {
+    zustand = tabVerschieben(zustand, tabId, vorTabId);
+    return;
+  }
+  const liste = [...wegwerfTabs].map(([id, eintrag]) => ({ id, eintrag }));
+  const neu = einreihen(liste, tabId, vorTabId, (x) => x.eintrag.kundeId === w.kundeId);
+  if (neu === liste) return;
+  wegwerfTabs.clear();
+  for (const x of neu) wegwerfTabs.set(x.id, x.eintrag);
+}
+
+/** Öffnet die Seite eines Tabs noch einmal direkt rechts daneben, in derselben Partition (Adresse aus dem eigenen Zustand). */
+function tabDuplizieren(tabId: string): void {
+  const w = wegwerfTabs.get(tabId);
+  const tab = zustand.tabs.find((t) => t.id === tabId);
+  const kunde = zustand.kunden.find((k) => (w ? k.id === w.kundeId : k.anwender.some((a) => a.id === tab?.anwenderId)));
+  if (!kunde || kunde.ruhend) return;
+  const gruppe = w
+    ? [...wegwerfTabs].filter(([, e]) => e.kundeId === kunde.id).map(([id]) => id)
+    : zustand.tabs.filter((t) => kunde.anwender.some((a) => a.id === t.anwenderId)).map((t) => t.id);
+  const rechts = gruppe[gruppe.indexOf(tabId) + 1] ?? null;
+  const neu = w ? wegwerfTabOeffnen(kunde.id, w.url, w.partition) : tab ? tabOeffnen(tab.anwenderId, tab.url) : null;
+  if (!neu) return;
+  tabEinreihen(neu, rechts);
+  zoomSetzen(neu, zoomBereinigen((w ?? tab)?.zoom));
+  aenderung();
+}
+
+/** Zoom eines Tabs setzen und merken (Wegwerf-Tabs nur im Speicher); 100 % wird nicht gespeichert. */
+function zoomSetzen(tabId: string, faktor: number): void {
+  const zoom = faktor === 1 ? undefined : faktor;
+  const w = wegwerfTabs.get(tabId);
+  if (w) w.zoom = zoom;
+  else zustand = { ...zustand, tabs: zustand.tabs.map((t) => (t.id === tabId ? { ...t, zoom } : t)) };
+  tabManager?.zoomSetzen(tabId, faktor);
+}
+
+function zoomen(tabId: string, richtung: ZoomRichtung): void {
+  const tab = wegwerfTabs.get(tabId) ?? zustand.tabs.find((t) => t.id === tabId);
+  if (!tab || !tabManager?.istGeladen(tabId)) return;
+  zoomSetzen(tabId, zoomStufe(zoomBereinigen(tab.zoom), richtung));
+  aenderung(!wegwerfTabs.has(tabId));
+}
+
+/** Zoomtaste: Oberfläche und sichtbarer Tab → aktiver Tab, Pop-up → es selbst; sonst (DevTools-Fenster) false. */
+function zoomTasteAusfuehren(quelle: WebContents, richtung: ZoomRichtung): boolean {
+  if (!ui || ui.isDestroyed() || !tabManager) return false;
+  if (tabManager.popupZoomen(quelle, richtung)) return true;
+  for (const [tabId, f] of eigeneFenster) {
+    if (quelle !== f.leiste && quelle !== tabManager.contents(tabId)) continue;
+    zoomen(tabId, richtung);
+    return true;
+  }
+  const aktiv = aktiverWegwerfId ?? zustand.aktiverTabId;
+  const wc = aktiv ? tabManager.contents(aktiv) : null;
+  if (quelle !== ui.webContents && quelle !== wc) return false;
+  if (aktiv && wc) zoomen(aktiv, richtung);
+  return true;
+}
+
+/** Letzter angesehener Tab eines Kunden im Hauptfenster (normale zuerst, sonst Wegwerf). */
 function letzterTab(kundeId: Id): string | null {
   const kunde = zustand.kunden.find((k) => k.id === kundeId);
   if (!kunde) return null;
   const ids = new Set(kunde.anwender.map((a) => a.id));
-  const normal = zustand.tabs.filter((t) => ids.has(t.anwenderId)).sort((a, b) => b.zuletztAngesehen - a.zuletztAngesehen)[0];
+  const normal = zustand.tabs.filter((t) => ids.has(t.anwenderId) && !eigeneFenster.has(t.id)).sort((a, b) => b.zuletztAngesehen - a.zuletztAngesehen)[0];
   if (normal) return normal.id;
-  const w = [...wegwerfTabs].filter(([, e]) => e.kundeId === kundeId).map(([id]) => id);
+  const w = [...wegwerfTabs].filter(([id, e]) => e.kundeId === kundeId && !eigeneFenster.has(id)).map(([id]) => id);
   return w[w.length - 1] ?? null;
 }
 
 function tabAktivieren(tabId: string): void {
+  const eigenes = eigeneFenster.get(tabId);
+  if (eigenes) return eigenes.nachVorn();
   const w = wegwerfTabs.get(tabId);
   if (w) {
     aktiverWegwerfId = tabId;
@@ -380,8 +612,10 @@ function schlafPruefen(): void {
   // Der aktive Tab ist in Sicht: Zeitstempel mitführen, damit er nach dem Wegwechseln nicht sofort schläft.
   // Ist ein Wegwerf-Tab in Sicht, ist kein normaler Tab in Sicht.
   const aktiv = aktiverWegwerfId ? null : zustand.aktiverTabId;
-  if (aktiv && tm.istGeladen(aktiv)) {
-    zustand = { ...zustand, tabs: zustand.tabs.map((t) => (t.id === aktiv ? { ...t, zuletztAngesehen: Date.now() } : t)) };
+  // Tabs in eigenen Fenstern sind immer in Sicht.
+  const inSicht = (id: string): boolean => (id === aktiv && tm.istGeladen(id)) || eigeneFenster.has(id);
+  if (zustand.tabs.some((t) => inSicht(t.id))) {
+    zustand = { ...zustand, tabs: zustand.tabs.map((t) => (inSicht(t.id) ? { ...t, zuletztAngesehen: Date.now() } : t)) };
   }
   const ruhende = new Set(zustand.kunden.filter((k) => k.ruhend).flatMap((k) => k.anwender.map((a) => a.id)));
   const schwelleMs = zustand.einstellungen.tabSchlafMinuten * 60_000;
@@ -400,21 +634,50 @@ function schlafTimerStoppen(): void {
 
 function ereignisBehandeln(e: TabEreignis): void {
   if (e.art === 'hinweis') {
-    hinweisZeigen(e.wert);
+    hinweisZeigen(e.wert, e.tabId);
+    return;
+  }
+  if (e.art === 'seitenMenue') {
+    seitenMenueZeigen(e);
+    return;
+  }
+  if (e.art === 'lage') {
+    senden();
+    return;
+  }
+  if (e.art === 'treffer') {
+    if (seitensuche?.tabId !== e.tabId) return;
+    seitensuche = { ...seitensuche, treffer: e.treffer, nummer: e.nummer };
+    senden();
+    return;
+  }
+  if (e.art === 'seiteGewechselt') {
+    if (seitensuche?.tabId !== e.tabId) return;
+    seitensucheBeenden();
+    senden();
+    return;
+  }
+  if (e.art === 'zoom') {
+    zoomen(e.tabId, e.richtung);
+    return;
+  }
+  if (e.art === 'geschlossen') {
+    befehlAusfuehren({ art: 'tabSchliessen', tabId: e.tabId });
     return;
   }
   if (e.art === 'neuerTab') {
+    if (eigeneFenster.has(e.ursprungTabId)) hinweisZeigen('Der Link ist als neuer Tab im Hauptfenster geöffnet.', e.ursprungTabId);
     // Nur der Tab in Sicht darf die Ansicht umschalten; ein Tab im Hintergrund öffnet leise im Hintergrund.
     const ursprung = zustand.tabs.find((t) => t.id === e.ursprungTabId);
     if (ursprung) {
       const kunde = zustand.kunden.find((k) => k.anwender.some((a) => a.id === ursprung.anwenderId));
       const inSicht = !aktiverWegwerfId && zustand.aktiverTabId === ursprung.id && zustand.aktiverKundeId === kunde?.id;
-      tabOeffnen(ursprung.anwenderId, e.url, inSicht);
+      tabOeffnen(ursprung.anwenderId, e.url, inSicht, e.inhalt);
       return;
     }
     const w = wegwerfTabs.get(e.ursprungTabId);
     // target=_blank aus einem Wegwerf-Tab: weiterer Wegwerf-Tab in derselben Wegwerf-Partition.
-    if (w) wegwerfTabOeffnen(w.kundeId, e.url, w.partition, aktiverWegwerfId === e.ursprungTabId && zustand.aktiverKundeId === w.kundeId);
+    if (w) wegwerfTabOeffnen(w.kundeId, e.url, w.partition, aktiverWegwerfId === e.ursprungTabId && zustand.aktiverKundeId === w.kundeId, e.inhalt);
     return;
   }
   const w = wegwerfTabs.get(e.tabId);
@@ -463,8 +726,167 @@ function ergebnisUebernehmen(e: FavoritErgebnis): void {
 }
 
 const testHaken = (): boolean => process.env.KB_TESTSEED === '1' && app.isPackaged === false;
+/** Nur für E2E: Tab, dessen eigenes Fenster für das Menü den Fokus hat. */
+let testFokus: string | null = null;
 /** Nur für E2E: letzter Menü-Befehl statt eines nativen Menüs. */
 let letztesMenueBefehl: Befehl | null = null;
+let letzteMenueVorlage: MenuItemConstructorOptions[] = [];
+
+/** Natives Menü an der Stelle des Klicks; im Test nur merken, weil ein offenes Menü den Lauf anhält. */
+function menueZeigen(b: Befehl & { x: number; y: number }, vorlage: MenuItemConstructorOptions[]): void {
+  if (testHaken()) {
+    letztesMenueBefehl = b;
+    letzteMenueVorlage = vorlage;
+    return;
+  }
+  if (!ui || ui.isDestroyed()) return;
+  Menu.buildFromTemplate(vorlage).popup({ window: ui, x: Math.round(b.x), y: Math.round(b.y) });
+}
+
+/**
+ * Ziel eines Menüeintrags nach dem Fenster im Fokus: Hauptfenster → aktiver Tab (nur wenn kein Dialog die Seite verdeckt),
+ * Pop-up → das Pop-up; eigenes Fenster eines Tabs → dieser Tab; DevTools-Fenster oder keines → null.
+ */
+function menueZiel(): { art: 'haupt'; tabId: string | null } | { art: 'eigenes'; tabId: string; fenster: BrowserWindow } | { art: 'popup'; fenster: BrowserWindow } | null {
+  const tm = tabManager;
+  if (!tm || !ui || ui.isDestroyed()) return null;
+  const fenster = testHaken() ? ((testFokus && eigeneFenster.get(testFokus)?.fenster) ?? ui) : BrowserWindow.getFocusedWindow();
+  if (fenster === ui) return tm.seiteFrei() ? { art: 'haupt', tabId: aktiverWegwerfId ?? zustand.aktiverTabId } : null;
+  const eigenes = [...eigeneFenster].find(([, f]) => f.fenster === fenster);
+  if (eigenes) return { art: 'eigenes', tabId: eigenes[0], fenster: eigenes[1].fenster };
+  return fenster && tm.popups().includes(fenster.webContents) ? { art: 'popup', fenster } : null;
+}
+
+/** Den aktiven Tab nach einem Tastenkürzel fokussieren, damit man dort weitertippt. */
+function aktivenTabFokussieren(): void {
+  const id = aktiverWegwerfId ?? zustand.aktiverTabId;
+  if (id) tabManager?.contents(id)?.focus();
+}
+
+function appMenueSetzen(): void {
+  const mac = process.platform === 'darwin';
+  const vorlage = appMenueVorlage(mac, app.getName(), {
+    neuerTab() {
+      const kunde = zustand.kunden.find((k) => k.id === zustand.aktiverKundeId);
+      const ziel = menueZiel();
+      if (!kunde || ziel?.art !== 'haupt') return;
+      const anwenderId = aktiverWegwerfId
+        ? 'wegwerf'
+        : (zustand.tabs.find((t) => t.id === ziel.tabId)?.anwenderId ?? (kunde.anwender.length === 1 ? kunde.anwender[0].id : null));
+      if (!anwenderId) return hinweisZeigen('Bitte zuerst einen Anwender wählen.');
+      befehlAusfuehren({ art: 'tabOeffnen', anwenderId, kundeId: kunde.id });
+      aktivenTabFokussieren();
+    },
+    tabSchliessen() {
+      const ziel = menueZiel();
+      // Ein eigenes Fenster schließt nur sich; der Tab kehrt in die Tab-Leiste zurück.
+      if (ziel?.art === 'popup' || ziel?.art === 'eigenes') ziel.fenster.close();
+      else if (ziel?.tabId) {
+        befehlAusfuehren({ art: 'tabSchliessen', tabId: ziel.tabId });
+        aktivenTabFokussieren();
+      }
+    },
+    tabWechseln(schritt) {
+      const kunde = zustand.kunden.find((k) => k.id === zustand.aktiverKundeId);
+      const ziel = menueZiel();
+      if (!kunde || ziel?.art !== 'haupt') return;
+      // Reihenfolge der Tab-Leiste: Tabs der Anwender, dann Wegwerf-Tabs.
+      const ids = [
+        ...zustand.tabs.filter((t) => kunde.anwender.some((a) => a.id === t.anwenderId)).map((t) => t.id),
+        ...[...wegwerfTabs].filter(([, w]) => w.kundeId === kunde.id).map(([id]) => id),
+      ];
+      const tabId = nachbarTab(ids, ziel.tabId, schritt);
+      if (!tabId) return;
+      befehlAusfuehren({ art: 'tabWaehlen', tabId });
+      aktivenTabFokussieren();
+    },
+    neuLaden(ohneCache) {
+      const ziel = menueZiel();
+      if (ziel && ziel.art !== 'popup' && ziel.tabId) tabManager?.neuLaden(ziel.tabId, ohneCache);
+      else if (ziel?.art === 'popup') {
+        if (ohneCache) ziel.fenster.webContents.reloadIgnoringCache();
+        else ziel.fenster.webContents.reload();
+      }
+    },
+    zoom(richtung) {
+      const ziel = menueZiel();
+      if (ziel?.art === 'popup') tabManager?.popupZoomen(ziel.fenster.webContents, richtung);
+      else if (ziel?.tabId) zoomen(ziel.tabId, richtung);
+    },
+    kundenSuche() {
+      if (menueZiel()?.art === 'haupt' && ui) sucheOeffnen(ui.webContents);
+    },
+    seitensuche() {
+      const ziel = menueZiel();
+      if (ziel?.art !== 'haupt' || !ziel.tabId || !ui) return;
+      seitensuche ??= { tabId: ziel.tabId, text: '', treffer: 0, nummer: 0 };
+      senden();
+      ui.webContents.focus();
+      aufforderungSenden({ art: 'seitensucheFokus' });
+    },
+    weitersuchen(richtung) {
+      if (menueZiel()?.art === 'haupt' && seitensuche?.text) seitensuchen(seitensuche.text, richtung);
+    },
+    seitenleiste: () => befehlAusfuehren({ art: 'seitenleisteUmschalten' }),
+    devtools() {
+      const ziel = menueZiel();
+      const wc = ziel?.art === 'popup' ? ziel.fenster.webContents : ziel?.tabId ? tabManager?.contents(ziel.tabId) : null;
+      if (wc) devtoolsUmschalten(wc);
+    },
+    alsPdf() {
+      const ziel = menueZiel();
+      const tabId = ziel?.art === 'popup' ? tabManager?.popupTabId(ziel.fenster) : ziel?.tabId;
+      const wc = ziel?.art === 'popup' ? ziel.fenster.webContents : tabId ? tabManager?.contents(tabId) : null;
+      if (wc && tabId) void alsPdfSichern(wc, tabId);
+    },
+    speicher() {
+      if (!ui || ui.isDestroyed()) return;
+      void dialog.showMessageBox(ui, {
+        type: 'info',
+        message: 'Speicherverbrauch der Tabs',
+        detail: `${speicherBericht()}\n\nUngefähre Werte. Ruhende Kunden und schlafende Tabs belegen keinen Speicher.`,
+        buttons: ['Schließen'],
+      });
+    },
+  });
+  Menu.setApplicationMenu(Menu.buildFromTemplate(vorlage));
+}
+
+function devtoolsUmschalten(wc: WebContents): void {
+  if (wc.isDevToolsOpened()) wc.closeDevTools();
+  else wc.openDevTools({ mode: 'detach' });
+}
+
+/** Rechtsklick in einer Seite oder einem Pop-up; Links öffnen in der Partition des Tabs. */
+function seitenMenueZeigen({ tabId, wc, klick }: Extract<TabEreignis, { art: 'seitenMenue' }>): void {
+  const vorlage = seitenMenueVorlage(
+    klick,
+    { zurueck: wc.navigationHistory.canGoBack(), vor: wc.navigationHistory.canGoForward() },
+    {
+      linkOeffnen: (url) => ereignisBehandeln({ art: 'neuerTab', ursprungTabId: tabId, url }),
+      textKopieren: (text) => clipboard.writeText(text),
+      bildKopieren: () => wc.copyImageAt(klick.x, klick.y),
+      bildSichern: (url) => wc.downloadURL(url),
+      ausschneiden: () => wc.cut(),
+      kopieren: () => wc.copy(),
+      einfuegen: () => wc.paste(),
+      allesAuswaehlen: () => wc.selectAll(),
+      zurueck: () => wc.navigationHistory.goBack(),
+      vor: () => wc.navigationHistory.goForward(),
+      neuLaden: () => wc.reload(),
+      alsPdf: () => void alsPdfSichern(wc, tabId),
+    },
+  );
+  if (testHaken()) {
+    letzteMenueVorlage = vorlage;
+    return;
+  }
+  const eigenes = tabManager?.contents(tabId) === wc ? eigeneFenster.get(tabId)?.fenster : null;
+  const fenster = eigenes ?? BrowserWindow.fromWebContents(wc) ?? ui;
+  if (!fenster || fenster.isDestroyed()) return;
+  // Ohne `frame`: Damit böte macOS seine KI-Schreibwerkzeuge für Kundendaten an.
+  Menu.buildFromTemplate(vorlage).popup({ window: fenster, sourceType: klick.menuSourceType });
+}
 
 function aufforderungSenden(a: Aufforderung): void {
   if (ui && !ui.isDestroyed() && !ui.webContents.isDestroyed()) ui.webContents.send(KANAL_AUFFORDERUNG, a);
@@ -531,7 +953,9 @@ function befehlAusfuehren(b: Befehl): void {
   switch (b.art) {
     case 'kundeAnlegen': {
       const { z, kunde } = kundeAnlegen(zustand, { name: b.name, farbe: b.farbe, downloadOrdner: '', kuerzel: b.kuerzel });
-      zustand = { ...z, aktiverKundeId: kunde.id, aktiverTabId: null };
+      // Der bisher aktive Tab wird verlassen: Zeitstempel auffrischen wie beim Kundenwechsel.
+      const tabs = z.tabs.map((t) => (t.id === z.aktiverTabId ? { ...t, zuletztAngesehen: Date.now() } : t));
+      zustand = { ...z, tabs, aktiverKundeId: kunde.id, aktiverTabId: null };
       aktiverWegwerfId = null;
       aenderung();
       return;
@@ -637,6 +1061,23 @@ function befehlAusfuehren(b: Befehl): void {
       }
       aenderung();
       return;
+    case 'tabVerschieben':
+      tabEinreihen(b.tabId, b.vorTabId);
+      aenderung();
+      return;
+    case 'tabMenue': {
+      const w = wegwerfTabs.get(b.tabId);
+      const anwender = anwenderSuchen(zustand.tabs.find((t) => t.id === b.tabId)?.anwenderId ?? '');
+      const kundeId = w?.kundeId ?? anwender?.kundeId;
+      if (!kundeId || zustand.kunden.find((k) => k.id === kundeId)?.ruhend !== false) return;
+      const vorlage = tabMenueVorlage(w ? null : (anwender?.name ?? ''), {
+        duplizieren: () => tabDuplizieren(b.tabId),
+        neuerTab: () => befehlAusfuehren({ art: 'tabOeffnen', anwenderId: anwender?.id ?? 'wegwerf', kundeId }),
+        eigenesFenster: () => tabHerausloesen(b.tabId),
+      });
+      menueZeigen(b, vorlage);
+      return;
+    }
     case 'zurueck':
       tm.zurueck(b.tabId);
       return;
@@ -645,6 +1086,20 @@ function befehlAusfuehren(b: Befehl): void {
       return;
     case 'neuLaden':
       tm.neuLaden(b.tabId);
+      return;
+    case 'ladenAbbrechen':
+      tm.ladenAbbrechen(b.tabId);
+      return;
+    case 'seitensuche':
+      seitensuchen(b.text, b.richtung);
+      return;
+    case 'seitensucheBeenden':
+      seitensucheBeenden();
+      senden();
+      aktivenTabFokussieren();
+      return;
+    case 'zoom':
+      zoomen(b.tabId, b.richtung);
       return;
     case 'navigieren':
       tm.navigieren(b.tabId, b.eingabe);
@@ -706,11 +1161,7 @@ function befehlAusfuehren(b: Befehl): void {
         },
       });
       if (vorlage.length === 0) return;
-      if (testHaken()) {
-        letztesMenueBefehl = b;
-        return;
-      }
-      Menu.buildFromTemplate(vorlage).popup({ window: ui, x: Math.round(b.x), y: Math.round(b.y) });
+      menueZeigen(b, vorlage);
       return;
     }
     case 'anwenderLoeschen': {
@@ -842,13 +1293,30 @@ function kundeFuerPartition(partition: string) {
   return null;
 }
 
+function kundeVonTab(tabId: string) {
+  const w = wegwerfTabs.get(tabId);
+  const tab = zustand.tabs.find((t) => t.id === tabId);
+  return zustand.kunden.find((k) => (w ? k.id === w.kundeId : k.anwender.some((a) => a.id === tab?.anwenderId)));
+}
+
+/** Speicherverbrauch aller geladenen Tabs; gemessen wird nur bei diesem Aufruf. */
+function speicherBericht(): string {
+  const tabs: TabSpeicher[] = [
+    ...zustand.tabs.map((t) => ({ id: t.id, titel: t.titel, kuerzel: anwenderSuchen(t.anwenderId)?.kuerzel ?? '?' })),
+    ...[...wegwerfTabs].map(([id, w]) => ({ id, titel: w.titel, kuerzel: 'W' })),
+  ].flatMap((t) => {
+    const wc = tabManager?.contents(t.id);
+    const kunde = kundeVonTab(t.id);
+    return wc && !wc.isDestroyed() && kunde ? [{ kunde: kunde.name, kuerzel: t.kuerzel, titel: t.titel, pid: wc.getOSProcessId() }] : [];
+  });
+  return speicherText(tabs, new Map(app.getAppMetrics().map((m) => [m.pid, m.memory.workingSetSize])));
+}
+
 /** Titelpräfix „<Kunde> · <Anwender-Kürzel>“ und Kundenfarbe für Pop-ups eines Tabs. */
 function popupStil(tabId: string): { praefix: string; farbe: string } | null {
   const w = wegwerfTabs.get(tabId);
   const tab = zustand.tabs.find((t) => t.id === tabId);
-  const kunde = w
-    ? zustand.kunden.find((k) => k.id === w.kundeId)
-    : zustand.kunden.find((k) => k.anwender.some((a) => a.id === tab?.anwenderId));
+  const kunde = kundeVonTab(tabId);
   if (!kunde) return null;
   const kuerzel = w ? 'Wegwerf' : (kunde.anwender.find((a) => a.id === tab?.anwenderId)?.kuerzel ?? '');
   return { praefix: `${kunde.name} · ${kuerzel}`, farbe: kunde.farbe };
@@ -880,6 +1348,7 @@ function testhakenInstallieren(tm: TabManager): void {
     /** Wie der Befehl der Oberfläche: Kunde ruhen lassen (schaltet `ruhend` um). */
     kundeRuhen: (kundeId: string): void => befehlAusfuehren({ art: 'ruhenUmschalten', kundeId }),
     ruhenUmschalten: (kundeId: string): void => befehlAusfuehren({ art: 'ruhenUmschalten', kundeId }),
+    zurueck: (tabId: string): void => befehlAusfuehren({ art: 'zurueck', tabId }),
     tabWaehlen: (tabId: string): void => befehlAusfuehren({ art: 'tabWaehlen', tabId }),
     tabs: (): { id: string; anwenderId: string; geschlafen: boolean }[] =>
       zustand.tabs.map((t) => ({ id: t.id, anwenderId: t.anwenderId, geschlafen: t.geschlafen })),
@@ -956,6 +1425,23 @@ function testhakenInstallieren(tm: TabManager): void {
     favoritenTitel: (anwenderId: string): string[] =>
       zustand.kunden.flatMap((k) => k.anwender).find((a) => a.id === anwenderId)?.favoriten.map((f) => `${f.ordner ?? ''}/${f.titel}`) ?? [],
     letztesMenue: (): Befehl | null => letztesMenueBefehl,
+    menuePunkte: (): string[] => letzteMenueVorlage.map((p) => p.label ?? ''),
+    menuePunktWaehlen(label: string): void {
+      const punkt = letzteMenueVorlage.find((p) => p.label === label);
+      if (!punkt?.click) throw new Error('Menüpunkt fehlt');
+      (punkt.click as () => void)();
+    },
+    eigeneFenster: (): string[] => [...eigeneFenster.keys()],
+    eigenesFensterTitel: (tabId: string): string | null => eigeneFenster.get(tabId)?.fenster.getTitle() ?? null,
+    eigenesFensterGroesse(tabId: string, breite: number, hoehe: number): void {
+      eigeneFenster.get(tabId)?.fenster.setContentSize(breite, hoehe);
+    },
+    /** Wie der Schließen-Knopf des Fensters. */
+    eigenesFensterSchliessen: (tabId: string): void => eigeneFenster.get(tabId)?.fenster.close(),
+    /** Welches Fenster für das Menü den Fokus hat: eigenes Fenster dieses Tabs, null = Hauptfenster. */
+    menueFokus(tabId: string | null): void {
+      testFokus = tabId;
+    },
     auffordern: (a: Aufforderung): void => aufforderungSenden(a),
     ansichtLage: (tabId: string) => tm.lage(tabId),
     kundenNamen: (): string[] => zustand.kunden.map((k) => k.name),
@@ -988,13 +1474,49 @@ function testhakenInstallieren(tm: TabManager): void {
       const wc = tm.contents(tabId);
       return !!wc && tm.devtoolsZiel(wc, null) !== null;
     },
-    /** Löst das Kürzel in der Oberfläche ('ui') oder in der Ansicht eines Tabs aus; Taste 'F12' oder 'I' mit Plattform-Modifikatoren. */
-    kuerzelAusloesen(quelle: string, taste: 'F12' | 'I'): void {
+    /** Löst das Kürzel in der Oberfläche ('ui') oder in der Ansicht eines Tabs aus; Taste 'F12', 'I' oder 'K' mit Plattform-Modifikatoren. */
+    kuerzelAusloesen(quelle: string, taste: 'F12' | 'I' | 'K'): void {
       const wc = quelle === 'ui' ? ui?.webContents : tm.contents(quelle);
       if (!wc) return;
       const mac = process.platform === 'darwin';
-      const modifiers: ('meta' | 'alt' | 'control' | 'shift')[] = taste === 'F12' ? [] : mac ? ['meta', 'alt'] : ['control', 'shift'];
+      const modifiers: ('meta' | 'alt' | 'control' | 'shift')[] = taste === 'F12' ? [] : taste === 'K' ? [mac ? 'meta' : 'control'] : mac ? ['meta', 'alt'] : ['control', 'shift'];
       wc.sendInputEvent({ type: 'keyDown', keyCode: taste, modifiers });
+    },
+    zoom: (tabId: string): number => Math.round((tm.contents(tabId)?.getZoomFactor() ?? 0) * 100) / 100,
+    uiZoom: (): number => ui?.webContents.getZoomFactor() ?? 0,
+    popupZoom: (index: number): number => Math.round((tm.popups()[index]?.getZoomFactor() ?? 0) * 100) / 100,
+    /** Zoomtaste in Oberfläche ('ui'), Pop-up ('popup:<n>') oder Tab. */
+    zoomTasteDruecken(quelle: string, taste: string): void {
+      const m = /^popup:(\d+)$/.exec(quelle);
+      const wc = quelle === 'ui' ? ui?.webContents : m ? tm.popups()[Number(m[1])] : tm.contents(quelle);
+      wc?.sendInputEvent({ type: 'keyDown', keyCode: taste, modifiers: [process.platform === 'darwin' ? 'meta' : 'control'] });
+    },
+    /** Strg+Mausrad. Am Mac meldet Chromium dafür kein `zoom-changed` (gemessen 23.12.2026): dort das Ereignis selbst auslösen. */
+    zoomRad(tabId: string): void {
+      const wc = tm.contents(tabId);
+      if (process.platform === 'darwin') wc?.emit('zoom-changed', {}, 'in');
+      else wc?.sendInputEvent({ type: 'mouseWheel', x: 50, y: 50, deltaX: 0, deltaY: 120, wheelTicksY: 1, modifiers: ['control'] });
+    },
+    /** Eintrag des Anwendungsmenüs auslösen; Kürzel selbst kommen im Test nicht am Menü an. */
+    appMenueKlick(id: string): void {
+      const punkt = Menu.getApplicationMenu()?.getMenuItemById(id);
+      if (!punkt) throw new Error('Menüpunkt fehlt');
+      punkt.click();
+    },
+    absturz: (tabId: string): void => tm.contents(tabId)?.forcefullyCrashRenderer(),
+    /** Seite wirklich blockieren; Chromium meldet das erst nach etwa 30 s, deshalb das Ereignis selbst auslösen. */
+    haengen(tabId: string): void {
+      const wc = tm.contents(tabId);
+      void wc?.executeJavaScript('for(;;){}').catch(() => undefined);
+      setTimeout(() => wc?.emit('unresponsive'), 200);
+    },
+    speicherBericht: (): string => speicherBericht(),
+    standSenden: (): void => senden(),
+    rechtsklick(tabId: string, x: number, y: number): void {
+      letzteMenueVorlage = [];
+      const wc = tm.contents(tabId);
+      wc?.sendInputEvent({ type: 'mouseDown', button: 'right', x, y, clickCount: 1 });
+      wc?.sendInputEvent({ type: 'mouseUp', button: 'right', x, y, clickCount: 1 });
     },
     devtoolsSchliessen(): void {
       for (const t of zustand.tabs) {
@@ -1161,22 +1683,39 @@ function devtoolsKuerzel(input: Electron.Input): boolean {
     : input.control && input.shift && !input.alt && !input.meta;
 }
 
-// Tastenkürzel Seitenleiste (CmdOrCtrl+Shift+S): auch wenn eine Seitenansicht den Fokus hat.
+/** Schnellsuche nur aus der Oberfläche oder dem sichtbaren Tab, nicht aus Pop-ups oder DevTools-Fenstern. */
+function sucheOeffnen(quelle: WebContents): boolean {
+  if (!ui || ui.isDestroyed() || !tabManager) return false;
+  const aktiv = aktiverWegwerfId ?? zustand.aktiverTabId;
+  if (quelle !== ui.webContents && (!aktiv || tabManager.contents(aktiv) !== quelle)) return false;
+  ui.webContents.focus();
+  aufforderungSenden({ art: 'sucheOeffnen' });
+  return true;
+}
+
+// Tastenkürzel Seitenleiste (CmdOrCtrl+Shift+S) und Schnellsuche (CmdOrCtrl+K): auch wenn eine Seitenansicht den Fokus hat.
 app.on('web-contents-created', (_e, wc) => {
   wc.on('before-input-event', (ev, input) => {
     if (input.type === 'keyDown' && devtoolsKuerzel(input) && tabManager) {
       ev.preventDefault();
       const ziel = tabManager.devtoolsZiel(wc, ui && !ui.isDestroyed() ? ui.webContents : null);
-      if (ziel) {
-        if (ziel.isDevToolsOpened()) ziel.closeDevTools();
-        else ziel.openDevTools({ mode: 'detach' });
-      }
+      if (ziel) devtoolsUmschalten(ziel);
+      return;
+    }
+    const zoom = zoomTaste(input, process.platform === 'darwin');
+    if (zoom) {
+      // preventDefault hält auch die Zoom-Einträge des Menüs an; die Oberfläche zoomt nie.
+      if (zoomTasteAusfuehren(wc, zoom)) ev.preventDefault();
       return;
     }
     const mod = process.platform === 'darwin' ? input.meta : input.control;
     if (input.type === 'keyDown' && mod && input.shift && !input.alt && input.key.toLowerCase() === 's') {
       ev.preventDefault();
       if (tabManager) befehlAusfuehren({ art: 'seitenleisteUmschalten' });
+    }
+    const andere = process.platform === 'darwin' ? input.control : input.meta;
+    if (input.type === 'keyDown' && mod && !andere && !input.shift && !input.alt && input.key.toLowerCase() === 'k') {
+      if (sucheOeffnen(wc)) ev.preventDefault();
     }
   });
 });
@@ -1212,6 +1751,9 @@ app.whenReady().then(async () => {
   );
   ipcRegistrieren(() => ui?.webContents ?? null, befehlAusfuehren);
   ipcBlaseRegistrieren(() => blase?.contents() ?? null, blasenBefehlAusfuehren);
+  ipcTabfensterRegistrieren(function* () {
+    for (const [tabId, f] of eigeneFenster) yield [tabId, f.leiste];
+  }, tabfensterBefehlAusfuehren);
   ipcAnfragenRegistrieren(() => ui?.webContents ?? null, {
     anmeldedatenLesen: (id) => {
       const a = zustand.kunden.flatMap((k) => k.anwender).find((x) => x.id === id);
@@ -1220,6 +1762,7 @@ app.whenReady().then(async () => {
     },
     anmeldungZiel: anmeldungZielzeile,
   });
+  appMenueSetzen();
   fensterOeffnen();
   bereit = true;
   app.on('activate', () => {

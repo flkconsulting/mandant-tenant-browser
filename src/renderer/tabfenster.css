@@ -1,0 +1,21 @@
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{overflow:hidden;background:#fff;color:#1f2328;font:13px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif}
+button{font:inherit;color:#4b5260;cursor:pointer;border:0;background:none;border-radius:6px}
+button:hover{background:#e0e3e8}
+button:focus-visible,input:focus-visible{outline:2px solid #ffb020;outline-offset:1px}
+/* Höhen gehören zu seitenFlaeche() in src/main/tabfenster.ts: Leiste 46 px, Hinweis 34 px. */
+.leiste{display:flex;align-items:center;gap:4px;height:46px;padding:0 10px;border-top:4px solid var(--c,#888);border-bottom:1px solid #dcdfe4}
+#zurueck,#vor,#laden{width:24px;height:24px;font-size:15px;line-height:1;flex:none}
+.omni{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:32px;margin:0 6px;padding:0 6px;border-radius:16px;background:#eef0f3}
+.chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:11px;font-size:12px;font-weight:600;white-space:nowrap}
+.chip.k{background:var(--c,#888);color:#fff}
+.chip.u{background:#fff;border:1px solid #cfd3da}
+.chip.u b{font-size:10px;background:var(--c,#888);color:#fff;border-radius:3px;padding:1px 4px}
+.wegwerf .chip.u b{background:none;color:#555;border:1px dashed #777}
+#url{flex:1;min-width:0;border:0;background:transparent;font:inherit;outline:0;color:#4b5260;text-overflow:ellipsis}
+#url:focus{color:#1f2328}
+#zoom{flex:none;height:22px;padding:0 8px;border-radius:11px;background:#fff;border:1px solid #cfd3da;font-size:12px}
+#heim{flex:none;height:28px;padding:0 10px;border:1px solid #cfd3da;white-space:nowrap}
+.hinweis{height:34px;padding:0 12px;line-height:33px;background:#fff4d6;border-bottom:1px solid #e6cf8d;color:#5b4500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:760px){#anwender{display:none}}
