@@ -32,6 +32,8 @@ export interface OberflaechenStand {
   kunden: KundeAnsicht[];
   tabs: Tab[];
   wegwerfTabs: { id: string; kundeId: string; titel: string; url: string; zoom?: number }[];
+  /** Tabs, die gerade in einem eigenen Fenster stehen (nicht in der Tab-Leiste). */
+  eigeneFenster: string[];
   aktiverKundeId: Id | null;
   aktiverTabId: string | null;
   seitenleisteEingeklappt: boolean;
@@ -132,6 +134,28 @@ export interface BlasenApi {
   beiStand(f: (s: BlasenStand) => void): void;
 }
 
+/** Befehle der Leiste eines eigenen Tab-Fensters; welcher Tab gemeint ist, bestimmt der Hauptprozess am Absender. */
+export type TabfensterBefehl =
+  | { art: 'zurueck' | 'vor' | 'neuLaden' | 'ladenAbbrechen' | 'zoomZuruecksetzen' | 'zurueckholen' }
+  | { art: 'navigieren'; eingabe: string };
+
+export interface TabfensterStand {
+  kunde: string;
+  farbe: string;
+  kuerzel: string;
+  anwender: string;
+  wegwerf: boolean;
+  url: string;
+  laedt: boolean;
+  zoom: number;
+  hinweis: string | null;
+}
+
+export interface TabfensterApi {
+  senden(b: TabfensterBefehl): Promise<void>;
+  beiStand(f: (s: TabfensterStand) => void): void;
+}
+
 export const KANAL_BEFEHL = 'kb:befehl';
 export const KANAL_STAND = 'kb:stand';
 export const KANAL_AUFFORDERUNG = 'kb:aufforderung';
@@ -139,3 +163,5 @@ export const KANAL_ANMELDEDATEN = 'kb:anmeldedaten';
 export const KANAL_ANMELDUNG_ZIEL = 'kb:anmeldung-ziel';
 export const KANAL_BLASE = 'kb:blase';
 export const KANAL_BLASE_STAND = 'kb:blase-stand';
+export const KANAL_TABFENSTER = 'kb:tabfenster';
+export const KANAL_TABFENSTER_STAND = 'kb:tabfenster-stand';

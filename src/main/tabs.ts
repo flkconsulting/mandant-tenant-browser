@@ -21,7 +21,7 @@ export type TabEreignis =
 
 type Verlauf = { entries: NavigationEntry[]; index: number };
 /** `verlauf` nur bei entladenen Tabs und nur im Arbeitsspeicher; kann Eingaben enthalten, deshalb nie speichern oder loggen. */
-type Eintrag = { partition: string; url: string; view: WebContentsView | null; verlauf?: Verlauf };
+type Eintrag = { partition: string; url: string; view: WebContentsView | null; verlauf?: Verlauf; eigenes?: { fenster: BaseWindow; flaeche: Rectangle } };
 
 /**
  * Verlauf eines Tabs für das Aufwecken. Den Seitenzustand (Scrollposition, Eingaben) behält nur der sichtbare Eintrag:
@@ -75,6 +75,8 @@ export class TabManager {
   private readonly lagen = new Map<string, TabLage>();
   /** Zuletzt fokussiertes Pop-up; ein Fokus im Inhalt eines Tabs oder ein Tabwechsel setzt es zurück (D-13). */
   private letztesPopup: BrowserWindow | null = null;
+  /** Zuletzt fokussierter Tab in einem eigenen Fenster; Rücksetzen wie bei `letztesPopup`. */
+  private letzterEigener: string | null = null;
   /** Letzte Suchanfrage; Ergebnisse älterer Anfragen verfallen. */
   private suchAnfrage = 0;
   /** Ansicht, die über allen Tab-Ansichten bleibt (Download-Blase). */
@@ -95,6 +97,9 @@ export class TabManager {
       const view = eintrag.view;
       eintrag.view = null;
       if (view && !view.webContents.isDestroyed()) view.webContents.close();
+      const eigenes = eintrag.eigenes;
+      delete eintrag.eigenes;
+      if (eigenes && !eigenes.fenster.isDestroyed()) eigenes.fenster.destroy();
     }
     this.tabs.clear();
     this.lagen.clear();
@@ -114,9 +119,7 @@ export class TabManager {
     eintrag.view = view;
     this.tabs.set(tabId, eintrag);
     view.setVisible(false);
-    this.fenster.contentView.addChildView(view);
-    // Erneutes Hinzufügen legt eine vorhandene Kind-Ansicht nach oben (Electron View.addChildView).
-    if (this.oben) this.fenster.contentView.addChildView(this.oben);
+    this.einhaengen(view);
     this.verbinden(tabId, view.webContents);
     if (inhalt) {
       // Die öffnende Seite darf ihr Fenster selbst schließen; dann verschwindet auch der Tab.
@@ -137,8 +140,49 @@ export class TabManager {
     this.anordnen();
   }
 
+  /** Unter die Download-Blase ins Hauptfenster hängen. */
+  private einhaengen(view: WebContentsView): void {
+    this.fenster.contentView.addChildView(view);
+    // Erneutes Hinzufügen legt eine vorhandene Kind-Ansicht nach oben (Electron View.addChildView).
+    if (this.oben) this.fenster.contentView.addChildView(this.oben);
+  }
+
+  /** Geladenen Tab samt laufender Seite in ein eigenes Fenster umhängen; false, wenn das nicht geht. */
+  herausloesen(tabId: string, fenster: BaseWindow, flaeche: Rectangle): boolean {
+    const eintrag = this.tabs.get(tabId);
+    if (!eintrag?.view || eintrag.eigenes) return false;
+    this.fenster.contentView.removeChildView(eintrag.view);
+    fenster.contentView.addChildView(eintrag.view);
+    eintrag.eigenes = { fenster, flaeche };
+    if (this.aktiv === tabId) this.aktiv = null;
+    this.anordnen();
+    return true;
+  }
+
+  /** Seite zurück ins Hauptfenster hängen (unsichtbar, bis der Tab gewählt wird); das leere Fenster schließt der Aufrufer. */
+  zurueckholen(tabId: string): void {
+    const eintrag = this.tabs.get(tabId);
+    if (!eintrag?.view || !eintrag.eigenes) return;
+    const { fenster } = eintrag.eigenes;
+    delete eintrag.eigenes;
+    if (this.letzterEigener === tabId) this.letzterEigener = null;
+    if (!fenster.isDestroyed()) fenster.contentView.removeChildView(eintrag.view);
+    this.einhaengen(eintrag.view);
+    this.anordnen();
+  }
+
+  eigeneFlaeche(tabId: string, flaeche: Rectangle): void {
+    const eigenes = this.tabs.get(tabId)?.eigenes;
+    if (!eigenes) return;
+    eigenes.flaeche = flaeche;
+    this.anordnen();
+  }
+
   zeigen(tabId: string | null): void {
-    if (tabId !== this.aktiv) this.letztesPopup = null;
+    if (tabId !== this.aktiv) {
+      this.letztesPopup = null;
+      this.letzterEigener = null;
+    }
     this.aktiv = tabId;
     this.anordnen();
   }
@@ -249,7 +293,11 @@ export class TabManager {
     this.lagen.delete(tabId);
     const view = eintrag.view;
     eintrag.view = null;
-    this.abbauen(view);
+    const eigenes = eintrag.eigenes;
+    delete eintrag.eigenes;
+    if (this.letzterEigener === tabId) this.letzterEigener = null;
+    this.abbauen(view, eigenes?.fenster ?? this.fenster);
+    if (eigenes && !eigenes.fenster.isDestroyed()) eigenes.fenster.destroy();
     this.popupsSchliessen(tabId);
     if (this.aktiv === tabId) this.aktiv = null;
   }
@@ -276,12 +324,12 @@ export class TabManager {
   }
 
   /**
-   * Ziel der DevTools-Taste: Ansicht des sichtbaren Tabs oder Pop-up eines Tabs → deren WebContents; Oberfläche → aktiver Tab;
+   * Ziel der DevTools-Taste: Ansicht eines sichtbaren Tabs (auch im eigenen Fenster) oder Pop-up eines Tabs → deren WebContents; Oberfläche → aktiver Tab;
    * alles andere (DevTools-Fenster, unbekannt, kein aktiver Tab) → null.
    */
   devtoolsZiel(quelle: WebContents, oberflaeche: WebContents | null): WebContents | null {
     if (quelle.isDestroyed()) return null;
-    for (const [id, eintrag] of this.tabs) if (id === this.aktiv && eintrag.view?.webContents === quelle) return quelle;
+    for (const [id, eintrag] of this.tabs) if ((id === this.aktiv || eintrag.eigenes) && eintrag.view?.webContents === quelle) return quelle;
     for (const f of this.popupTab.keys()) if (!f.isDestroyed() && f.webContents === quelle) return quelle;
     if (oberflaeche && quelle === oberflaeche && this.aktiv) {
       const wc = this.contents(this.aktiv);
@@ -290,12 +338,13 @@ export class TabManager {
     return null;
   }
 
-  /** Ziel des Einsetzens (D-13, Spec 7.4.1): zuletzt benutztes Pop-up, falls offen und sein Tab zum Anwender gehört, sonst der aktive Tab. */
+  /** Ziel des Einsetzens (D-13, Spec 7.4.1): zuletzt benutztes Pop-up, falls offen und sein Tab zum Anwender gehört, dann ebenso der zuletzt benutzte Tab im eigenen Fenster, sonst der aktive Tab. */
   einsetzZiel(gehoertDazu: (tabId: string) => boolean): { tabId: string; wc: WebContents } | null {
     const p = this.letztesPopup;
     const offen = p && !p.isDestroyed() && !p.webContents.isDestroyed() ? p : null;
     const w = einsetzTabWaehlen({
       popupTabId: offen ? (this.popupTab.get(offen) ?? null) : null,
+      eigenerTabId: this.letzterEigener,
       aktivTabId: this.aktiv,
       gehoertDazu,
     });
@@ -322,8 +371,8 @@ export class TabManager {
     }
   }
 
-  private abbauen(view: WebContentsView): void {
-    this.fenster.contentView.removeChildView(view);
+  private abbauen(view: WebContentsView, fenster: BaseWindow): void {
+    if (!fenster.isDestroyed()) fenster.contentView.removeChildView(view);
     const wc = view.webContents as WebContents | undefined;
     if (wc && !wc.isDestroyed()) wc.close();
   }
@@ -331,9 +380,9 @@ export class TabManager {
   private anordnen(): void {
     for (const [id, eintrag] of this.tabs) {
       if (!eintrag.view) continue;
-      const sichtbar = id === this.aktiv;
+      const sichtbar = !!eintrag.eigenes || id === this.aktiv;
       eintrag.view.setVisible(sichtbar);
-      if (sichtbar) eintrag.view.setBounds(this.bereich);
+      if (sichtbar) eintrag.view.setBounds(eintrag.eigenes?.flaeche ?? this.bereich);
     }
   }
 
@@ -352,6 +401,7 @@ export class TabManager {
     // Ein Klick in einen Tab macht den Tab wieder zum Ziel; das Hauptfenster (Seitenleiste) tut das nicht (D-13).
     wc.on('focus', () => {
       this.letztesPopup = null;
+      this.letzterEigener = this.tabs.get(tabId)?.eigenes ? tabId : null;
     });
     const lage = (e: LageEreignis): void => this.lageAendern(tabId, wc, e);
     wc.on('did-start-loading', () => lage({ art: 'start' }));

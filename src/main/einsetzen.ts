@@ -58,10 +58,13 @@ export function zielzeile(p: { art: FeldArt; host: string | null; daten: Anmelde
  */
 export function einsetzTabWaehlen(p: {
   popupTabId: string | null;
+  /** Zuletzt benutzter Tab in einem eigenen Fenster. */
+  eigenerTabId?: string | null;
   aktivTabId: string | null;
   gehoertDazu: (tabId: string) => boolean;
 }): { tabId: string; popup: boolean } | null {
   if (p.popupTabId && p.gehoertDazu(p.popupTabId)) return { tabId: p.popupTabId, popup: true };
+  if (p.eigenerTabId && p.gehoertDazu(p.eigenerTabId)) return { tabId: p.eigenerTabId, popup: false };
   return p.aktivTabId ? { tabId: p.aktivTabId, popup: false } : null;
 }
 
