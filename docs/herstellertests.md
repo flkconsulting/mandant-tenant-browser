@@ -170,8 +170,9 @@ npx @electron/fuses read --app "<Pfad zur installierten .exe>"
 5. Rechtsklick auf einen Link, in ein Textfeld und auf eine leere Fläche: Das Menü erscheint passend.
 6. Mit Umschalt+P die Seite als PDF sichern: Die Datei liegt im Download-Ordner des Kunden.
 7. Ab 1.4.1: Im Test-Tenant in SharePoint eine Excel-Datei im Browser öffnen: Es entsteht genau ein neuer Tab, kein leerer daneben (T-12).
+8. Ab 1.5.0: Rechtsklick auf einen Tab, „In eigenem Fenster öffnen“: Die Seite zieht ohne Neuladen um, die Leiste zeigt den richtigen Kunden und Anwender. Das Fenster auf einen zweiten Monitor ziehen, dann schließen: Der Tab steht wieder in der Tab-Leiste (T-13).
 
-**Erwartet:** Alle sieben Punkte wie beschrieben.
+**Erwartet:** Alle acht Punkte wie beschrieben.
 
 **Bei Abweichung:** Befund mit Taste und Betriebssystem ins Protokoll.
 
