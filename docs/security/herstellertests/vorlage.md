@@ -81,6 +81,7 @@ Je Zeile Mac und Windows getrennt eintragen.
 | Rechtsklickmenü auf Link, Textfeld, Fläche | | | |
 | Seite als PDF sichern | | | |
 | Excel-Datei aus SharePoint in genau einem Tab (ab 1.4.1) | | | |
+| Tab in eigenem Fenster und zurück (ab 1.5.0) | | | |
 
 ## Befunde
 
