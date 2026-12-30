@@ -51,4 +51,5 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [ ] F-13: gelegentlicher Absturz beim Umschalten der DevTools im E2E-Test, Ursache klären (auch in 1.3.0)
 - [x] T-13 Tab in eigenem Fenster: umgesetzt auf Zweig feature/tab-eigenes-fenster (Frank 30.12.: „B finde ich super“); Q-37 beantwortet (D-32), PR #50; auf zwei Monitoren angesehen (Frank 30.12.: „läuft perfekt“); gemergt 30.12., aee3de6 (Frank: „ja, PR #50 mergen und Version 1.5.0 vorbereiten“)
 - [x] Version 1.5.0: Merge des Release-PR und Tag v1.5.0 freigegeben (Frank 30.12.: „ja, Release-PR mergen und Tag v1.5.0 setzen“)
-- [ ] Lokal, nach dem Tag: Mac-Paket 1.5.0 bauen, Herstellertests nach `docs/herstellertests.md` (Test f mit neuem Schritt 8); Veröffentlichung auf Franks Wort
+- [x] Mac-Paket 1.5.0 gebaut, installiert und getestet 30.12. (Frank: „Mac 1.5.0 gestartet, Tests d und f bestanden“), Protokoll `docs/security/herstellertests/2026-12-30-1.5.0.md`
+- [x] GitHub-Release 1.5.0 (nur Mac-ZIP) veröffentlicht 30.12., Protokoll-PR #52 freigegeben (Frank: „ja, 1.5.0 veröffentlichen und PR #52 mergen“)
