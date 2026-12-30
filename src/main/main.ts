@@ -1322,6 +1322,14 @@ function popupStil(tabId: string): { praefix: string; farbe: string } | null {
   return { praefix: `${kunde.name} · ${kuerzel}`, farbe: kunde.farbe };
 }
 
+/**
+ * Wartet, bis der Aufruf aus `app.evaluate` (Playwright, Node-Inspektor) verlassen ist: `closeDevTools()` direkt darin
+ * bringt Electron 45 kurz nach dem Öffnen der DevTools zum Absturz (SIGTRAP, F-13).
+ */
+function ausserhalbInspektor(): Promise<void> {
+  return new Promise((r) => setImmediate(r));
+}
+
 function testhakenInstallieren(tm: TabManager): void {
   const hook = {
     anwenderIds: (): string[] => zustand.kunden.flatMap((k) => k.anwender.map((a) => a.id)),
@@ -1475,7 +1483,8 @@ function testhakenInstallieren(tm: TabManager): void {
       return !!wc && tm.devtoolsZiel(wc, null) !== null;
     },
     /** Löst das Kürzel in der Oberfläche ('ui') oder in der Ansicht eines Tabs aus; Taste 'F12', 'I' oder 'K' mit Plattform-Modifikatoren. */
-    kuerzelAusloesen(quelle: string, taste: 'F12' | 'I' | 'K'): void {
+    async kuerzelAusloesen(quelle: string, taste: 'F12' | 'I' | 'K'): Promise<void> {
+      await ausserhalbInspektor();
       const wc = quelle === 'ui' ? ui?.webContents : tm.contents(quelle);
       if (!wc) return;
       const mac = process.platform === 'darwin';
@@ -1518,7 +1527,8 @@ function testhakenInstallieren(tm: TabManager): void {
       wc?.sendInputEvent({ type: 'mouseDown', button: 'right', x, y, clickCount: 1 });
       wc?.sendInputEvent({ type: 'mouseUp', button: 'right', x, y, clickCount: 1 });
     },
-    devtoolsSchliessen(): void {
+    async devtoolsSchliessen(): Promise<void> {
+      await ausserhalbInspektor();
       for (const t of zustand.tabs) {
         const wc = tm.contents(t.id);
         if (wc?.isDevToolsOpened()) wc.closeDevTools();
