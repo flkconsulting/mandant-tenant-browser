@@ -43,7 +43,7 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] Lokal (Frank), Mac und Windows: echte Tasten Cmd/Strg mit W, T, F, G, Plus/Minus/0, Umschalt+P sowie Ctrl+Tab; Rechtsklick in einer Kundenseite; unter Windows zusätzlich Strg+Mausrad (T-4 bis T-10) – Mac erledigt 23.12. (Frank: „auf dem Mac funktioniert alles, Windows prüfe ich noch“); Windows erledigt 23.12. (Frank: „Windows passt auch“)
 - [x] T-4 bis T-11 zusammengeführt 23.12.: #41 bis #45, main 677d799 (Frank 23.12.: „Windows passt auch, PRs zusammenführen und 1.4.0 vorbereiten“)
 - [x] Version 1.4.0: Q-36 beantwortet (D-30), PR #46 und Tag v1.4.0 freigegeben (Frank 23.12.: „ja, plist zurückstellen, PR #46 mergen und Tag v1.4.0 setzen“)
-- [x] Lokal (Frank): Pakete 1.4.0 – Mac gebaut und getestet 23.12. (Protokoll auf Zweig feature/herstellertests-1.4.0); Windows entfällt, 1.4.1 ersetzt 1.4.0
+- [x] Lokal (Frank): Pakete 1.4.0 – Mac gebaut und getestet 23.12. (Protokoll entfallen, Frank 30.12.: „ja, Protokoll 1.4.0 entfallen lassen“); Windows entfällt, 1.4.1 ersetzt 1.4.0
 - [x] T-12 behoben, PR #47 gemergt 29.12. (Frank: „ja, PR #47 mergen und Version 1.4.1 vorbereiten“)
 - [x] Version 1.4.1: PR #48 gemergt und Tag v1.4.1 auf 7c43d17 gesetzt 29.12. (Frank: „ja, PR #48 mergen und Tag v1.4.1 setzen“)
 - [x] Lokal (Frank), nach dem Tag: Pakete 1.4.1 für Mac und Windows bauen, Herstellertests nach `docs/herstellertests.md` (Test f mit neuem Schritt 7) – Mac gebaut und getestet 29.12. (Frank: „Mac 1.4.1 installiert, Tests a, d und f bestanden“), Protokoll `docs/security/herstellertests/2026-12-29-1.4.1.md`; Windows entfällt vorläufig (Frank 30.12.: „wir bringen die Windowsversion als installierbare Version vorläufig nicht mehr in das Git“)
@@ -53,3 +53,4 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] Version 1.5.0: Merge des Release-PR und Tag v1.5.0 freigegeben (Frank 30.12.: „ja, Release-PR mergen und Tag v1.5.0 setzen“)
 - [x] Mac-Paket 1.5.0 gebaut, installiert und getestet 30.12. (Frank: „Mac 1.5.0 gestartet, Tests d und f bestanden“), Protokoll `docs/security/herstellertests/2026-12-30-1.5.0.md`
 - [x] GitHub-Release 1.5.0 (nur Mac-ZIP) veröffentlicht 30.12., Protokoll-PR #52 freigegeben (Frank: „ja, 1.5.0 veröffentlichen und PR #52 mergen“)
+- [x] Aufräumen nach 1.5.0 (Frank 30.12.: „ja“): Q-35 zurückgestellt und plist-Ausnahme entfernt (D-33), Protokoll 1.2.3 gemergt (PR #35)
