@@ -48,7 +48,7 @@ Next steps, only with references to numbers (D-x, Q-x, F-x) and plans.
 - [x] Version 1.4.1: PR #48 gemergt und Tag v1.4.1 auf 7c43d17 gesetzt 29.12. (Frank: „ja, PR #48 mergen und Tag v1.4.1 setzen“)
 - [x] Lokal (Frank), nach dem Tag: Pakete 1.4.1 für Mac und Windows bauen, Herstellertests nach `docs/herstellertests.md` (Test f mit neuem Schritt 7) – Mac gebaut und getestet 29.12. (Frank: „Mac 1.4.1 installiert, Tests a, d und f bestanden“), Protokoll `docs/security/herstellertests/2026-12-29-1.4.1.md`; Windows entfällt vorläufig (Frank 30.12.: „wir bringen die Windowsversion als installierbare Version vorläufig nicht mehr in das Git“)
 - [x] GitHub-Release 1.4.1 (nur Mac-ZIP) veröffentlicht 30.12. (Frank: „ja, 1.4.1 veröffentlichen, PR #49 mergen und D-31 eintragen“)
-- [ ] F-13: gelegentlicher Absturz beim Umschalten der DevTools im E2E-Test, Ursache klären (auch in 1.3.0)
+- [x] F-13: gelegentlicher Absturz beim Umschalten der DevTools im E2E-Test: Ursache geklärt und im Test-Hook behoben 30.12. (Playwright-Aufruf und Electron, nicht der MTB)
 - [x] T-13 Tab in eigenem Fenster: umgesetzt auf Zweig feature/tab-eigenes-fenster (Frank 30.12.: „B finde ich super“); Q-37 beantwortet (D-32), PR #50; auf zwei Monitoren angesehen (Frank 30.12.: „läuft perfekt“); gemergt 30.12., aee3de6 (Frank: „ja, PR #50 mergen und Version 1.5.0 vorbereiten“)
 - [x] Version 1.5.0: Merge des Release-PR und Tag v1.5.0 freigegeben (Frank 30.12.: „ja, Release-PR mergen und Tag v1.5.0 setzen“)
 - [x] Mac-Paket 1.5.0 gebaut, installiert und getestet 30.12. (Frank: „Mac 1.5.0 gestartet, Tests d und f bestanden“), Protokoll `docs/security/herstellertests/2026-12-30-1.5.0.md`
