@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'">
+  <title>Mandant-Tenant-Browser</title>
+  <link rel="stylesheet" href="tabfenster.css">
+</head>
+<body>
+  <div class="leiste">
+    <button type="button" id="zurueck" title="Zurück" aria-label="Zurück">‹</button>
+    <button type="button" id="vor" title="Vor" aria-label="Vor">›</button>
+    <button type="button" id="laden" title="Neu laden" aria-label="Neu laden">↻</button>
+    <div class="omni">
+      <span class="chip k" id="kunde"></span>
+      <span class="chip u"><b id="kuerzel"></b><span id="anwender"></span></span>
+      <input id="url" type="text" placeholder="Adresse eingeben" aria-label="Adresse" spellcheck="false" autocomplete="off">
+      <button type="button" id="zoom" title="Zoom auf 100 % zurücksetzen" aria-label="Zoom auf 100 % zurücksetzen" hidden></button>
+    </div>
+    <button type="button" id="heim">Zurück ins Hauptfenster</button>
+  </div>
+  <div class="hinweis" id="hinweis" role="status" hidden></div>
+  <script src="tabfenster.js"></script>
+</body>
+</html>

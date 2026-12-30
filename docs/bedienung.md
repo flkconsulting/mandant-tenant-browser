@@ -99,6 +99,15 @@ Tab verschieben: Tab mit gedrückter Maustaste in der Tab-Leiste ziehen; eine bl
 Rechtsklick auf einen Tab:
 - „Tab duplizieren“ öffnet dieselbe Adresse direkt rechts daneben, für denselben Anwender (bei Wegwerf-Tabs: im selben Wegwerf-Bereich). Der Verlauf (Zurück/Vor) und Eingaben auf der Seite werden nicht übernommen.
 - „Neuer Tab für <Anwender>“ öffnet einen Tab mit der Start-Adresse des Anwenders, zu dem der Tab gehört. Bei Wegwerf-Tabs heißt der Eintrag „Neuer Wegwerf-Tab“ und öffnet einen neuen, getrennten Wegwerf-Bereich.
+- „In eigenem Fenster öffnen“ löst den Tab aus dem Hauptfenster heraus (siehe unten).
+
+Tab in eigenem Fenster (T-13), z. B. zum Vergleichen auf zwei Monitoren:
+- Die Seite zieht ohne Neuladen um, mit Anmeldung, Verlauf und Eingaben. Der Tab gehört weiter zum selben Anwender; an der Trennung der Kunden ändert sich nichts. Mehrere Fenster zugleich sind möglich, auch von verschiedenen Kunden.
+- Oben im Fenster stehen Kunde (in Kundenfarbe) und Anwender, dazu Zurück, Vor, Neu laden und die Adresszeile. Das Hauptfenster lässt sich unabhängig davon bedienen, auch mit einem anderen Kunden.
+- „Zurück ins Hauptfenster“ holt den Tab zurück und zeigt ihn dort. Schließt Du das Fenster (auch mit Cmd+W bzw. Strg+W), kehrt der Tab in die Tab-Leiste zurück; er geht nicht verloren.
+- Solange das Fenster offen ist, schläft der Tab nicht ein. Ruht der Kunde oder wird er gelöscht, schließt sich das Fenster.
+- Links, die einen neuen Tab öffnen, landen in der Tab-Leiste des Hauptfensters; ein Hinweis im Fenster sagt das. Downloads erscheinen in der Download-Anzeige des Hauptfensters.
+- Nicht im eigenen Fenster: Suche auf der Seite (Cmd/Strg+F) und Favoriten. Nach einem Neustart stehen alle Tabs wieder im Hauptfenster.
 
 Adresse eingeben: In die Adresszeile tippen, Eingabetaste. Regeln:
 - Mit `http://` oder `https://` wird die Adresse unverändert verwendet.
@@ -163,7 +172,7 @@ Welches Passwort (D-14):
 - Hat ein eingebetteter Bereich keine eigene Adresse (z. B. leer oder von der Seite selbst erzeugt), zählt die Herkunft, aus der er stammt (D-16). Ist keine Herkunft erkennbar, wird kein Passwort eingesetzt, auch nicht das Standard-Passwort: Hinweis „Passwort hier nicht möglich: Herkunft des Bereichs nicht erkennbar.“, Zielzeile „Ziel: Passwortfeld · Herkunft unbekannt, kein Passwort“. Der Anmeldename lässt sich dort weiter einsetzen.
 - Der Host muss genau übereinstimmen: ohne „www“ und ohne Subdomänen. Soll dasselbe Passwort für eine weitere Adresse gelten, wird sie als eigene Zeile eingetragen.
 
-Pop-ups (D-13): Öffnet eine Anmeldung ein Pop-up-Fenster (z. B. MFA), gilt das Einsetzen für das zuletzt benutzte Pop-up des Anwenders, sonst für den aktiven Tab.
+Pop-ups (D-13): Öffnet eine Anmeldung ein Pop-up-Fenster (z. B. MFA), gilt das Einsetzen für das zuletzt benutzte Pop-up des Anwenders, sonst für den aktiven Tab. Hast Du zuletzt in einen Tab in eigenem Fenster geklickt (T-13), gilt es für diesen, wenn er zum selben Anwender gehört.
 
 Nicht eingesetzt wird:
 - im Wegwerf-Tab (Hinweis „Im Wegwerf-Tab nicht möglich.“) und in dessen Pop-ups,
@@ -231,7 +240,7 @@ D-7: Die DevTools zeigen die Seite des aktiven Tabs in einem eigenen Fenster. Si
 | Kunden und Anwender suchen | Cmd+K | Ctrl+K |
 | Seitenleiste ein-/ausklappen | Cmd+Shift+S | Ctrl+Shift+S |
 | Neuer Tab für den Anwender des aktiven Tabs | Cmd+T | Ctrl+T |
-| Tab schließen (im Pop-up: das Pop-up) | Cmd+W | Ctrl+W |
+| Tab schließen (im Pop-up: das Pop-up; im eigenen Fenster: nur das Fenster) | Cmd+W | Ctrl+W |
 | Fenster schließen | Cmd+Shift+W | Ctrl+Shift+W |
 | Nächster / vorheriger Tab des Kunden | Ctrl+Tab / Ctrl+Shift+Tab | Ctrl+Tab / Ctrl+Shift+Tab |
 | Tab neu laden / ohne Zwischenspeicher | Cmd+R / Cmd+Shift+R | Ctrl+R / Ctrl+Shift+R |

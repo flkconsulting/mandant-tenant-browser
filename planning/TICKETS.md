@@ -17,3 +17,4 @@ One row per ticket. Columns: `nr` (T-x), `since` (YYYY-MM-DD), `kind` (bug, feat
 | T-10 | 2026-12-23 | feature | normal | S | in-train | 1.4.0 | Frank, eigene Nutzung | Seite als PDF sichern (`printToPDF`), Ablage im Download-Ordner des Kunden. |
 | T-11 | 2026-12-23 | feature | low | S | in-train | 1.4.0 | Frank, eigene Nutzung | Speicherverbrauch je Tab anzeigen (`app.getAppMetrics`), als Hilfe beim Ruhenlassen. |
 | T-12 | 2026-12-29 | bug | normal | S | in-train | 1.4.1 | Frank, eigene Nutzung | Office-Dokument in SharePoint öffnet erst einen leeren Tab und dann einen zweiten mit dem Dokument. |
+| T-13 | 2026-12-30 | feature | | M | new | | Frank, eigene Nutzung | Tab in eigenem Fenster öffnen, um zwei Seiten auf zwei Monitoren zu vergleichen; schmale Leiste mit Kunde, Anwender, Navigation und Adresszeile. |

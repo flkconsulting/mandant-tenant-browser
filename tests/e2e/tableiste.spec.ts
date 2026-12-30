@@ -103,7 +103,7 @@ test('Rechtsklick auf einen Tab: duplizieren und neuer Tab für dessen Anwender'
 
     await tab(fenster, 'Cc').click({ button: 'right' });
     await expect.poll(() => rufen(app, 'letztesMenue')).toMatchObject({ art: 'tabMenue', tabId: c });
-    expect(await rufen<string[]>(app, 'menuePunkte')).toHaveLength(2);
+    expect(await rufen<string[]>(app, 'menuePunkte')).toHaveLength(4);
     const punkt = (await rufen<string[]>(app, 'menuePunkte'))[1];
     expect(punkt).toMatch(/^Neuer Tab für /);
     await rufen(app, 'menuePunktWaehlen', punkt);
@@ -119,7 +119,7 @@ test('Wegwerf-Tab: Duplikat teilt die Anmeldung, ein neuer Wegwerf-Tab nicht; Um
     await rufen(app, 'auswerten', w, "document.cookie = 't=weg; path=/'");
     await tab(fenster, 'Ww').click({ button: 'right' });
     await expect.poll(() => rufen(app, 'letztesMenue')).toMatchObject({ art: 'tabMenue', tabId: w });
-    expect(await rufen<string[]>(app, 'menuePunkte')).toEqual(['Tab duplizieren', 'Neuer Wegwerf-Tab']);
+    expect(await rufen<string[]>(app, 'menuePunkte')).toEqual(['Tab duplizieren', 'Neuer Wegwerf-Tab', '', 'In eigenem Fenster öffnen']);
     await rufen(app, 'menuePunktWaehlen', 'Tab duplizieren');
     await expect(titel(fenster)).toHaveText(['Aa', 'Ww', 'Ww']);
     const doppel = (await rufen<string[]>(app, 'wegwerfTabIds'))[1];

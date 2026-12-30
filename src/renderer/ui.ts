@@ -397,7 +397,9 @@ function sucheLeeren(): void {
 
 /** Zum zuletzt angesehenen Tab des Anwenders wechseln; hat er keinen, einen neuen öffnen. */
 function anwenderOeffnen(s: OberflaechenStand, k: KundeAnsicht, a: AnwenderAnsicht): void {
-  const letzter = s.tabs.filter((t) => t.anwenderId === a.id).sort((x, y) => y.zuletztAngesehen - x.zuletztAngesehen)[0];
+  // Tabs im eigenen Fenster nur, wenn es keinen anderen gibt; dann kommt dieses Fenster nach vorn.
+  const eigen = (t: Tab): number => Number(s.eigeneFenster.includes(t.id));
+  const letzter = s.tabs.filter((t) => t.anwenderId === a.id).sort((x, y) => eigen(x) - eigen(y) || y.zuletztAngesehen - x.zuletztAngesehen)[0];
   senden(letzter ? { art: 'tabWaehlen', tabId: letzter.id } : { art: 'tabOeffnen', anwenderId: a.id, kundeId: k.id });
 }
 
@@ -681,7 +683,7 @@ function render(s: OberflaechenStand): void {
     const eintraege = [
       ...tabsVon(s, aktiv).map((t) => ({ id: t.id, titel: t.titel, url: t.url, kuerzel: aktiv.anwender.find((a) => a.id === t.anwenderId)?.kuerzel ?? '?', name: aktiv.anwender.find((a) => a.id === t.anwenderId)?.name ?? '', w: false })),
       ...wegwerfVon(s, aktiv).map((t) => ({ id: t.id, titel: t.titel, url: t.url, kuerzel: 'W', name: 'Wegwerf', w: true })),
-    ];
+    ].filter((t) => !s.eigeneFenster.includes(t.id));
     for (const t of eintraege) {
       const x = knopf('x', '×', 'Tab schließen', () => senden({ art: 'tabSchliessen', tabId: t.id }));
       const e = el('div', `tab${t.id === s.aktiverTabId ? ' on' : ''}${t.w ? ' w' : ''}${aktiv.ruhend ? ' off' : ''}${s.tabLage[t.id]?.art === 'laedt' ? ' laedt' : ''}`, undefined, [

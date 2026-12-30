@@ -120,6 +120,11 @@ describe('einsetzTabWaehlen (D-13, Spec 7.4.1)', () => {
   it('Pop-up eines fremden Tabs: Rückfall auf den aktiven Tab', () => {
     expect(einsetzTabWaehlen({ popupTabId: 'b1', aktivTabId: 'a2', gehoertDazu: gehoertA })).toEqual({ tabId: 'a2', popup: false });
   });
+  it('Tab im eigenen Fenster: nach dem Pop-up, vor dem aktiven Tab, nur beim eigenen Anwender', () => {
+    expect(einsetzTabWaehlen({ popupTabId: 'a1', eigenerTabId: 'a3', aktivTabId: 'a2', gehoertDazu: gehoertA })).toEqual({ tabId: 'a1', popup: true });
+    expect(einsetzTabWaehlen({ popupTabId: null, eigenerTabId: 'a3', aktivTabId: 'a2', gehoertDazu: gehoertA })).toEqual({ tabId: 'a3', popup: false });
+    expect(einsetzTabWaehlen({ popupTabId: null, eigenerTabId: 'b3', aktivTabId: 'a2', gehoertDazu: gehoertA })).toEqual({ tabId: 'a2', popup: false });
+  });
   it('ohne Pop-up der aktive Tab, ohne beides null', () => {
     expect(einsetzTabWaehlen({ popupTabId: null, aktivTabId: 'b2', gehoertDazu: gehoertA })).toEqual({ tabId: 'b2', popup: false });
     expect(einsetzTabWaehlen({ popupTabId: null, aktivTabId: null, gehoertDazu: gehoertA })).toBeNull();
